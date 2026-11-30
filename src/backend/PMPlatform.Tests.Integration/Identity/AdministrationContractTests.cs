@@ -72,7 +72,7 @@ public sealed class AdministrationContractTests(IdentityTestHost host)
 
         await AssertProblemAsync(response, HttpStatusCode.BadRequest, "VALIDATION_FAILED");
         Assert.Equal(
-            ["username REQUIRED", "displayName REQUIRED", "email MALFORMED", "mobileNumber MALFORMED", "preferredLanguage ENUM_VALUE", "externalEntityId REQUIRED"],
+            ["username REQUIRED", "displayName REQUIRED", "email MALFORMED", "mobileNumber MALFORMED", "nationalId REQUIRED", "preferredLanguage ENUM_VALUE", "externalEntityId REQUIRED"],
             await response.ReadFieldErrorsAsync());
         Assert.DoesNotContain("0500000000", body, StringComparison.Ordinal);
         Assert.DoesNotContain("not-an-address", body, StringComparison.Ordinal);
@@ -123,6 +123,8 @@ public sealed class AdministrationContractTests(IdentityTestHost host)
         using HttpResponseMessage duplicate = await client.PostAsync(AdministrationApi.Users, token, new
         {
             userType = "INTERNAL",
+            mobileNumber = AdministrationApi.NewUserMobile,
+            nationalId = AdministrationApi.NewNationalId(),
             username = $"admin.{suffix}",
             displayName = "Another",
             email = $"another.{suffix}@identity.test",
@@ -137,6 +139,46 @@ public sealed class AdministrationContractTests(IdentityTestHost host)
         Assert.Equal(HttpStatusCode.OK, disabled.StatusCode);
         await AssertProblemAsync(disabledAgain, HttpStatusCode.Conflict, "INVALID_TRANSITION");
         await AssertProblemAsync(selfDisable, HttpStatusCode.UnprocessableEntity, IdentityAccessErrorCodes.SelfAdministration);
+    }
+
+    /// <summary>
+    /// ADM-004: a new user needs a mobile number and a National ID or Iqama number. The number is kept sealed and shown masked,
+    /// and one another user holds is refused on its field.
+    /// </summary>
+    [Fact]
+    public async Task ANewUserNeedsAMobileNumberAndAnUnheldNationalId()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string token = (await client.SignInOrFailAsync(1)).AccessToken;
+        string suffix = Suffix();
+        string nationalId = AdministrationApi.NewNationalId();
+        object NewUser(string name, string? mobileNumber, string? number) => new
+        {
+            userType = "INTERNAL",
+            username = $"{name}.{suffix}",
+            displayName = "Contact Test",
+            email = $"{name}.{suffix}@identity.test",
+            directorySubjectId = $"{name}-{suffix}",
+            mobileNumber,
+            nationalId = number,
+        };
+
+        using HttpResponseMessage missing = await client.PostAsync(AdministrationApi.Users, token, NewUser("missing", null, null));
+        using HttpResponseMessage wrongDigit = await client.PostAsync(AdministrationApi.Users, token, NewUser("digit", AdministrationApi.NewUserMobile, "1000000009"));
+        using HttpResponseMessage created = await client.PostAsync(AdministrationApi.Users, token, NewUser("first", AdministrationApi.NewUserMobile, nationalId));
+        using HttpResponseMessage held = await client.PostAsync(AdministrationApi.Users, token, NewUser("second", AdministrationApi.NewUserMobile, nationalId));
+
+        await AssertProblemAsync(missing, HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+        Assert.Equal(["mobileNumber REQUIRED", "nationalId REQUIRED"], await missing.ReadFieldErrorsAsync());
+        Assert.Equal(["nationalId MALFORMED"], await wrongDigit.ReadFieldErrorsAsync());
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        JsonObject user = await created.ReadObjectAsync();
+        Assert.Equal($"******{nationalId[^4..]}", user["nationalIdMasked"]!.GetValue<string>());
+        Assert.Equal(AdministrationApi.NewUserMobile, user["mobileNumber"]!.GetValue<string>());
+        Assert.Equal(["0"], await host.Database.QueryAsync(
+            $"SELECT count(*)::text FROM identity_access.\"user\" WHERE national_id_sealed LIKE '%{nationalId}%'"));
+        await AssertProblemAsync(held, HttpStatusCode.Conflict, IdentityAccessErrorCodes.DuplicateKey);
+        Assert.Equal(["nationalId DUPLICATE"], await held.ReadFieldErrorsAsync());
     }
 
     [Theory]
@@ -169,6 +211,8 @@ public sealed class AdministrationContractTests(IdentityTestHost host)
         using HttpResponseMessage created = await client.PostAsync(AdministrationApi.Users, token, new
         {
             userType = "EXTERNAL",
+            mobileNumber = AdministrationApi.NewUserMobile,
+            nationalId = AdministrationApi.NewNationalId(),
             username = $"entity.{suffix}",
             displayName = "Entity PM",
             email = $"entity.{suffix}@entity.test",
@@ -455,6 +499,8 @@ public sealed class AdministrationContractTests(IdentityTestHost host)
     private static object InternalUser(string suffix) => new
     {
         userType = "INTERNAL",
+        mobileNumber = AdministrationApi.NewUserMobile,
+        nationalId = AdministrationApi.NewNationalId(),
         username = $"admin.{suffix}",
         displayName = "Admin Test",
         email = $"admin.{suffix}@identity.test",

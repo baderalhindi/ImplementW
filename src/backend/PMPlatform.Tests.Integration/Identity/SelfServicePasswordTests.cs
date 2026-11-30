@@ -46,7 +46,7 @@ public sealed partial class SelfServicePasswordTests(IdentityTestHost host) : IA
             HttpMethod.Post,
             Users,
             admin,
-            new { userType = "INTERNAL", username, displayName = "Local account", email = $"{username}@test.local", accountSource = "LOCAL", temporaryPassword = First, mustChangePassword = false }));
+            new { userType = "INTERNAL", mobileNumber = AdministrationApi.NewUserMobile, nationalId = AdministrationApi.NewNationalId(), username, displayName = "Local account", email = $"{username}@test.local", accountSource = "LOCAL", temporaryPassword = First, mustChangePassword = false }));
         return (username, user["id"]!.GetValue<string>());
     }
 
@@ -233,7 +233,7 @@ public sealed partial class SelfServicePasswordTests(IdentityTestHost host) : IA
             HttpMethod.Post,
             Users,
             admin,
-            new { userType = "INTERNAL", username, displayName = "Directory account", email = $"{username}@test.local", directorySubjectId = subject })).StatusCode);
+            new { userType = "INTERNAL", mobileNumber = AdministrationApi.NewUserMobile, nationalId = AdministrationApi.NewNationalId(), username, displayName = "Directory account", email = $"{username}@test.local", directorySubjectId = subject })).StatusCode);
 
     private static async Task AssertRefusedAsync(HttpResponseMessage response, string code)
     {
