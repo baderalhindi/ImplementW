@@ -82,6 +82,21 @@ internal sealed partial class UserAdministrationService(
             return AdministrationError.Rule(IdentityAccessErrorCodes.PasswordInvalid, new FieldIssue("temporaryPassword", LocalPassword.TooWeak));
         }
 
+        string? nationalIdFingerprint = null;
+        if (draft.NationalId is { } nationalId)
+        {
+            if (!nationalIds.IsConfigured)
+            {
+                return AdministrationError.Unavailable;
+            }
+
+            nationalIdFingerprint = nationalIds.Fingerprint(nationalId);
+            if (await users.FindIdByNationalIdFingerprintAsync(nationalIdFingerprint, cancellationToken).ConfigureAwait(false) is not null)
+            {
+                return AdministrationError.Duplicate(NationalIdField);
+            }
+        }
+
         string? temporaryPassword = local ? draft.TemporaryPassword ?? LocalPassword.Generate() : null;
         DateTimeOffset now = timeProvider.GetUtcNow();
         User user = new()
@@ -96,6 +111,9 @@ internal sealed partial class UserAdministrationService(
             DisplayName = draft.DisplayName,
             Email = draft.Email,
             MobileNumber = draft.MobileNumber,
+            NationalIdSealed = draft.NationalId is null ? null : nationalIds.Seal(draft.NationalId),
+            NationalIdFingerprint = nationalIdFingerprint,
+            NationalIdLastDigits = draft.NationalId?[^NationalIdNumber.VisibleDigits..],
             JobTitle = draft.JobTitle,
             ExternalEntityId = draft.ExternalEntityId,
             PreferredLanguage = draft.PreferredLanguage,
@@ -115,6 +133,7 @@ internal sealed partial class UserAdministrationService(
             AuditAttribute.Change(IdentityAccessAuditAttributes.ExternalEntityId, null, user.ExternalEntityId),
             AuditAttribute.WithheldChange("email", null, user.Email),
             AuditAttribute.WithheldChange("mobile_number", null, user.MobileNumber),
+            AuditAttribute.WithheldChange("national_id", null, user.NationalIdFingerprint),
             AuditAttribute.Change(IdentityAccessAuditAttributes.Status, null, user.Status),
             AuditAttribute.Change("account_source", null, user.AccountSource),
         ]));

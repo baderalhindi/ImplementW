@@ -27,6 +27,8 @@ public sealed class UserDeletionAndPermissionTests(IdentityTestHost host)
         using HttpResponseMessage created = await client.PostAsync(Users, administrator, new
         {
             userType = "INTERNAL",
+            mobileNumber = AdministrationApi.NewUserMobile,
+            nationalId = AdministrationApi.NewNationalId(),
             username,
             displayName = "To be deleted",
             email = $"{username}@test.local",

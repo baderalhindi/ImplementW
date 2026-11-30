@@ -17,6 +17,14 @@ import { accessibilityViolations, describeViolations, renderApp } from '@/test/r
 
 const R01 = sessionFor(['R01']);
 const en = (key: string) => translate('en', key);
+const NATIONAL_ID = '1000000008';
+const MOBILE = '+966501234567';
+
+/** The two fields a new user must have: a mobile number and a National ID or Iqama number. */
+async function fillContact(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByRole('textbox', { name: /Mobile number/ }), MOBILE);
+  await user.type(screen.getByRole('textbox', { name: /National ID/ }), NATIONAL_ID);
+}
 
 async function openCreateUser(language: 'en' | 'ar' = 'en') {
   const api = withIdentityAccessData(mockApi());
@@ -33,13 +41,13 @@ describe('ADM-004 Create User', () => {
     await user.click(screen.getByRole('button', { name: en('common.actions.save') }));
 
     expect(screen.getByRole('alert').textContent).toBe(
-      translate('en', 'common.form.fixErrors', { count: 4 }),
+      translate('en', 'common.form.fixErrors', { count: 6 }),
     );
     const displayName = screen.getByRole('textbox', { name: /Full name/ });
     expect(displayName.getAttribute('aria-invalid')).toBe('true');
     expect(displayName.getAttribute('aria-describedby')).toContain('error');
     expect(document.activeElement).toBe(displayName);
-    expect(screen.getAllByText(en('common.fieldErrors.required'))).toHaveLength(4);
+    expect(screen.getAllByText(en('common.fieldErrors.required'))).toHaveLength(6);
     expect(api.requestsTo('POST', /^\/users$/)).toHaveLength(0);
   });
 
@@ -82,6 +90,7 @@ describe('ADM-004 Create User', () => {
     await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Sara Internal');
     await user.type(screen.getByRole('textbox', { name: /Username/ }), 'sara.internal');
     await user.type(screen.getByRole('textbox', { name: /Email/ }), 'sara.internal@example.test');
+    await fillContact(user);
     await user.type(screen.getByRole('textbox', { name: /Directory identifier/ }), 'dir-sara');
     await user.click(screen.getByRole('button', { name: en('common.actions.save') }));
 
@@ -96,12 +105,13 @@ describe('ADM-004 Create User', () => {
       username: 'sara.internal',
       displayName: 'Sara Internal',
       email: 'sara.internal@example.test',
-      mobileNumber: null,
+      mobileNumber: MOBILE,
       preferredLanguage: 'ar',
       directorySubjectId: 'dir-sara',
       jobTitle: null,
       externalEntityId: null,
       accountSource: 'DIRECTORY',
+      nationalId: NATIONAL_ID,
     });
     expect(request?.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
     expect(request?.headers.get('Authorization')).toBe('Bearer test-access-token');
@@ -119,6 +129,7 @@ describe('ADM-004 Create User', () => {
     await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Sara Internal');
     await user.type(screen.getByRole('textbox', { name: /Username/ }), 'sara.internal');
     await user.type(screen.getByRole('textbox', { name: /Email/ }), 'sara.internal@example.test');
+    await fillContact(user);
     await user.type(screen.getByRole('textbox', { name: /Directory identifier/ }), 'dir-sara');
     await user.click(screen.getByRole('button', { name: en('common.actions.save') }));
 
@@ -141,6 +152,7 @@ describe('ADM-004 Create User', () => {
     await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Lina External');
     await user.type(screen.getByRole('textbox', { name: /Username/ }), 'lina.external');
     await user.type(screen.getByRole('textbox', { name: /Email/ }), 'lina@example.test');
+    await fillContact(user);
     await user.click(screen.getByRole('button', { name: en('common.actions.save') }));
 
     const entity = screen.getByRole('combobox', { name: /External entity/ });
@@ -161,6 +173,34 @@ describe('ADM-004 Create User', () => {
     });
   });
 
+  test('a National ID with a wrong check digit is refused, and one already held is shown on its field', async () => {
+    const api = await openCreateUser();
+    api.on(
+      'POST',
+      /^\/users$/,
+      problem(409, 'IDENTITY_ACCESS_DUPLICATE_KEY', [{ field: 'nationalId', code: 'DUPLICATE' }]),
+    );
+    const user = userEvent.setup();
+
+    await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Sara Internal');
+    await user.type(screen.getByRole('textbox', { name: /Username/ }), 'sara.internal');
+    await user.type(screen.getByRole('textbox', { name: /Email/ }), 'sara.internal@example.test');
+    await user.type(screen.getByRole('textbox', { name: /Mobile number/ }), MOBILE);
+    await user.type(screen.getByRole('textbox', { name: /Directory identifier/ }), 'dir-sara');
+    const nationalId = screen.getByRole('textbox', { name: /National ID/ });
+    await user.type(nationalId, '1000000009');
+    await user.click(screen.getByRole('button', { name: en('common.actions.save') }));
+    expect(nationalId.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText(en('common.fieldErrors.malformed'))).toBeTruthy();
+    expect(api.requestsTo('POST', /^\/users$/)).toHaveLength(0);
+
+    await user.clear(nationalId);
+    await user.type(nationalId, NATIONAL_ID);
+    await user.click(screen.getByRole('button', { name: en('common.actions.save') }));
+    expect(await screen.findByText(en('identityAccess.fieldErrors.duplicate'))).toBeTruthy();
+    expect(nationalId.getAttribute('aria-invalid')).toBe('true');
+  });
+
   const localAccount = en('identityAccess.users.form.accountSourceLocal');
 
   async function fillLocalAccount(user: ReturnType<typeof userEvent.setup>) {
@@ -168,6 +208,7 @@ describe('ADM-004 Create User', () => {
     await user.type(screen.getByRole('textbox', { name: /Full name/ }), 'Local Person');
     await user.type(screen.getByRole('textbox', { name: /Username/ }), 'local.person');
     await user.type(screen.getByRole('textbox', { name: /Email/ }), 'local@example.test');
+    await fillContact(user);
   }
 
   test('a local account has no directory id, and its generated password is shown once and can be copied', async () => {

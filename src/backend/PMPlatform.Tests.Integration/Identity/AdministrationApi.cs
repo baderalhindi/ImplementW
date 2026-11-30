@@ -70,4 +70,24 @@ internal static class AdministrationApi
     public static string ETagOf(HttpResponseMessage response) => response.Headers.ETag!.Tag;
 
     public static Guid IdOf(JsonObject body) => Guid.Parse(body["id"]!.GetValue<string>());
+
+    /// <summary>The mobile number a created user is given: ADM-004 requires one.</summary>
+    public const string NewUserMobile = "+966500000099";
+
+    /// <summary>
+    /// A National ID no other test holds (ADM-004 requires one, and each is unique): 1, eight random digits and the check digit
+    /// that makes the doubled-alternate digit sum a multiple of ten.
+    /// </summary>
+    public static string NewNationalId()
+    {
+        string body = "1" + System.Security.Cryptography.RandomNumberGenerator.GetInt32(0, 100_000_000).ToString("D8", System.Globalization.CultureInfo.InvariantCulture);
+        int sum = 0;
+        for (int index = 0; index < body.Length; index++)
+        {
+            int digit = (body[index] - '0') * (index % 2 == 0 ? 2 : 1);
+            sum += digit > 9 ? digit - 9 : digit;
+        }
+
+        return body + ((10 - (sum % 10)) % 10).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
 }
