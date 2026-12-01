@@ -17,11 +17,14 @@ describe('donut layout', () => {
     });
   });
 
-  test('a narrow room stacks, never drawing the ring under its least size', () => {
-    expect(donutLayout({ width: 200, height: 150 }, 140)).toEqual({
-      size: DONUT_STACKED_MIN_PX,
-      stacked: true,
-    });
+  test('a narrow room stacks a smaller ring over its legend while both fit', () => {
+    expect(donutLayout({ width: 260, height: 300 }, 180)).toEqual({ size: 104, stacked: true });
+  });
+
+  test('a room too short for a ring over its legend is left as it was', () => {
+    // 294 × 425 with a legend of 5 wrapped rows, the designer's default pie: under, the ring would be under 80 px.
+    expect(donutLayout({ width: 294, height: 380 }, 330)).toBeNull();
+    expect(DONUT_STACKED_MIN_PX).toBe(80);
   });
 
   test('a ring beside its legend at its usual size or less keeps its usual size', () => {
