@@ -10486,9 +10486,7 @@ tr[data-flagged='true'] {
 
 .risk-grid__level {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  column-gap: 0.25em;
   min-inline-size: 0;
   padding: clamp(1px, 0.8cqmin, 6px);
   color: var(--color-text);

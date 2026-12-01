@@ -123,9 +123,9 @@ function LevelName({
 }): ReactElement {
   const { language } = useI18n();
   return (
-    <>
+    <span>
       <span className="risk-grid__level-number">{`(${String(level)})`}</span>
       {label !== null && <span className="risk-grid__level-name">{` ${label[language]}`}</span>}
-    </>
+    </span>
   );
 }
