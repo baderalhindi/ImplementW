@@ -182,6 +182,7 @@ function withoutFigures(visual: VisualResult): Visual {
     hiddenColumns: visual.hiddenColumns,
     columns: visual.columns,
     showTotals: visual.showTotals,
+    showLegend: visual.showLegend,
     text: visual.text,
     map: visual.map,
     ...(visual.children === undefined || visual.children === null

@@ -39871,6 +39871,12 @@
                 "$ref": "#/components/schemas/PortfolioHeatmapLabelsRequest"
               }
             ]
+          },
+          "showLegend": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -40100,6 +40106,12 @@
               {
                 "$ref": "#/components/schemas/PortfolioHeatmapLabels"
               }
+            ]
+          },
+          "showLegend": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         },

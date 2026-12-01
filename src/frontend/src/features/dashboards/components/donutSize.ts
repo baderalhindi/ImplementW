@@ -7,11 +7,10 @@ export const DONUT_MAX_PX = 420;
 /** The room the legend keeps beside the ring (its least width, 14rem, and the gap between them). */
 export const LEGEND_ROOM_PX = 248;
 
-/**
- * The least ring drawn with its legend (beside it or under it). A room that would draw a smaller one draws the ring alone, as large as the
- * room, and names each value on hover instead (1 Dec 2026: "when I minimize, the legends disappear and the donut shows up").
- */
-export const DONUT_WITH_LEGEND_MIN_PX = 120;
+/** The least ring beside its legend: a room that leaves less beside it puts the legend under the ring. */
+export const DONUT_BESIDE_MIN_PX = 120;
+/** The least ring drawn over its legend, however short its room: the legend is kept, and the visual's body scrolls. */
+export const DONUT_STACKED_MIN_PX = 64;
 /** The space between a ring and the legend under it. */
 const STACK_GAP_PX = 16;
 
@@ -25,22 +24,28 @@ export interface DonutLayout {
 }
 
 /**
- * The ring's size in a donut's room and where its legend goes: beside the ring or under it (`legendHeight`), whichever draws the larger ring,
- * up to its largest; where neither draws a ring of `DONUT_WITH_LEGEND_MIN_PX`, the ring alone fills the room. Null when the room is not
- * measured.
+ * The ring's size in a donut's room and where its legend goes (1 Dec 2026, the visual's "Show the legend"). With its legend, the ring goes beside
+ * it or over it (`legendHeight`), whichever draws the larger ring, up to its largest; without it, the ring alone fills the room. Null when the
+ * room is not measured.
  */
-export function donutLayout(box: BoxSize | null, legendHeight = 0): DonutLayout | null {
+export function donutLayout(
+  box: BoxSize | null,
+  legendHeight = 0,
+  legend = true,
+): DonutLayout | null {
   if (box === null) {
     return null;
   }
   const largest = (...sides: number[]) => Math.floor(Math.min(...sides, DONUT_MAX_PX));
-  const besideWidth = box.width - LEGEND_ROOM_PX;
-  const beside = besideWidth < DONUT_WITH_LEGEND_MIN_PX ? 0 : largest(box.height, besideWidth);
-  const under = largest(box.width, box.height - legendHeight - STACK_GAP_PX);
-  if (Math.max(beside, under) < DONUT_WITH_LEGEND_MIN_PX) {
+  if (!legend) {
     return { size: Math.max(0, largest(box.width, box.height)), place: 'ring' };
   }
-  return beside >= under ? { size: beside, place: 'beside' } : { size: under, place: 'stacked' };
+  const besideWidth = box.width - LEGEND_ROOM_PX;
+  const beside = besideWidth < DONUT_BESIDE_MIN_PX ? 0 : largest(box.height, besideWidth);
+  const under = largest(box.width, box.height - legendHeight - STACK_GAP_PX);
+  return beside > 0 && beside >= under
+    ? { size: beside, place: 'beside' }
+    : { size: Math.max(DONUT_STACKED_MIN_PX, under), place: 'stacked' };
 }
 
 /**
@@ -69,7 +74,10 @@ export function roomOf(box: HTMLElement): BoxSize | null {
  * The ring's size and its legend's place for the donut box `element`, measured again whenever its room changes: only in a designed visual (which gives the donut its
  * room); elsewhere null, the usual size.
  */
-export function useDonutLayout(element: RefObject<HTMLElement | null>): DonutLayout | null {
+export function useDonutLayout(
+  element: RefObject<HTMLElement | null>,
+  legend = true,
+): DonutLayout | null {
   const [layout, setLayout] = useState<DonutLayout | null>(null);
   useLayoutEffect(() => {
     const box = element.current;
@@ -86,20 +94,20 @@ export function useDonutLayout(element: RefObject<HTMLElement | null>): DonutLay
       // Inside a body drawn smaller to fit its visual (a widget whose legend or figures overflow), the ring keeps its usual size: that body is
       // laid out larger than the room, and a ring sized from it would grow it further.
       const room = box.closest('.is-scaled') === null ? roomOf(box) : null;
-      const legend = box.querySelector('table');
-      const next = room === null ? null : donutLayout(room, legend?.offsetHeight ?? 0);
+      const table = box.querySelector('table');
+      const next = room === null ? null : donutLayout(room, table?.offsetHeight ?? 0, legend);
       setLayout((current) =>
         current?.size === next?.size && current?.place === next?.place ? current : next,
       );
     });
     observer.observe(parent);
-    const legend = box.querySelector('table');
-    if (legend !== null) {
-      observer.observe(legend);
+    const table = box.querySelector('table');
+    if (table !== null) {
+      observer.observe(table);
     }
     return () => {
       observer.disconnect();
     };
-  }, [element]);
+  }, [element, legend]);
   return layout;
 }
