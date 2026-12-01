@@ -759,6 +759,7 @@ Table project.portfolio_visual {
   id uuid [pk, not null, note: 'Primary key (D-1)']
   sort_order smallint [not null, unique, note: 'Reading order from 1 over the whole design: a CONTAINER, then its children in their order, then the next top-level visual; CHECK >= 1']
   parent_id uuid [ref: > project.portfolio_visual.id, note: 'The CONTAINER a child is placed in (19 Nov 2026 containers); null for a visual on the dashboard itself. ON DELETE CASCADE: a child goes with its container. A CONTAINER has none (CHECK: one level only); the service checks that the parent is a CONTAINER. A child\'s layout counts the container\'s inner grid: layout_width columns, layout_height - 1 rows. Indexed']
+  page_no smallint [not null, default: 1, note: 'The page of the design the visual is on, 1 to 10 (CHECK ck_portfolio_visual_page_no, 1 Dec 2026 pages); a child stores its container\'s page. Each page has its own grid: visuals overlap-check only against their page (service). A design saved before pages existed is page 1']
   title_ar varchar(100) [not null]
   title_en varchar(100) [not null]
   visual_type varchar(50) [not null, note: 'CARD | BAR | COLUMN | PIE | DONUT | TABLE | GAUGE | SECTION | LINE | CONTAINER | TEXT | MAP | HEATMAP (LINE: 18 Nov 2026 more fields; field values only. CONTAINER: 19 Nov 2026 containers; no measures, data_fields, axes, section or widget_code, group_by NONE, layout_height >= 2, CHECK. TEXT: 20 Nov 2026 text box; no measures, section or data_fields, group_by NONE, CHECK; may be a CONTAINER\'s child. MAP: 20 Nov 2026 map visual; one measure but averages and GAP_POINTS, or one field value, group_by CITY or REGION, data_fields always (its options), CHECK; several per design; may be a CONTAINER\'s child. HEATMAP: 22 Nov 2026 heatmap; one measure or one field value, group_by NONE, rows by data_fields.groupField and columns by data_fields.columnField, two different CODE, BOOLEAN or ITEM fields; may count risks; may be a CONTAINER\'s child)']
@@ -782,6 +783,17 @@ Table project.portfolio_visual {
     parent_id
   }
   Note: 'One visual of the Portfolio dashboard as the Portfolio Manager designed it, the same for everyone (17 Nov 2026 dashboard designer, DASHBOARD_DESIGN, no approval). Saved and replaced as a whole, containers inserted before their children; no row means the standard design. Delete policy: HARD_WORKING. A save replaces the rows and a reset deletes them; the rows name who saved them (created_by), and no audit event is written yet.'
+}
+
+Table project.portfolio_page {
+  id uuid [pk, not null, note: 'Primary key (D-1)']
+  page_no smallint [not null, unique, note: 'The page\'s place in the design, 1 to 10 (CHECK ck_portfolio_page_page_no)']
+  name varchar(40) [note: 'The name the designer gave the page, trimmed; null for an unnamed page, which the dashboard calls "Page n"']
+  created_at timestamptz [not null, note: 'Audit column (D-2)']
+  created_by uuid [not null, note: 'User.id by convention, no FK constraint (D-2)']
+  updated_at timestamptz [not null, note: 'Audit column (D-2)']
+  updated_by uuid [not null, note: 'User.id by convention, no FK constraint (D-2)']
+  Note: 'One page of the Portfolio dashboard\'s design (1 Dec 2026 pages, dashboard-designer-pages.md), as Power BI\'s report pages; its visuals name it by portfolio_visual.page_no. Saved and replaced as a whole with the visuals, deleted on reset; no row means one unnamed page per page in use. Delete policy: HARD_WORKING.'
 }
 
 Table project.project_stage_plan {

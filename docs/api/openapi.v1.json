@@ -38192,6 +38192,21 @@
         },
         "description": "The fields the designer offers, in the register's order."
       },
+      "PortfolioDesignPage": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One page of a design (the 1 Dec 2026 pages): the name its designer gave it, trimmed, or null for an unnamed page, which the dashboard calls \"Page n\"."
+      },
       "PortfolioDesignRequest": {
         "required": [
           "visuals"
@@ -38206,15 +38221,25 @@
             "items": {
               "$ref": "#/components/schemas/PortfolioVisualRequest"
             }
+          },
+          "pages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioPageRequest"
+            }
           }
         },
-        "description": "The Portfolio dashboard's design as a whole, in reading order (the 17 Nov 2026 designer). Each field is required here; how they fit together — a grouping\nthe type takes, a place on the grid no other visual holds — is checked by the service (422 `PROJECT_PORTFOLIO_DESIGN_INVALID`). A container's\n`children` (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 60."
+        "description": "The Portfolio dashboard's design as a whole, in reading order (the 17 Nov 2026 designer). Each field is required here; how they fit together — a grouping\nthe type takes, a place on the grid no other visual holds — is checked by the service (422 `PROJECT_PORTFOLIO_DESIGN_INVALID`). A container's\n`children` (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 60. Its `pages` (the 1 Dec 2026 pages) are named\nin order; absent or null is one unnamed page, and each top-level visual names its `page`."
       },
       "PortfolioDesignView": {
         "required": [
           "isStandard",
           "updatedAt",
-          "visuals"
+          "visuals",
+          "pages"
         ],
         "type": "object",
         "properties": {
@@ -38233,9 +38258,15 @@
             "items": {
               "$ref": "#/components/schemas/PortfolioVisualResult"
             }
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortfolioDesignPage"
+            }
           }
         },
-        "description": "The Portfolio dashboard's design with its figures. bool PortfolioDesignView.IsStandard is true while nobody has saved a design."
+        "description": "The Portfolio dashboard's design with its figures. bool PortfolioDesignView.IsStandard is true while nobody has saved a design. IReadOnlyList&lt;PortfolioDesignPage&gt; PortfolioDesignView.Pages lists the design's\npages in order, at least one (the 1 Dec 2026 pages)."
       },
       "PortfolioFieldAggregation": {
         "enum": [
@@ -38888,6 +38919,18 @@
             "format": "int32"
           }
         }
+      },
+      "PortfolioPageRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "One page of the design (the 1 Dec 2026 pages): its name, or absent or null for an unnamed page; the length (40) is checked by the service."
       },
       "PortfolioRecordSource": {
         "enum": [
@@ -39871,6 +39914,15 @@
                 "$ref": "#/components/schemas/PortfolioHeatmapLabelsRequest"
               }
             ]
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -40101,6 +40153,15 @@
                 "$ref": "#/components/schemas/PortfolioHeatmapLabels"
               }
             ]
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         },
         "description": "A visual with its figures; IReadOnlyList&lt;PortfolioVisualGroup&gt;? PortfolioVisualResult.Groups is null when the caller holds no permission for its grouping, and the dashboard leaves it out."

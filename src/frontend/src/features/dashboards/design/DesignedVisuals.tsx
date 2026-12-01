@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactElement, useCallback, useId } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -16,6 +16,8 @@ import { emptyPortfolioReason, hasNoData } from '../presentation.ts';
 import { childrenOf, innerGridPlace, isContainer, withoutEmptyInnerRows } from './containers.ts';
 import { designApi, type Measure, type VisualGroup, type VisualResult } from './designApi.ts';
 import { VisualBodyBox } from './FitToBox.tsx';
+import { onPage, pageFromParam, pagesOf } from './pages.ts';
+import { PageTabs } from './PageTabs.tsx';
 import { drawsFields } from './fields.ts';
 import { hiddenColumnsOf } from './sectionColumns.ts';
 import { SectionBody } from './SectionBody.tsx';
@@ -260,6 +262,9 @@ function ContainerFrame({
  * the dashboard's filters, the saved design or the standard one. What the caller may not see, or what has nothing, is left out and the rest rises
  * into its room. No project in reach reads "no data", never a grid of zeros.
  */
+/** The dashboard link's parameter naming the page shown (1 Dec 2026 pages): absent for the first page. */
+const PAGE_PARAM = 'page';
+
 export function DesignedVisuals({
   filters,
   view,
@@ -274,6 +279,9 @@ export function DesignedVisuals({
   const { t } = useI18n();
   const insights = usePortfolioInsights(filters);
   const showsCompletion = useShowsCompletion();
+  // The page shown (1 Dec 2026 pages), kept in the link (`page=n`) so a link opens it.
+  const [params, setParams] = useSearchParams();
+  const pagePanelId = useId();
   const {
     departmentId,
     externalEntityId,
@@ -345,9 +353,23 @@ export function DesignedVisuals({
     );
   }
   const sources: SectionSources = { insights: insights.data, view, filters, showsCompletion, map };
+  const pages = pagesOf(design.data);
+  const page = pageFromParam(params.get(PAGE_PARAM), pages.length);
+  const showPage = (number: number) => {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (number === 1) {
+        next.delete(PAGE_PARAM);
+      } else {
+        next.set(PAGE_PARAM, String(number));
+      }
+      return next;
+    });
+  };
+  const onThisPage = onPage(design.data.visuals, page);
   // Each visual where the designer placed it; what the caller may not see is left out, and a row it leaves empty is taken out. A design saved
   // with all the widgets in one section draws each widget as its own visual, packed as the designer packs that split.
-  const split = hasWidgetsToSplit(design.data.visuals, view.widgets);
+  const split = hasWidgetsToSplit(onThisPage, view.widgets);
   const isShown = (visual: VisualResult) =>
     // A text box is the designer's words, for everyone.
     isTextBox(visual) ||
@@ -358,14 +380,10 @@ export function DesignedVisuals({
         (!hasColumns(visual) || (visual.table !== null && visual.table !== undefined))
       : sectionShown(visual, sources));
   // A container keeps the visuals the caller may see, with the inner rows they leave empty taken out; one with none left is left out.
-  const laidOut = splitWidgets(
-    design.data.visuals,
-    view.widgets,
-    ({ children: _children, ...visual }) => ({
-      ...visual,
-      groups: [],
-    }),
-  );
+  const laidOut = splitWidgets(onThisPage, view.widgets, ({ children: _children, ...visual }) => ({
+    ...visual,
+    groups: [],
+  }));
   const visible = laidOut.flatMap((visual) => {
     if (!isContainer(visual)) {
       return isShown(visual) ? [visual] : [];
@@ -378,33 +396,56 @@ export function DesignedVisuals({
     (visual) => !visible.some((kept) => placeKey(kept) === placeKey(visual)),
   );
   const shown = split ? packed(visible) : withoutEmptyRows(widenedIntoHidden(visible, hidden));
-  return shown.length === 0 ? null : (
+  // With one page there are no tabs, and nothing to show is shown as nothing (as before pages).
+  if (pages.length === 1 && shown.length === 0) {
+    return null;
+  }
+  const grid =
+    shown.length === 0 ? (
+      <p className="state">{t('dashboards.designer.pages.emptyPage')}</p>
+    ) : (
+      <div className="visual-grid" data-section="designed" style={gridRows(rowsOf(shown))}>
+        {shown.map((visual) =>
+          // No two visuals share a place, so the place names one.
+          isContainer(visual) ? (
+            <ContainerFrame
+              key={placeKey(visual)}
+              container={visual}
+              filters={filters}
+              sources={sources}
+            />
+          ) : (
+            <PlacedVisual
+              key={placeKey(visual)}
+              visual={visual}
+              filters={filters}
+              sources={sources}
+              place={gridPlace(visual)}
+            />
+          ),
+        )}
+      </div>
+    );
+  return (
     <RiskMatrixContext value={riskMatrix}>
       <section className="insights" aria-labelledby="designed-visuals">
         <h2 id="designed-visuals" className="visually-hidden">
           {t('dashboards.insights.headlineLabel')}
         </h2>
-        <div className="visual-grid" data-section="designed" style={gridRows(rowsOf(shown))}>
-          {shown.map((visual) =>
-            // No two visuals share a place, so the place names one.
-            isContainer(visual) ? (
-              <ContainerFrame
-                key={placeKey(visual)}
-                container={visual}
-                filters={filters}
-                sources={sources}
-              />
-            ) : (
-              <PlacedVisual
-                key={placeKey(visual)}
-                visual={visual}
-                filters={filters}
-                sources={sources}
-                place={gridPlace(visual)}
-              />
-            ),
-          )}
-        </div>
+        {pages.length > 1 ? (
+          <>
+            <PageTabs pages={pages} current={page} onSelect={showPage} panelId={pagePanelId} />
+            <div
+              id={pagePanelId}
+              role="tabpanel"
+              aria-labelledby={`${pagePanelId}-tab-${String(page)}`}
+            >
+              {grid}
+            </div>
+          </>
+        ) : (
+          grid
+        )}
       </section>
     </RiskMatrixContext>
   );

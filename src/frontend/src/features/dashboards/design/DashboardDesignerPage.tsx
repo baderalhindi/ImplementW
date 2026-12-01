@@ -49,11 +49,15 @@ import {
 } from './containers.ts';
 import {
   designApi,
+  type DesignPage,
+  type DesignView,
   type FieldDescriptor,
   type Visual,
   type VisualResult,
   type VisualType,
 } from './designApi.ts';
+import { MAX_PAGES, onPage, pageLabel, pageOf, pagesOf, withoutPage, withPage } from './pages.ts';
+import { PageTabs } from './PageTabs.tsx';
 import { sourceOf } from './recordSources.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
 import { lineStart, normalized } from './fields.ts';
@@ -100,6 +104,9 @@ const NO_FILTERS: PortfolioFilters = {};
 
 /** The gallery's tiles before Container: the chart types, then a new map (each time) and a text box. */
 const GALLERY_TYPES: readonly VisualType[] = [...VISUAL_TYPES, 'MAP', 'TEXT'];
+
+/** The canvas, which the page tabs show a page of. */
+const PAGE_PANEL_ID = 'designer-page';
 
 /** Rows of empty grid under the lowest visual, so a visual can be dragged below the others. */
 const SPARE_ROWS = 4;
@@ -163,6 +170,8 @@ function withoutFigures(visual: VisualResult): Visual {
   return normalized({
     title: visual.title,
     visualType: visual.visualType,
+    // The page a top-level visual is on (1 Dec 2026 pages); a child has none.
+    ...(visual.page === undefined || visual.page === null ? {} : { page: visual.page }),
     source: visual.source,
     measures: visual.measures,
     groupBy: visual.groupBy,
@@ -268,7 +277,21 @@ function withoutVisuals(all: Draft[], keys: readonly string[], keepVisuals: bool
 export function DashboardDesignerPage(): ReactElement {
   const { t, language } = useI18n();
   const [saved, setSaved] = useState<Visual[] | null>(null);
-  const [visuals, setVisuals] = useState<Draft[]>([]);
+  // The whole design, every page's visuals (1 Dec 2026 pages); the canvas shows and changes the current page's (`visuals`, `setVisuals`).
+  const [design, setDesign] = useState<Draft[]>([]);
+  const [pages, setPages] = useState<DesignPage[]>(pagesOf({}));
+  const [savedPages, setSavedPages] = useState<DesignPage[]>(pagesOf({}));
+  /** The page on the canvas, from 1. */
+  const [page, setPage] = useState(1);
+  /** The page the dialog asks about deleting; null when none. */
+  const [deletingPage, setDeletingPage] = useState<number | null>(null);
+  const visuals = onPage(design, page);
+  /** Changes the current page's visuals (as the canvas did the whole design before pages), the other pages' kept as they are. */
+  const setVisuals = (next: Draft[] | ((all: Draft[]) => Draft[])) => {
+    setDesign((all) =>
+      withPage(all, page, typeof next === 'function' ? next(onPage(all, page)) : next),
+    );
+  };
   const [isStandard, setIsStandard] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [figures, setFigures] = useState<ReadonlyMap<string, VisualResult>>(new Map());
@@ -315,7 +338,7 @@ export function DashboardDesignerPage(): ReactElement {
   // The risk fields (record sources, 20 Nov 2026) are read once a visual counts risks or the Source select is opened, and the risk matrix that
   // names their ratings and levels with them.
   const [risksAsked, setRisksAsked] = useState(false);
-  const risksWanted = risksAsked || countsRisks(visuals);
+  const risksWanted = risksAsked || countsRisks(design);
   const riskFields = useApiResource(
     useCallback(
       (signal: AbortSignal) =>
@@ -337,20 +360,26 @@ export function DashboardDesignerPage(): ReactElement {
     showsCompletion,
   };
 
-  /** Puts a loaded design in the designer, each visual where it was placed. */
-  const adopt = useCallback((loaded: VisualResult[]) => {
-    // Keyed in the order read, so each key takes its own figures, then in reading order.
-    const read = loaded.map((visual) => keyed(withoutFigures(visual)));
-    const drafts = nestedReadingOrder(read);
-    setVisuals(drafts);
+  /** Puts a loaded design in the designer, each visual where it was placed, on its page. */
+  const adopt = useCallback((loaded: DesignView) => {
+    // Keyed in the order read, so each key takes its own figures, then in reading order, page by page.
+    const read = loaded.visuals.map((visual) => keyed(withoutFigures(visual)));
+    const drafts = nestedReadingOrder(read)
+      .map((draft) => ({ ...draft, page: pageOf(draft) }))
+      .sort((a, b) => pageOf(a) - pageOf(b));
+    const readPages = pagesOf(loaded);
+    setDesign(drafts);
     setSaved(plain(drafts));
-    setFigures(figuresByKey(read, loaded));
+    setPages(readPages);
+    setSavedPages(readPages);
+    setPage((shown) => Math.min(shown, readPages.length));
+    setFigures(figuresByKey(read, loaded.visuals));
   }, []);
 
   const load = useCallback(() => {
     designApi.get({}).then(
       (design) => {
-        adopt(design.visuals);
+        adopt(design);
         setIsStandard(design.isStandard);
         setSelectedKey(null);
         setLoadError(null);
@@ -366,13 +395,13 @@ export function DashboardDesignerPage(): ReactElement {
   // The figures follow the design: a short while after the last change, the API calculates the design as it stands, unsaved.
   // A text box whose words would be refused is left out (it has no figures), so the rest is still calculated.
   useEffect(() => {
-    const sent = withoutRefusedText(visuals);
+    const sent = withoutRefusedText(design);
     if (saved === null || sent.length === 0) {
       return undefined;
     }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      designApi.preview(plain(sent), controller.signal).then(
+      designApi.preview({ pages, visuals: plain(sent) }, controller.signal).then(
         (design) => {
           setFigures(figuresByKey(sent, design.visuals));
           setPreviewError(null);
@@ -390,7 +419,7 @@ export function DashboardDesignerPage(): ReactElement {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [visuals, saved, t]);
+  }, [design, pages, saved, t]);
 
   // A design with all the widgets in one section (the standard one, or one saved before 19 Nov 2026) becomes one visual per widget once the
   // dashboard's view says which widgets there are: an unsaved change, as any other, until it is saved. A discard goes back to the design as
@@ -456,7 +485,8 @@ export function DashboardDesignerPage(): ReactElement {
     return <LoadingState />;
   }
 
-  const dirty = !sameDesign(plain(visuals), saved);
+  const dirty =
+    !sameDesign(plain(design), saved) || JSON.stringify(pages) !== JSON.stringify(savedPages);
   const pathOf = (all: Draft[], key: string | null): VisualPath | null =>
     key === null ? null : pathWhere(all, (visual) => visual.key === key);
   const selected = pathOf(visuals, selectedKey);
@@ -468,6 +498,37 @@ export function DashboardDesignerPage(): ReactElement {
     removingKeys.length === 1
       ? visuals.find((visual) => visual.key === removingKeys[0])
       : undefined;
+
+  /** Shows page `number` on the canvas, nothing selected on it. */
+  const showPage = (number: number) => {
+    if (number !== page) {
+      setPage(number);
+      setSelectedKeys([]);
+      setPlaceProblem(null);
+    }
+  };
+  /** A new unnamed page after the others, shown empty (at most `MAX_PAGES`). */
+  const addPage = () => {
+    if (pages.length >= MAX_PAGES) {
+      return;
+    }
+    setPages((all) => [...all, { name: null }]);
+    setPage(pages.length + 1);
+    setSelectedKeys([]);
+    setPlaceProblem(null);
+  };
+  const renamePage = (number: number, name: string | null) => {
+    setPages((all) => all.map((one, index) => (index === number - 1 ? { name } : one)));
+  };
+  /** Deletes the page the dialog asked about, its visuals with it; the pages after it move up one. */
+  const deletePage = (number: number) => {
+    setDesign((all) => withoutPage(all, number));
+    setPages((all) => all.filter((_, index) => index !== number - 1));
+    setPage(Math.max(1, Math.min(number, pages.length - 1)));
+    setSelectedKeys([]);
+    setDeletingPage(null);
+  };
+  const deleting = deletingPage === null ? undefined : pages[deletingPage - 1];
 
   /**
    * Adds the visual `key` to the selection, or takes it out (Ctrl, ⌘ or Shift on its bar). Only visuals on the dashboard are selected together;
@@ -522,7 +583,7 @@ export function DashboardDesignerPage(): ReactElement {
    * selected; what it now covers moves down. Refused when the design would hold more visuals than it may.
    */
   const replace = (key: string, next: Visual) => {
-    if (visualCount(visuals) - 1 + visualCount([next]) > MAX_VISUALS) {
+    if (visualCount(design) - 1 + visualCount([next]) > MAX_VISUALS) {
       setPlaceProblem(t('dashboards.designer.noRoom'));
       return;
     }
@@ -538,7 +599,7 @@ export function DashboardDesignerPage(): ReactElement {
   };
 
   const append = (visual: Visual | null) => {
-    if (visual === null || visualCount(visuals) >= MAX_VISUALS) {
+    if (visual === null || visualCount(design) >= MAX_VISUALS) {
       setPlaceProblem(t('dashboards.designer.noRoom'));
       return;
     }
@@ -553,7 +614,7 @@ export function DashboardDesignerPage(): ReactElement {
   };
 
   // The view's widgets no visual draws: each can be placed again from the gallery.
-  const unplaced = view.data === undefined ? [] : unplacedWidgets(visuals, view.data.widgets);
+  const unplaced = view.data === undefined ? [] : unplacedWidgets(design, view.data.widgets);
 
   /** Removes the visuals the dialog asked about, the visuals in their containers with them or kept on the dashboard. */
   const removeAsked = (keepVisuals: boolean) => {
@@ -1016,13 +1077,13 @@ export function DashboardDesignerPage(): ReactElement {
     setBusy(true);
     setNotice(null);
     try {
-      const design = await designApi.save(plain(visuals));
-      adopt(design.visuals);
+      const written = await designApi.save({ pages, visuals: plain(design) });
+      adopt(written);
       setIsStandard(false);
       setNotice({ tone: 'success', message: t('dashboards.designer.saved') });
     } catch (error) {
       setPreviewError(dashboardProblemMessage(error, t));
-      setRefusal(error instanceof ApiError ? { sent: visuals, issues: error.fieldIssues } : null);
+      setRefusal(error instanceof ApiError ? { sent: design, issues: error.fieldIssues } : null);
     } finally {
       setBusy(false);
     }
@@ -1300,7 +1361,9 @@ export function DashboardDesignerPage(): ReactElement {
                 className="button"
                 disabled={busy || !dirty}
                 onClick={() => {
-                  relayout(() => saved.map(keyed));
+                  setDesign(saved.map(keyed));
+                  setPages(savedPages);
+                  setPage((shown) => Math.min(shown, savedPages.length));
                   setSelectedKey(null);
                   setPlaceProblem(null);
                 }}
@@ -1310,7 +1373,7 @@ export function DashboardDesignerPage(): ReactElement {
               <button
                 type="button"
                 className="button button--primary"
-                disabled={busy || !dirty || visuals.length === 0}
+                disabled={busy || !dirty || design.length === 0}
                 onClick={() => {
                   void save();
                 }}
@@ -1329,8 +1392,20 @@ export function DashboardDesignerPage(): ReactElement {
               : t('dashboards.designer.savedState')}
         </p>
         <FormAlert message={previewError ?? placeProblem} />
+        <PageTabs
+          pages={pages}
+          current={page}
+          onSelect={showPage}
+          panelId={PAGE_PANEL_ID}
+          editing={{ onAdd: addPage, onRename: renamePage, onDelete: setDeletingPage }}
+        />
         <div className="designer__workspace">
-          <div className="designer__canvas-frame">
+          <div
+            className="designer__canvas-frame"
+            id={PAGE_PANEL_ID}
+            role="tabpanel"
+            aria-labelledby={`${PAGE_PANEL_ID}-tab-${String(page)}`}
+          >
             <h2 className="visually-hidden">{t('dashboards.designer.canvasLabel')}</h2>
             {visuals.length === 0 ? (
               <p className="state">{t('dashboards.designer.empty')}</p>
@@ -1559,6 +1634,47 @@ export function DashboardDesignerPage(): ReactElement {
               className="button"
               onClick={() => {
                 setRemovingKeys([]);
+              }}
+            >
+              {t('dashboards.designer.cancel')}
+            </button>
+          </div>
+        </Dialog>
+        <Dialog
+          open={deleting !== undefined}
+          title={
+            deleting === undefined || deletingPage === null
+              ? ''
+              : t('dashboards.designer.pages.deleteTitle', {
+                  name: pageLabel(deleting, deletingPage, t),
+                })
+          }
+          onClose={() => {
+            setDeletingPage(null);
+          }}
+        >
+          <p>
+            {t('dashboards.designer.pages.deleteBody', {
+              count: deletingPage === null ? 0 : visualCount(onPage(design, deletingPage)),
+            })}
+          </p>
+          <div className="form__actions">
+            <button
+              type="button"
+              className="button button--danger"
+              onClick={() => {
+                if (deletingPage !== null) {
+                  deletePage(deletingPage);
+                }
+              }}
+            >
+              {t('dashboards.designer.pages.delete')}
+            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setDeletingPage(null);
               }}
             >
               {t('dashboards.designer.cancel')}

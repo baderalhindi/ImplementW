@@ -150,7 +150,8 @@ public sealed record PortfolioHeatmapLabels(IReadOnlyList<PortfolioHeatmapLabel>
 /// table counts the risks of its projects instead when its <paramref name="Source"/> is <see cref="PortfolioRecordSource.Risks"/> (the 20 Nov 2026 record
 /// sources); null is <see cref="PortfolioRecordSource.Projects"/>. A <see cref="PortfolioVisualType.Heatmap"/> is grouped by two fields, its rows by
 /// <paramref name="GroupField"/> and its columns by <paramref name="ColumnField"/> (the 22 Nov 2026 heatmap), and may name their values in <paramref name="Labels"/>;
-/// any other visual has neither.
+/// any other visual has neither. A top-level visual is on its <paramref name="Page"/> of the design, from 1 (the 1 Dec 2026 pages); null is page 1. A child
+/// names none: it is on its container's page.
 /// </summary>
 public sealed record PortfolioVisualInput(
     BilingualLabel Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
@@ -158,13 +159,18 @@ public sealed record PortfolioVisualInput(
     IReadOnlyList<PortfolioFieldFilter>? Filters = null, PortfolioDateUnit? GroupDateUnit = null, PortfolioAxes? Axes = null, string? WidgetCode = null,
     IReadOnlyList<PortfolioVisualInput>? Children = null, IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null,
     bool? ShowTotals = null, PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
-    PortfolioHeatmapLabels? Labels = null);
+    PortfolioHeatmapLabels? Labels = null, int? Page = null);
+
+/// <summary>
+/// One page of a design (the 1 Dec 2026 pages): the name its designer gave it, trimmed, or null for an unnamed page, which the dashboard calls "Page n".
+/// </summary>
+public sealed record PortfolioDesignPage(string? Name);
 
 /// <summary>The fields the designer offers, in the register's order.</summary>
 public sealed record PortfolioDesignFields(IReadOnlyList<PortfolioFieldDescriptor> Fields);
 
-/// <summary>The whole design, in reading order.</summary>
-public sealed record PortfolioDesignInput(IReadOnlyList<PortfolioVisualInput> Visuals)
+/// <summary>The whole design, in reading order, with its <paramref name="Pages"/> in order (the 1 Dec 2026 pages); null is one unnamed page.</summary>
+public sealed record PortfolioDesignInput(IReadOnlyList<PortfolioVisualInput> Visuals, IReadOnlyList<PortfolioDesignPage?>? Pages = null)
 {
     /// <summary>The visuals of a design, the containers' children counted.</summary>
     public const int MaxVisuals = 60;
@@ -195,7 +201,8 @@ public sealed record PortfolioVisualGroup(
 /// its <c>Columns</c> and <c>ShowTotals</c>, has no groups (an empty list) and its figures in <c>Table</c>; both are null without its permissions. A text box
 /// has no groups (an empty list) and echoes its <c>Text</c>, null on any other visual. A map has a group per place (the place's item id; null for the
 /// projects with none) as a bar chart grouped by city or region has, and echoes its <c>Map</c> options, the defaults when it was sent none; null on any
-/// other visual. A visual of risks echoes its <c>Source</c> (null for a visual of projects, however it was sent).
+/// other visual. A visual of risks echoes its <c>Source</c> (null for a visual of projects, however it was sent). A top-level visual carries its
+/// <c>Page</c>, from 1 (the 1 Dec 2026 pages); a child carries null, being on its container's page.
 public sealed record PortfolioVisualResult(
     BilingualLabel Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
     decimal LayoutHeight, IReadOnlyList<PortfolioVisualGroup>? Groups, PortfolioSection? Section = null, IReadOnlyList<PortfolioFieldValue>? Values = null,
@@ -203,10 +210,13 @@ public sealed record PortfolioVisualResult(
     PortfolioDateUnit? GroupDateUnit = null, PortfolioAxes? Axes = null, string? WidgetCode = null, IReadOnlyList<PortfolioVisualResult>? Children = null,
     IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null, bool? ShowTotals = null, PortfolioTableResult? Table = null,
     PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
-    PortfolioHeatmapLabels? Labels = null);
+    PortfolioHeatmapLabels? Labels = null, int? Page = null);
 
-/// <summary>The Portfolio dashboard's design with its figures. <see cref="IsStandard"/> is true while nobody has saved a design.</summary>
-public sealed record PortfolioDesignView(bool IsStandard, DateTimeOffset? UpdatedAt, IReadOnlyList<PortfolioVisualResult> Visuals);
+/// <summary>
+/// The Portfolio dashboard's design with its figures. <see cref="IsStandard"/> is true while nobody has saved a design. <see cref="Pages"/> lists the design's
+/// pages in order, at least one (the 1 Dec 2026 pages).
+/// </summary>
+public sealed record PortfolioDesignView(bool IsStandard, DateTimeOffset? UpdatedAt, IReadOnlyList<PortfolioVisualResult> Visuals, IReadOnlyList<PortfolioDesignPage> Pages);
 
 /// <summary>
 /// The Portfolio dashboard's designer (17 Nov 2026): the Portfolio Manager places, sizes, adds and removes visuals for everyone, with no approval. A visual is a
@@ -239,8 +249,11 @@ public interface IPortfolioVisualRepository
 {
     public Task<IReadOnlyList<PortfolioVisual>> ListAsync(CancellationToken cancellationToken);
 
-    /// <summary>Deletes every visual and adds <paramref name="visuals"/>, in one save: a container before its children.</summary>
-    public Task ReplaceAsync(IReadOnlyList<PortfolioVisual> visuals, CancellationToken cancellationToken);
+    /// <summary>The <c>project.portfolio_page</c> rows, in page order (the 1 Dec 2026 pages).</summary>
+    public Task<IReadOnlyList<PortfolioPage>> ListPagesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Deletes every visual and page and adds <paramref name="visuals"/> and <paramref name="pages"/>, in one save: a container before its children.</summary>
+    public Task ReplaceAsync(IReadOnlyList<PortfolioVisual> visuals, IReadOnlyList<PortfolioPage> pages, CancellationToken cancellationToken);
 }
 
 /// <inheritdoc cref="IPortfolioDesignService"/>
@@ -326,17 +339,37 @@ internal sealed partial class PortfolioDesignService(
     {
         IReadOnlyList<PortfolioVisual> saved = await repository.ListAsync(cancellationToken).ConfigureAwait(false);
         return saved.Count == 0
-            ? await ViewAsync(callerId, StandardDesign, filters, isStandard: true, updatedAt: null, cancellationToken).ConfigureAwait(false)
-            : await ViewAsync(callerId, Nested(saved), filters, isStandard: false, saved.Max(v => v.UpdatedAt), cancellationToken).ConfigureAwait(false);
+            ? await ViewAsync(callerId, StandardDesign, StandardPages, filters, isStandard: true, updatedAt: null, cancellationToken).ConfigureAwait(false)
+            : await ViewAsync(
+                callerId, Nested(saved), PagesOf(saved, await repository.ListPagesAsync(cancellationToken).ConfigureAwait(false)), filters, isStandard: false,
+                saved.Max(v => v.UpdatedAt), cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>The standard design's pages: one, unnamed (the 1 Dec 2026 pages).</summary>
+    internal static IReadOnlyList<PortfolioDesignPage> StandardPages { get; } = [new(null)];
+
+    /// <summary>
+    /// The saved design's pages: its page rows in order, and an unnamed page for any page a visual is on that has no row — every page of a design saved before
+    /// pages existed (page 1).
+    /// </summary>
+    internal static IReadOnlyList<PortfolioDesignPage> PagesOf(IReadOnlyList<PortfolioVisual> visuals, IReadOnlyList<PortfolioPage> pages)
+    {
+        int count = Math.Max(pages.Count == 0 ? 0 : pages.Max(p => p.PageNo), visuals.Count == 0 ? 1 : visuals.Max(v => v.PageNo));
+        Dictionary<short, string?> names = pages.ToDictionary(p => p.PageNo, p => p.Name);
+        return [.. Enumerable.Range(1, count).Select(n => new PortfolioDesignPage(names.GetValueOrDefault((short)n)))];
+    }
+
+    /// <summary>A design's pages as saved and echoed: each name trimmed, null when blank; one unnamed page when it was sent none.</summary>
+    internal static IReadOnlyList<PortfolioDesignPage> PagesOf(PortfolioDesignInput design) =>
+        design.Pages is null ? StandardPages : [.. design.Pages.Select(p => new PortfolioDesignPage(string.IsNullOrWhiteSpace(p?.Name) ? null : p.Name.Trim()))];
 
     /// <summary>The saved rows as the design: the top-level visuals in reading order, each container holding its children in theirs.</summary>
     internal static IReadOnlyList<PortfolioVisualInput> Nested(IReadOnlyList<PortfolioVisual> saved)
     {
         ILookup<Guid?, PortfolioVisual> byParent = saved.OrderBy(v => v.SortOrder).ToLookup(v => v.ParentId);
-        return [.. byParent[null].Select(v => v.VisualType == PortfolioVisualType.Container
+        return [.. byParent[null].Select(v => (v.VisualType == PortfolioVisualType.Container
             ? InputOf(v) with { Children = [.. byParent[v.Id].Select(InputOf)] }
-            : InputOf(v))];
+            : InputOf(v)) with { Page = v.PageNo })];
     }
 
     public async Task<AdministrationResult<PortfolioDesignView>> PreviewAsync(
@@ -345,7 +378,7 @@ internal sealed partial class PortfolioDesignService(
         ArgumentNullException.ThrowIfNull(design);
         return Issue(design, fieldReader.Fields, await RiskFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue
             ? AdministrationError.Rule(ProjectErrorCodes.PortfolioDesignInvalid, issue)
-            : await ViewAsync(callerId, design.Visuals, filters, isStandard: false, updatedAt: null, cancellationToken).ConfigureAwait(false);
+            : await ViewAsync(callerId, design.Visuals, PagesOf(design), filters, isStandard: false, updatedAt: null, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<AdministrationResult<PortfolioDesignView>> SaveAsync(Guid callerId, PortfolioDesignInput design, CancellationToken cancellationToken)
@@ -360,24 +393,37 @@ internal sealed partial class PortfolioDesignService(
         List<PortfolioVisual> rows = [];
         foreach (PortfolioVisualInput visual in design.Visuals)
         {
-            PortfolioVisual container = RowOf(visual, parentId: null);
+            short page = (short)(visual.Page ?? 1);
+            PortfolioVisual container = RowOf(visual, parentId: null, page);
             rows.Add(container);
             foreach (PortfolioVisualInput child in visual.Children ?? [])
             {
-                rows.Add(RowOf(child, container.Id));
+                rows.Add(RowOf(child, container.Id, page));
             }
         }
 
-        await repository.ReplaceAsync(rows, cancellationToken).ConfigureAwait(false);
-        return await ViewAsync(callerId, design.Visuals, new PortfolioInsightFilters(), isStandard: false, now, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<PortfolioDesignPage> pages = PagesOf(design);
+        List<PortfolioPage> pageRows = [.. pages.Select((p, index) => new PortfolioPage
+        {
+            Id = Guid.CreateVersion7(now),
+            PageNo = (short)(index + 1),
+            Name = p.Name,
+            CreatedAt = now,
+            CreatedBy = callerId,
+            UpdatedAt = now,
+            UpdatedBy = callerId,
+        })];
+        await repository.ReplaceAsync(rows, pageRows, cancellationToken).ConfigureAwait(false);
+        return await ViewAsync(callerId, design.Visuals, pages, new PortfolioInsightFilters(), isStandard: false, now, cancellationToken).ConfigureAwait(false);
 
-        // The reading order runs over the whole design: a container, then its children, then the next visual.
-        PortfolioVisual RowOf(PortfolioVisualInput v, Guid? parentId) =>
+        // The reading order runs over the whole design: a container, then its children, then the next visual. A child is on its container's page.
+        PortfolioVisual RowOf(PortfolioVisualInput v, Guid? parentId, short page) =>
             new()
             {
                 Id = Guid.CreateVersion7(now),
                 SortOrder = (short)(rows.Count + 1),
                 ParentId = parentId,
+                PageNo = page,
                 TitleAr = v.Title.Ar.Trim(),
                 TitleEn = v.Title.En.Trim(),
                 VisualType = v.VisualType,
@@ -400,7 +446,7 @@ internal sealed partial class PortfolioDesignService(
             };
     }
 
-    public Task ResetAsync(CancellationToken cancellationToken) => repository.ReplaceAsync([], cancellationToken);
+    public Task ResetAsync(CancellationToken cancellationToken) => repository.ReplaceAsync([], [], cancellationToken);
 
     public async Task<PortfolioDesignFields> GetFieldsAsync(PortfolioRecordSource? source, CancellationToken cancellationToken) =>
         source == PortfolioRecordSource.Risks
@@ -448,7 +494,8 @@ internal sealed partial class PortfolioDesignService(
     /// is one of <paramref name="fields"/>, the catalogue the designer offers (the 18 Nov 2026 data fields, rule 6). A container's children (the 19 Nov 2026
     /// containers) obey every rule a top-level visual obeys, sections and widget codes staying unique over the whole design, and fit, without overlapping,
     /// on the container's inner grid. A visual of risks names only <paramref name="riskFields"/> (the 20 Nov 2026 record sources), any other only
-    /// <paramref name="fields"/>.
+    /// <paramref name="fields"/>. A top-level visual is on one of the design's pages and overlaps only the visuals of its page; a child names no page (the
+    /// 1 Dec 2026 pages).
     /// </summary>
     internal static FieldIssue? Issue(PortfolioDesignInput design, IReadOnlyList<PortfolioFieldDescriptor> fields, IReadOnlyList<PortfolioFieldDescriptor>? riskFields = null)
     {
@@ -457,14 +504,33 @@ internal sealed partial class PortfolioDesignService(
             return new FieldIssue("visuals", design.Visuals is null || design.Visuals.Count == 0 ? FieldIssue.Required : FieldIssue.OutsideRange);
         }
 
+        if (PagesIssue(design.Pages) is { } pagesIssue)
+        {
+            return pagesIssue;
+        }
+
+        int pageCount = design.Pages?.Count ?? 1;
         Catalogues catalogue = new(fields.ToDictionary(f => f.Key, StringComparer.Ordinal), (riskFields ?? []).ToDictionary(f => f.Key, StringComparer.Ordinal));
-        List<PlaceRectangle> taken = [];
+        // Each page has its own grid (1 Dec 2026): visuals overlap only on the same page.
+        Dictionary<int, List<PlaceRectangle>> takenByPage = [];
         HashSet<PortfolioSection> sections = [];
         HashSet<string> widgetCodes = new(StringComparer.Ordinal);
         for (int index = 0; index < visuals.Count; index++)
         {
             PortfolioVisualInput v = visuals[index];
             string at = $"visuals[{index}]";
+            int page = v.Page ?? 1;
+            if (page < 1 || page > pageCount)
+            {
+                return new FieldIssue($"{at}.page", FieldIssue.OutsideRange);
+            }
+
+            if (!takenByPage.TryGetValue(page, out List<PlaceRectangle>? taken))
+            {
+                taken = [];
+                takenByPage[page] = taken;
+            }
+
             FieldIssue? issue = (v.Children is not null && v.VisualType != PortfolioVisualType.Container ? new FieldIssue("children", FieldIssue.NotAllowed) : null)
                 ?? VisualIssue(v, catalogue, sections, widgetCodes)
                 ?? PlaceIssue(v, Columns, rows: null, taken);
@@ -476,6 +542,38 @@ internal sealed partial class PortfolioDesignService(
             if (ChildrenIssue(v, catalogue, sections, widgetCodes) is { } childIssue)
             {
                 return new FieldIssue($"{at}.{childIssue.Field}", childIssue.Code);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// What is wrong with a design's pages, or null (the 1 Dec 2026 pages): none sent is one unnamed page; else 1 to 10, none missing, each name at most 40
+    /// characters once trimmed (a blank name is an unnamed page).
+    /// </summary>
+    private static FieldIssue? PagesIssue(IReadOnlyList<PortfolioDesignPage?>? pages)
+    {
+        if (pages is null)
+        {
+            return null;
+        }
+
+        if (pages.Count is 0 or > PortfolioPage.MaxPages)
+        {
+            return new FieldIssue("pages", FieldIssue.OutsideRange);
+        }
+
+        for (int index = 0; index < pages.Count; index++)
+        {
+            if (pages[index] is not { } page)
+            {
+                return new FieldIssue($"pages[{index}]", FieldIssue.Required);
+            }
+
+            if (page.Name is { } name && name.Trim().Length > PortfolioPage.MaxNameLength)
+            {
+                return new FieldIssue($"pages[{index}].name", FieldIssue.OutsideRange);
             }
         }
 
@@ -506,6 +604,7 @@ internal sealed partial class PortfolioDesignService(
             PortfolioVisualInput child = children[index];
             FieldIssue? issue = child.VisualType == PortfolioVisualType.Container ? new FieldIssue("visualType", FieldIssue.NotAllowed)
                 : child.Children is not null ? new FieldIssue("children", FieldIssue.NotAllowed)
+                : child.Page is not null ? new FieldIssue("page", FieldIssue.NotAllowed)
                 : VisualIssue(child, catalogue, sections, widgetCodes) ?? PlaceIssue(child, container.LayoutWidth, container.LayoutHeight - 1, taken);
             if (issue is not null)
             {
@@ -990,7 +1089,8 @@ internal sealed partial class PortfolioDesignService(
     };
 
     private async Task<PortfolioDesignView> ViewAsync(
-        Guid callerId, IReadOnlyList<PortfolioVisualInput> visuals, PortfolioInsightFilters filters, bool isStandard, DateTimeOffset? updatedAt, CancellationToken cancellationToken)
+        Guid callerId, IReadOnlyList<PortfolioVisualInput> visuals, IReadOnlyList<PortfolioDesignPage> pages, PortfolioInsightFilters filters, bool isStandard,
+        DateTimeOffset? updatedAt, CancellationToken cancellationToken)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();
 
@@ -1036,7 +1136,8 @@ internal sealed partial class PortfolioDesignService(
             riskLabels[key] = label;
         }
 
-        return new PortfolioDesignView(isStandard, updatedAt, [.. visuals.Select(v => ResultOf(v, GroupsOf, types, TableOf))]);
+        // A top-level visual names its page (1 Dec 2026); a child is on its container's.
+        return new PortfolioDesignView(isStandard, updatedAt, [.. visuals.Select(v => ResultOf(v, GroupsOf, types, TableOf) with { Page = v.Page ?? 1 })], pages);
 
         IReadOnlyList<PortfolioVisualGroup>? GroupsOf(PortfolioVisualInput v) =>
             PopulationOf(v) is { } rows ? Groups(v, rows, stages, amounts, thresholds, cells, catalogues.Of(v), IsRisks(v) ? risks : null) : null;

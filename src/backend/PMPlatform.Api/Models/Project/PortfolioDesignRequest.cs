@@ -10,9 +10,10 @@ namespace PMPlatform.Api.Models.Project;
 /// <summary>
 /// The Portfolio dashboard's design as a whole, in reading order (the 17 Nov 2026 designer). Each field is required here; how they fit together — a grouping
 /// the type takes, a place on the grid no other visual holds — is checked by the service (422 <c>PROJECT_PORTFOLIO_DESIGN_INVALID</c>). A container's
-/// <c>children</c> (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 60.
+/// <c>children</c> (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 60. Its <c>pages</c> (the 1 Dec 2026 pages) are named
+/// in order; absent or null is one unnamed page, and each top-level visual names its <c>page</c>.
 /// </summary>
-public sealed record PortfolioDesignRequest(IReadOnlyList<PortfolioVisualRequest?>? Visuals)
+public sealed record PortfolioDesignRequest(IReadOnlyList<PortfolioVisualRequest?>? Visuals, IReadOnlyList<PortfolioPageRequest?>? Pages = null)
 {
     internal List<FieldError> Validate(out PortfolioDesignInput? design)
     {
@@ -40,10 +41,15 @@ public sealed record PortfolioDesignRequest(IReadOnlyList<PortfolioVisualRequest
             }
         }
 
-        design = errors.Count == 0 ? new PortfolioDesignInput([.. Visuals!.Select(v => v!.ToInput())]) : null;
+        design = errors.Count == 0
+            ? new PortfolioDesignInput([.. Visuals!.Select(v => v!.ToInput())], Pages?.Select(p => p is null ? null : new PortfolioDesignPage(p.Name)).ToList())
+            : null;
         return errors;
     }
 }
+
+/// <summary>One page of the design (the 1 Dec 2026 pages): its name, or absent or null for an unnamed page; the length (40) is checked by the service.</summary>
+public sealed record PortfolioPageRequest(string? Name = null);
 
 public sealed record PortfolioVisualRequest(
     BilingualLabelRequest? Title,
@@ -69,7 +75,8 @@ public sealed record PortfolioVisualRequest(
     PortfolioMapOptionsRequest? Map = null,
     PortfolioRecordSource? Source = null,
     string? ColumnField = null,
-    PortfolioHeatmapLabelsRequest? Labels = null)
+    PortfolioHeatmapLabelsRequest? Labels = null,
+    int? Page = null)
 {
     internal void Validate(string at, List<FieldError> errors)
     {
@@ -139,7 +146,7 @@ public sealed record PortfolioVisualRequest(
             Filters?.Select(f => new PortfolioFieldFilter(f!.Field!, f.Values!)).ToList(), GroupDateUnit, Axes?.ToAxes(), WidgetCode,
             Children?.Select(c => c!.ToInput()).ToList(), HiddenColumns?.Select(c => c!).ToList(),
             Columns?.Select(c => new PortfolioTableColumn(c!.Kind!.Value, c.Key!, c.Aggregation)).ToList(), ShowTotals, Text?.ToTextBox(),
-            Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels());
+            Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels(), Page);
 
     private static void Require<T>(T? value, string field, List<FieldError> errors)
         where T : struct
