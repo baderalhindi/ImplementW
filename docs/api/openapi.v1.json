@@ -39941,7 +39941,14 @@
         "type": "object",
         "properties": {
           "title": {
-            "$ref": "#/components/schemas/BilingualLabel"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BilingualLabel"
+              }
+            ]
           },
           "visualType": {
             "$ref": "#/components/schemas/PortfolioVisualType"

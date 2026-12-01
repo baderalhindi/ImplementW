@@ -154,7 +154,7 @@ public sealed record PortfolioHeatmapLabels(IReadOnlyList<PortfolioHeatmapLabel>
 /// names none: it is on its container's page.
 /// </summary>
 public sealed record PortfolioVisualInput(
-    BilingualLabel Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
+    BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
     decimal LayoutHeight, PortfolioSection? Section = null, IReadOnlyList<PortfolioFieldValue>? Values = null, string? GroupField = null,
     IReadOnlyList<PortfolioFieldFilter>? Filters = null, PortfolioDateUnit? GroupDateUnit = null, PortfolioAxes? Axes = null, string? WidgetCode = null,
     IReadOnlyList<PortfolioVisualInput>? Children = null, IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null,
@@ -204,7 +204,7 @@ public sealed record PortfolioVisualGroup(
 /// other visual. A visual of risks echoes its <c>Source</c> (null for a visual of projects, however it was sent). A top-level visual carries its
 /// <c>Page</c>, from 1 (the 1 Dec 2026 pages); a child carries null, being on its container's page.
 public sealed record PortfolioVisualResult(
-    BilingualLabel Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
+    BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
     decimal LayoutHeight, IReadOnlyList<PortfolioVisualGroup>? Groups, PortfolioSection? Section = null, IReadOnlyList<PortfolioFieldValue>? Values = null,
     string? GroupField = null, IReadOnlyList<PortfolioFieldFilter>? Filters = null, IReadOnlyList<PortfolioFieldType>? ValueTypes = null,
     PortfolioDateUnit? GroupDateUnit = null, PortfolioAxes? Axes = null, string? WidgetCode = null, IReadOnlyList<PortfolioVisualResult>? Children = null,
@@ -424,8 +424,9 @@ internal sealed partial class PortfolioDesignService(
                 SortOrder = (short)(rows.Count + 1),
                 ParentId = parentId,
                 PageNo = page,
-                TitleAr = v.Title.Ar.Trim(),
-                TitleEn = v.Title.En.Trim(),
+                // A visual with no title (1 Dec 2026) is stored with both titles empty.
+                TitleAr = v.Title?.Ar.Trim() ?? string.Empty,
+                TitleEn = v.Title?.En.Trim() ?? string.Empty,
                 VisualType = v.VisualType,
                 Measures = [.. v.Measures.Select(Code)],
                 Section = v.Section,
@@ -623,8 +624,9 @@ internal sealed partial class PortfolioDesignService(
         PortfolioVisualInput v, Catalogues catalogues, HashSet<PortfolioSection> sections, HashSet<string> widgetCodes)
     {
         Dictionary<string, PortfolioFieldDescriptor> catalogue = catalogues.Of(v);
-        return v.Title is null || string.IsNullOrWhiteSpace(v.Title.Ar) || string.IsNullOrWhiteSpace(v.Title.En) ? new FieldIssue("title", FieldIssue.Required)
-        : v.Title.Ar.Trim().Length > MaxTitleLength || v.Title.En.Trim().Length > MaxTitleLength ? new FieldIssue("title", FieldIssue.OutsideRange)
+        // A title is optional (1 Dec 2026): null is a visual with no title; given, it has both languages.
+        return v.Title is not null && (v.Title.Ar.Trim().Length > MaxTitleLength || v.Title.En.Trim().Length > MaxTitleLength)
+            ? new FieldIssue("title", FieldIssue.OutsideRange)
         : !Enum.IsDefined(v.VisualType) || !Enum.IsDefined(v.GroupBy) ? new FieldIssue("visualType", FieldIssue.NotAllowed)
         : v.Source is { } source && (!Enum.IsDefined(source) || (source == PortfolioRecordSource.Risks && (!RiskVisualTypes.Contains(v.VisualType) || v.Section is not null)))
             ? new FieldIssue("source", FieldIssue.NotAllowed)
@@ -1476,7 +1478,7 @@ internal sealed partial class PortfolioDesignService(
     {
         PortfolioVisualDataFields? data = v.DataFields is { } json ? JsonSerializer.Deserialize<PortfolioVisualDataFields>(json, StoredJson) : null;
         return new(
-            new BilingualLabel(v.TitleAr, v.TitleEn), v.VisualType, [.. v.Measures.Select(ParseMeasure)], v.GroupBy, v.LayoutColumn, v.LayoutRow, v.LayoutWidth, v.LayoutHeight,
+            v.TitleAr.Length == 0 ? null : new BilingualLabel(v.TitleAr, v.TitleEn), v.VisualType, [.. v.Measures.Select(ParseMeasure)], v.GroupBy, v.LayoutColumn, v.LayoutRow, v.LayoutWidth, v.LayoutHeight,
             v.Section, data?.Values, data?.GroupField, data?.Filters, data?.GroupDateUnit,
             v.Axes is { } axes ? JsonSerializer.Deserialize<PortfolioAxes>(axes, StoredJson) : null, v.WidgetCode, HiddenColumns: v.HiddenColumns,
             Columns: data?.Columns, ShowTotals: data?.ShowTotals,

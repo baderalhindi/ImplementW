@@ -43,7 +43,14 @@ import {
   valueTypeOf,
 } from './fields.ts';
 import { sourceOf } from './recordSources.ts';
-import { drillPath, fieldGroupText, formatValue, groupText, isPercent } from './visuals.ts';
+import {
+  drillPath,
+  fieldGroupText,
+  formatValue,
+  groupText,
+  isPercent,
+  visualName,
+} from './visuals.ts';
 import { type StatusTone } from '@/shared/ui/StatusBadge.tsx';
 import { useCan } from '@/features/identity-access/permissions/permissions.ts';
 
@@ -105,7 +112,7 @@ export function VisualBody({
       <p className="state">{t('dashboards.noData')}</p>
     ) : (
       <ColumnTable
-        caption={visual.title[language]}
+        caption={visualName(visual, language)}
         columns={visual.columns ?? []}
         table={table}
         showTotals={visual.showTotals !== false}
@@ -361,7 +368,7 @@ export function VisualBody({
       return (
         <DonutWithLegend
           buckets={buckets}
-          caption={visual.title[language]}
+          caption={visualName(visual, language)}
           countHeading={first.text}
           totalLabel={t('dashboards.distribution.total')}
           active={active}
@@ -412,7 +419,7 @@ export function VisualBody({
           <div className="visual__risk-matrix">
             <RiskMatrixVisual
               matrix={riskMatrix}
-              caption={visual.title[language]}
+              caption={visualName(visual, language)}
               countAt={(probability, impact) =>
                 (byProbability
                   ? cells.cell(String(probability), String(impact))
@@ -431,7 +438,7 @@ export function VisualBody({
       }
       return (
         <HeatmapChart
-          caption={visual.title[language]}
+          caption={visualName(visual, language)}
           groups={groups}
           rowsHeading={fieldName(rowsField, language)}
           columnsHeading={fieldName(columnsField, language)}
@@ -481,7 +488,7 @@ export function VisualBody({
         <>
           <LineChart
             {...axisProps(figuresOf(points.map((point) => point.group)))}
-            title={visual.title[language]}
+            title={visualName(visual, language)}
             points={points.map((point) => ({
               key: point.group.key,
               text: point.text,
@@ -497,7 +504,7 @@ export function VisualBody({
           <details className="widget__data">
             <summary>{t('dashboards.trend.showTable')}</summary>
             <ValuesTable
-              caption={visual.title[language]}
+              caption={visualName(visual, language)}
               groupHeading={groupHeading}
               groups={groups}
               series={series}
@@ -511,7 +518,7 @@ export function VisualBody({
     case 'TABLE':
       return (
         <ValuesTable
-          caption={visual.title[language]}
+          caption={visualName(visual, language)}
           groupHeading={groupHeading}
           groups={groups}
           series={series}

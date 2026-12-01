@@ -80,7 +80,12 @@ public sealed record PortfolioVisualRequest(
 {
     internal void Validate(string at, List<FieldError> errors)
     {
-        RequestValidation.Label(Title, $"{at}.title", errors);
+        // A title is optional (1 Dec 2026): none, or both languages left empty, is a visual with no title; one given needs both.
+        if (!IsUntitled(Title))
+        {
+            RequestValidation.Label(Title, $"{at}.title", errors);
+        }
+
         Require(VisualType, $"{at}.visualType", errors);
         Require(GroupBy, $"{at}.groupBy", errors);
         Require(LayoutColumn, $"{at}.layoutColumn", errors);
@@ -141,12 +146,16 @@ public sealed record PortfolioVisualRequest(
     }
 
     internal PortfolioVisualInput ToInput() =>
-        new(Title!.ToLabel(), VisualType!.Value, Measures ?? [], GroupBy!.Value, LayoutColumn!.Value, LayoutRow!.Value, LayoutWidth!.Value, LayoutHeight!.Value, Section,
+        new(IsUntitled(Title) ? null : Title!.ToLabel(), VisualType!.Value, Measures ?? [], GroupBy!.Value, LayoutColumn!.Value, LayoutRow!.Value, LayoutWidth!.Value, LayoutHeight!.Value, Section,
             Values?.Select(v => new PortfolioFieldValue(v!.Field!, v.Aggregation!.Value)).ToList(), GroupField,
             Filters?.Select(f => new PortfolioFieldFilter(f!.Field!, f.Values!)).ToList(), GroupDateUnit, Axes?.ToAxes(), WidgetCode,
             Children?.Select(c => c!.ToInput()).ToList(), HiddenColumns?.Select(c => c!).ToList(),
             Columns?.Select(c => new PortfolioTableColumn(c!.Kind!.Value, c.Key!, c.Aggregation)).ToList(), ShowTotals, Text?.ToTextBox(),
             Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels(), Page);
+
+    /// <summary>No title: none sent, or both languages blank.</summary>
+    private static bool IsUntitled(BilingualLabelRequest? title) =>
+        title is null || (string.IsNullOrWhiteSpace(title.Ar) && string.IsNullOrWhiteSpace(title.En));
 
     private static void Require<T>(T? value, string field, List<FieldError> errors)
         where T : struct

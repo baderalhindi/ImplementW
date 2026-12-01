@@ -405,6 +405,25 @@ export function autoTitle(
   return title.replace(/[\u2068\u2069]/g, '');
 }
 
+/** A visual's own title in `language`, trimmed: empty when it has none (1 Dec 2026: "the naming of the visual is optional"). */
+export function shownTitle(
+  visual: { title: { ar: string; en: string } },
+  language: Language,
+): string {
+  return visual.title[language].trim();
+}
+
+/** What a visual is called where it must be named (a region, a handle, a table's caption): its title, or its type's name when it has none. */
+export function visualName(
+  visual: { title: { ar: string; en: string }; visualType: string },
+  language: Language,
+): string {
+  return (
+    shownTitle(visual, language) ||
+    translate(language, `dashboards.designer.type.${visual.visualType}` as TranslationKey)
+  );
+}
+
 /** Both titles of a visual follow its measures and grouping while they are still the automatic ones. */
 export function retitled(before: Visual, after: Visual): Visual {
   const follows = (language: Language) => before.title[language] === autoTitle(before, language);

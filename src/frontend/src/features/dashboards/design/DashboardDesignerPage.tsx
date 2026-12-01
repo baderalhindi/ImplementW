@@ -96,8 +96,10 @@ import {
   rowsOf,
   settled,
   shiftedTogether,
+  shownTitle,
   tenth,
   VISUAL_TYPES,
+  visualName,
 } from './visuals.ts';
 
 const NO_FILTERS: PortfolioFilters = {};
@@ -1105,7 +1107,8 @@ export function DashboardDesignerPage(): ReactElement {
 
   /** A visual's bar: the whole bar drags it, as its handle does; the keyboard moves it on the handle. Its pencil opens its settings. */
   const renderBar = (visual: Draft, className: string, titleClass: string) => {
-    const title = visual.title[language];
+    const title = visualName(visual, language);
+    const shown = shownTitle(visual, language);
     const isSelected = visual.key === selectedKey;
     return (
       <div
@@ -1135,7 +1138,10 @@ export function DashboardDesignerPage(): ReactElement {
         >
           <span aria-hidden="true">⠿</span>
         </button>
-        <h3 className={titleClass}>{title}</h3>
+        {/* A visual with no title says so in the designer only, muted; the dashboard draws no title for it. */}
+        <h3 className={shown === '' ? `${titleClass} designer__untitled` : titleClass}>
+          {shown === '' ? t('dashboards.designer.untitled') : shown}
+        </h3>
         <button
           type="button"
           className="designer__handle designer__edit"
@@ -1155,7 +1161,7 @@ export function DashboardDesignerPage(): ReactElement {
   };
 
   const renderResizeHandle = (visual: Draft) => {
-    const title = visual.title[language];
+    const title = visualName(visual, language);
     return (
       <button
         type="button"
@@ -1206,7 +1212,7 @@ export function DashboardDesignerPage(): ReactElement {
         key={visual.key}
         className={`${classOf('widget visual designer__visual', visual)}${frame.className}`}
         style={{ ...place, ...frame.style }}
-        aria-label={visual.title[language]}
+        aria-label={visualName(visual, language)}
         data-visual-key={visual.key}
         aria-current={visual.key === selectedKey ? 'true' : undefined}
         data-visual={visual.visualType}
@@ -1217,7 +1223,7 @@ export function DashboardDesignerPage(): ReactElement {
         {renderBar(visual, 'designer__visual-bar', 'widget__title')}
         <VisualBodyBox
           visual={visual}
-          label={visual.title[language]}
+          label={visualName(visual, language)}
           className={
             isTextBox(visual)
               ? 'visual__body visual__body--text'
@@ -1265,7 +1271,7 @@ export function DashboardDesignerPage(): ReactElement {
             : ''
         }`}
         style={gridPlace(container)}
-        aria-label={container.title[language]}
+        aria-label={visualName(container, language)}
         data-visual-key={container.key}
         aria-current={container.key === selectedKey ? 'true' : undefined}
         data-visual="CONTAINER"
@@ -1604,7 +1610,9 @@ export function DashboardDesignerPage(): ReactElement {
           <p>
             {removing === undefined
               ? t('dashboards.designer.removeSelectedBody', { count: removingKeys.length })
-              : t('dashboards.designer.removeContainerBody', { title: removing.title[language] })}
+              : t('dashboards.designer.removeContainerBody', {
+                  title: visualName(removing, language),
+                })}
           </p>
           <div className="form__actions">
             <button

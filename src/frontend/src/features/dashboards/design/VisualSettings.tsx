@@ -389,6 +389,7 @@ export function VisualSettings({
           }}
         />
       </div>
+      <p className="designer__hint">{t('dashboards.designer.titleOptional')}</p>
       {isContainer ? (
         <p className="designer__hint">{t('dashboards.designer.containerSettings')}</p>
       ) : isText ? (

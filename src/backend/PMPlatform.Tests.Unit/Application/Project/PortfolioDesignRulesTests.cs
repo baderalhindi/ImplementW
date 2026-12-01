@@ -56,6 +56,11 @@ public sealed class PortfolioDesignRulesTests
     public void ADesignNeedsAVisual() => Assert.Equal(FieldIssue.Required, Issue()?.Code);
 
     [Fact]
+    public void AVisualMayHaveNoTitle() =>
+        // 1 Dec 2026: a visual with no title has none (null); the request turns both languages left empty into none.
+        Assert.Null(Issue(Visual() with { Title = null }));
+
+    [Fact]
     public void VisualsSideBySideFit() => Assert.Null(Issue(Visual(column: 0), Visual(column: 6)));
 
     [Fact]
@@ -1032,8 +1037,8 @@ public sealed class PortfolioDesignRulesTests
             first,
         ]);
 
-        Assert.Equal(["First", "Second", "Card"], design.Select(v => v.Title.En));
-        Assert.Equal(["First A", "First B"], design[0].Children!.Select(v => v.Title.En));
+        Assert.Equal(["First", "Second", "Card"], design.Select(v => v.Title!.En));
+        Assert.Equal(["First A", "First B"], design[0].Children!.Select(v => v.Title!.En));
         Assert.Empty(design[1].Children!);
         Assert.Null(design[2].Children);
     }
