@@ -21,10 +21,12 @@ describe('donut layout', () => {
     expect(donutLayout({ width: 260, height: 300 }, 180)).toEqual({ size: 104, stacked: true });
   });
 
-  test('a room too short for a ring over its legend is left as it was', () => {
+  test('a room too short for a ring over its legend keeps the least ring beside it', () => {
     // 294 × 425 with a legend of 5 wrapped rows, the designer's default pie: under, the ring would be under 80 px.
-    expect(donutLayout({ width: 294, height: 380 }, 330)).toBeNull();
-    expect(DONUT_STACKED_MIN_PX).toBe(80);
+    expect(donutLayout({ width: 294, height: 380 }, 330)).toEqual({
+      size: DONUT_STACKED_MIN_PX,
+      stacked: false,
+    });
   });
 
   test('a ring beside its legend at its usual size or less keeps its usual size', () => {
