@@ -8,6 +8,7 @@ import { EmptyState, LoadingState } from '@/shared/ui/States.tsx';
 
 import { type PortfolioFilters } from '../api/dashboardsApi.ts';
 import { type DashboardPlace, type DashboardView } from '../api/types.ts';
+import { riskRegisterPath } from '../drillLinks.ts';
 import {
   projectCountOf,
   usePortfolioInsights,
@@ -40,6 +41,7 @@ import {
 import { hasColumns } from './tableColumns.ts';
 import { frameOf, isTextBox } from './textBox.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
+import { countsEveryRisk } from './riskFields.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
 import { VisualBody } from './VisualBody.tsx';
 import { hasWidgetsToSplit, splitWidgets } from './widgetVisuals.ts';
@@ -75,11 +77,19 @@ function VisualFrame({
   const { t, language } = useI18n();
   const title = shownTitle(visual, language);
   const whole = visual.groupBy === 'NONE' ? visual.groups?.[0] : undefined;
-  // A field's value opens nothing: no list filters by it.
+  // A count of every risk opens the risk register; any other field's value opens nothing: no list filters by it.
+  const allRisks = whole !== undefined && countsEveryRisk(visual);
   const href =
-    whole === undefined || visual.visualType === 'TABLE' || drawsFields(visual)
+    whole === undefined || visual.visualType === 'TABLE'
       ? undefined
-      : drillPath(visual.measures[0] ?? 'PROJECTS', 'NONE', null, filters);
+      : allRisks
+        ? riskRegisterPath(filters)
+        : drawsFields(visual)
+          ? undefined
+          : drillPath(visual.measures[0] ?? 'PROJECTS', 'NONE', null, filters);
+  const hint = allRisks
+    ? t('dashboards.drill.risks', { count: whole.values[0] ?? 0 })
+    : drillHint(visual.measures[0] ?? 'PROJECTS', whole, t);
   return (
     <section
       className={href === undefined ? 'widget visual' : 'widget visual home__tile--linked'}
@@ -92,11 +102,7 @@ function VisualFrame({
           {href === undefined ? (
             title
           ) : (
-            <Link
-              className="home__tile-link"
-              to={href}
-              {...hintTip(drillHint(visual.measures[0] ?? 'PROJECTS', whole, t))}
-            >
+            <Link className="home__tile-link" to={href} {...hintTip(hint)}>
               {title}
             </Link>
           )}

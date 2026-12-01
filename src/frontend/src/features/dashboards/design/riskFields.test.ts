@@ -8,6 +8,7 @@ import { standardMatrix } from '@/test/riskFixtures.ts';
 import { type TableCell, type TableColumn, type TableRow, type Visual } from './designApi.ts';
 import { countsRisks } from './riskMatrixContext.ts';
 import {
+  countsEveryRisk,
   isRiskCount,
   isRiskField,
   RISK_COUNT,
@@ -63,6 +64,25 @@ describe('the Risks defaults', () => {
     expect(isRiskCount({ field: 'RISK.RISK', aggregation: 'COUNT' })).toBe(true);
     expect(isRiskCount({ field: 'RISK.RISK', aggregation: 'SUM' })).toBe(false);
     expect(isRiskCount({ field: 'RISK.SCORE', aggregation: 'COUNT' })).toBe(false);
+  });
+
+  test('a visual counting every risk is a count of risks alone with no filter of its own: it opens the risk register (2 Dec 2026)', () => {
+    const count = { field: 'RISK.RISK', aggregation: 'COUNT' as const };
+    expect(countsEveryRisk({ source: 'RISKS', values: [count], filters: null })).toBe(true);
+    expect(
+      countsEveryRisk({
+        source: 'RISKS',
+        values: [count],
+        filters: [{ field: 'RISK.STATUS', values: ['TREATMENT'] }],
+      }),
+    ).toBe(false);
+    expect(
+      countsEveryRisk({
+        source: 'RISKS',
+        values: [count, { field: 'RISK.SCORE', aggregation: 'AVERAGE' }],
+      }),
+    ).toBe(false);
+    expect(countsEveryRisk({ source: null, values: [count] })).toBe(false);
   });
 });
 
