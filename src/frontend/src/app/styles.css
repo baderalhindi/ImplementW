@@ -9764,6 +9764,31 @@ tr[data-flagged='true'] {
 }
 
 /*
+ * In a visual, DonutWithLegend puts the legend beside the ring or under it, whichever draws the larger ring (data-layout, 1 Dec 2026: a tall
+ * visual left empty room above and below); the legend's words grow with the ring.
+ */
+.distribution--donut[data-layout='beside'] {
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: stretch;
+}
+
+.distribution--donut[data-layout='stacked'] {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+}
+
+.distribution--donut[style*='--donut-size'] > .distribution__donut {
+  font-size: clamp(0.8rem, calc(var(--donut-size) / 18), 1.25rem);
+}
+
+/* A card's figure or a gauge drawn larger to fill its visual (FitToBox) sits in the middle of its room, not at its top. */
+.visual__fit > .visual__body > :is(.visual-card, .visual-gauge) {
+  flex: 1;
+  justify-content: center;
+}
+
+/*
  * A card inside a container reads as the On-plan indicator's boxes do (20 Nov 2026, dashboard-designer-box-sections.md): its title the box's
  * label (small, muted, wrapping), its figure the box's count under it. In the designer its move handle and pencil sit over the title's end
  * corner, shown while the pointer is on the card, it has the focus or it is selected, so a narrow card keeps its whole label.
@@ -10354,7 +10379,8 @@ tr[data-flagged='true'] {
  * A heatmap of risks by probability and impact (RiskMatrixVisual, 24 Nov 2026, as the risk methodology guide draws its matrix): each cell its
  * rating's colour with only its number; "(5) Likely" down the side with the word Probability on its side, "(1) Negligible" along the bottom with
  * the word Impact under it; the ratings' legend last. It fills its visual whatever size it is given: the table takes the room left by the axes'
- * words, and its words, numbers and gaps scale with the box (container units).
+ * words, and its words, numbers and gaps scale with the box (container units), larger as the visual is made larger (1 Dec 2026: no empty room
+ * around small words); a level's name breaks between its words, never inside one.
  */
 .visual__risk-matrix {
   container-type: size;
@@ -10364,6 +10390,9 @@ tr[data-flagged='true'] {
 }
 
 .risk-grid {
+  /* The row names' share of the grid's width: enough for "(5) Almost certain" on two lines at the names' size. */
+  --risk-grid-names: 18%;
+
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto auto;
   gap: clamp(2px, 1cqmin, 8px);
@@ -10382,7 +10411,7 @@ tr[data-flagged='true'] {
   border-radius: var(--radius-card);
   background: var(--color-neutral-surface);
   color: var(--color-text);
-  font-size: clamp(0.6rem, 3cqmin, 1.1rem);
+  font-size: clamp(0.6rem, 3.6cqmin, 2rem);
   font-weight: 700;
   text-align: center;
 }
@@ -10398,7 +10427,7 @@ tr[data-flagged='true'] {
 
 /* Impact under the cells, from the end of the row names' column. */
 .risk-grid__axis--impact {
-  margin-inline-start: calc(22% + 1.5rem);
+  margin-inline-start: calc(var(--risk-grid-names) + 1.5rem);
   padding: clamp(1px, 0.8cqmin, 6px);
 }
 
@@ -10414,14 +10443,16 @@ tr[data-flagged='true'] {
 .risk-grid__level {
   padding: clamp(1px, 0.8cqmin, 6px);
   color: var(--color-text);
-  font-size: clamp(0.55rem, 2.8cqmin, 0.95rem);
+  font-size: clamp(0.5rem, 3.2cqmin, 1.75rem);
   font-weight: 700;
+  line-height: 1.25;
   text-align: start;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 tbody .risk-grid__level {
-  inline-size: 22%;
+  inline-size: var(--risk-grid-names);
 }
 
 .risk-grid__level--impact {
@@ -10431,7 +10462,7 @@ tbody .risk-grid__level {
 .risk-grid__cell {
   padding: 0;
   border-radius: var(--radius);
-  font-size: clamp(0.7rem, 4.5cqmin, 1.6rem);
+  font-size: clamp(0.7rem, 7cqmin, 4.5rem);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   text-align: center;
@@ -10445,7 +10476,7 @@ tbody .risk-grid__level {
   gap: clamp(2px, 1cqmin, 8px);
   margin: 0;
   padding: 0;
-  font-size: clamp(0.55rem, 2.4cqmin, 0.85rem);
+  font-size: clamp(0.55rem, 3cqmin, 1.5rem);
   list-style: none;
 }
 

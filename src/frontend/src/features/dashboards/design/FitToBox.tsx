@@ -9,11 +9,12 @@ import {
   useState,
 } from 'react';
 
-import { fitScale, fitsToBox, largestFit, MIN_FIT_SCALE } from './fitToBox.ts';
+import { fitScale, fitsToBox, largestFit, largestGrowth, MIN_FIT_SCALE } from './fitToBox.ts';
 
 /**
  * A visual's body (`className`, the element scaled) drawn whole in the room its visual gives it: laid out at that room's size, and, where what
- * it holds is larger (it overflows), scaled down evenly from its top-start corner until it fits (`fitScale`); never scaled up. Measured again
+ * it holds is larger (it overflows), scaled down evenly from its top-start corner until it fits (`fitScale`); where it is smaller, scaled up
+ * until it fills the room (`largestGrowth`, 1 Dec 2026), so a visual made larger shows larger figures, not empty room. Measured again
  * whenever the room or what the body holds changes size. Purely presentational: the designer and the dashboard draw a body in it alike.
  */
 export function FitToBox({
@@ -55,7 +56,7 @@ export function FitToBox({
       inner.style.zoom = '';
       layOut(1);
       const least = fitScale({ width: inner.scrollWidth, height: inner.scrollHeight }, room);
-      const best = least === 1 ? 1 : largestFit(least, fitsAt);
+      const best = least === 1 ? largestGrowth(fitsAt) : largestFit(least, fitsAt);
       inner.style.inlineSize = inlineSize;
       inner.style.blockSize = blockSize;
       inner.style.zoom = zoom;
@@ -94,7 +95,7 @@ export function FitToBox({
       <div
         ref={content}
         className={
-          scrolls ? `${className} is-zoomed` : scale < 1 ? `${className} is-scaled` : className
+          scrolls ? `${className} is-zoomed` : scale !== 1 ? `${className} is-scaled` : className
         }
         style={
           (scrolls
@@ -103,7 +104,7 @@ export function FitToBox({
                 inlineSize: `${String(100 / MIN_FIT_SCALE)}%`,
                 blockSize: 'auto',
               }
-            : scale < 1
+            : scale !== 1
               ? {
                   '--fit-scale': String(scale),
                   inlineSize: `${String(100 / scale)}%`,
