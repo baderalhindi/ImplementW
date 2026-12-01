@@ -221,7 +221,9 @@ export function VisualBody({
           <span
             className="home__tile-value"
             dir="auto"
-            {...(lead === null ? {} : hoverTip({ name: first.text, figure: first.exact(lead) }))}
+            {...(lead === null
+              ? {}
+              : hoverTip({ name: first.text, figure: first.exact(lead) ?? first.format(lead) }))}
           >
             {first.format(lead)}
           </span>
