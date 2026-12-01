@@ -184,3 +184,18 @@ export function riskCellPath(
   const projectId = row.projectId ?? (projectAt < 0 ? null : (row.cells[projectAt]?.key ?? null));
   return projectId === null ? undefined : `/projects/${projectId}/risks/${cell.key}`;
 }
+
+/**
+ * Whether a visual counts every risk of its projects: of risks, one count of the risks themselves, narrowed by no filter of its own. Its figure
+ * is then the risk register's count under the dashboard's filters, so a card of it opens the register (2 Dec 2026).
+ */
+export function countsEveryRisk(visual: Pick<Visual, 'source' | 'values' | 'filters'>): boolean {
+  const [only, ...others] = visual.values ?? [];
+  return (
+    visual.source === 'RISKS' &&
+    only !== undefined &&
+    isRiskCount(only) &&
+    others.length === 0 &&
+    (visual.filters?.length ?? 0) === 0
+  );
+}
