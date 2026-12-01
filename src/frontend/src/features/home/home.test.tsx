@@ -198,7 +198,7 @@ describe('the Home', () => {
     expect(api.requestsTo('GET', /^\/dashboards\/project-locations$/)).toEqual([]);
   });
 
-  test("the Portfolio Dashboard's audience sees its headline figures, health in words, and its projects by location", async () => {
+  test("the Portfolio Dashboard's audience sees its headline figures and health in words; the map stays on the dashboard (1 Dec 2026 review)", async () => {
     withDashboards(homeApi(), {
       catalogue: catalogueFor(['R02']),
       views: {
@@ -282,9 +282,8 @@ describe('the Home', () => {
       ),
     ).toBeTruthy();
     expect(projects.closest('ul')).not.toBe(moneyRow);
-    expect(
-      within(snapshot).getByRole('link', { name: 'Eastern region' }).getAttribute('href'),
-    ).toBe('/dashboards?dashboard=PORTFOLIO&region=region-east');
+    expect(within(snapshot).queryByRole('link', { name: 'Eastern region' })).toBeNull();
+    expect(screen.queryByRole('region', { name: en('dashboards.locations.mapLabel') })).toBeNull();
   });
 
   test('the System Administrator sees the platform’s health and no business work (the review, M-1)', async () => {

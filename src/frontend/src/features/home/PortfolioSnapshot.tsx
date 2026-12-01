@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 
 import { dashboardsApi } from '@/features/dashboards/api/dashboardsApi.ts';
 import {
@@ -7,7 +7,6 @@ import {
   type DashboardWidgetResult,
   type WidgetFigure,
 } from '@/features/dashboards/api/types.ts';
-import { ProjectLocations } from '@/features/dashboards/components/ProjectLocations.tsx';
 import { lifecycleRegisterPath } from '@/features/dashboards/drillLinks.ts';
 import { PORTFOLIO_DASHBOARD_PATH } from '@/features/dashboards/paths.ts';
 import { formatFigure, hasNoData, labelOfValue } from '@/features/dashboards/presentation.ts';
@@ -93,13 +92,12 @@ function TileRow({
 
 /**
  * The Home's portfolio snapshot (the 27 Oct 2026 review): the headline figures of the Portfolio Dashboard — projects, active
- * projects, health by state, open risks and the money — and where the projects are delivered, each read from the dashboard's own
- * widgets, so the Home counts exactly what the dashboard counts. A widget the person may not see gives no tile. Someone who views
- * projects outside the dashboard's audience still sees where their own projects are.
+ * projects, health by state, open risks and the money — each read from the dashboard's own widgets, so the Home counts exactly what
+ * the dashboard counts. A widget the person may not see gives no tile. Where the projects are is the dashboard's alone since the
+ * 1 Dec 2026 review; someone who views projects outside the dashboard's audience still sees where their own projects are.
  */
 export function PortfolioSnapshot(): ReactElement | null {
   const { t, language } = useI18n();
-  const navigate = useNavigate();
   const portfolio = useApiResource(readPortfolio);
   const viewsProjects = useCan('PROJECT_VIEW');
   const view = portfolio.data;
@@ -196,21 +194,6 @@ export function PortfolioSnapshot(): ReactElement | null {
       </div>
       <TileRow tiles={counts} kind="counts" />
       <TileRow tiles={money} kind="money" />
-      <ProjectLocations
-        locations={view.locations}
-        places={view.places}
-        linkTo={(region) => `${PORTFOLIO_DASHBOARD_PATH}&region=${encodeURIComponent(region)}`}
-        map={{
-          filters: {},
-          onFilterCity: (city) => {
-            void navigate(
-              city === undefined
-                ? PORTFOLIO_DASHBOARD_PATH
-                : `${PORTFOLIO_DASHBOARD_PATH}&city=${encodeURIComponent(city)}`,
-            );
-          },
-        }}
-      />
     </section>
   );
 }

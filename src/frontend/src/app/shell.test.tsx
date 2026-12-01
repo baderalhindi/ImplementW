@@ -317,13 +317,21 @@ describe('the master navigation', () => {
     expect(sectionTabs()).toBeNull();
   });
 
-  test('only the administrator’s Home has the cards; everyone else goes by the side menu (13 Nov 2026 review)', async () => {
+  test('everyone’s Home has the cards of the menus they may open, as the administrator’s does (1 Dec 2026 review)', async () => {
     withInbox(withDashboards(mockApi(), { catalogue: catalogueFor(['R04']) }));
     renderApp({ path: '/', session: sessionFor(['R04']) });
 
     await findMainMenu();
     expect(await screen.findByRole('heading', { name: en('home.work.title') })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: en('home.menus.title') })).toBeNull();
+    const overview = await screen.findByRole('region', { name: en('home.menus.title') });
+    const cards = within(overview)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    const menus = Array.from(mainMenu().querySelectorAll('.rail__label'))
+      .map((label) => label.textContent)
+      .filter((name) => name !== en('common.menu.home'));
+    expect([...cards].sort()).toEqual([...menus].sort());
+    expect(cards).not.toContain(en('common.menu.administration'));
   });
 
   test('the administrator’s cards offer every screen of the rail’s menus they may open, and no other', async () => {
