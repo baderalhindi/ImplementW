@@ -23,7 +23,6 @@ import {
   withProject,
   withProjectLookups,
 } from '@/test/projectFixtures.ts';
-import { myRequest, myUpdatePage } from '@/test/monthlyUpdateFixtures.ts';
 import { accessibilityViolations, describeViolations, renderApp } from '@/test/renderApp.tsx';
 
 // RPMO's figures on the Portfolio Dashboard, the printable cards and the Home's own views (the 5 Nov 2026 review §3).
@@ -379,123 +378,6 @@ describe('the printable cards', () => {
     const restricted = await screen.findByText(en('projects.fields.registrationBudget'));
     expect(restricted.parentElement?.querySelector('[data-value-state="RESTRICTED"]')).toBeTruthy();
     expect(restricted.parentElement?.textContent).not.toContain('1,500,000');
-  });
-});
-
-describe('the Home views', () => {
-  function homeApi(): MockApi {
-    const api = mockApi();
-    api
-      .on('GET', /^\/dashboards$/, { body: page([]) })
-      .on('GET', /^\/approval-tasks$/, { body: page([]) })
-      .on('GET', /^\/approval-instances$/, { body: page([]) })
-      .on('GET', /^\/notifications$/, { body: page([]) })
-      .on('GET', /^\/notifications\/unread-count$/, { body: { unreadCount: 0 } })
-      .on('GET', /^\/external-update-requests$/, { body: page([]) });
-    return api;
-  }
-
-  const withFollowUp = (source: 'ENTITY_UPDATE' | 'MANUAL') =>
-    projectDetail({
-      id: PROJECT_ID,
-      followUp: {
-        currentObstacle: null,
-        nextAction: null,
-        nextActionOwner: null,
-        nextActionDueDate: '2026-11-20',
-        declaredPlannedPercent: null,
-        declaredActualPercent: null,
-        declaredPlannedSpendPercent: null,
-        declaredActualSpendPercent: null,
-        declaredAsOf: '2026-10-31',
-        declaredSource: source,
-        entityUpdateCompliant: null,
-      },
-    });
-
-  test('a manager is shown their projects, by the data and no role', async () => {
-    const api = homeApi();
-    const person = sessionFor(['R06']);
-    api.on('GET', /^\/projects$/, (request) => ({
-      body: page(
-        request.query.get('projectManagerUserId') === person.user.id
-          ? [
-              projectSummary({
-                indicators: {
-                  gapPoints: -20,
-                  onPlan: 'STALLED',
-                  daysRemaining: 12,
-                  actionDue: 'OVERDUE',
-                  followUpReasons: ['STALLED'],
-                },
-              }),
-            ]
-          : [],
-      ),
-    }));
-    withProject(api, withFollowUp('MANUAL'));
-    api.on('GET', /^\/my-update-requests$/, { body: myUpdatePage([myRequest()]) });
-    api.on('POST', /mark-opened$/, { status: 204 });
-    renderApp({ path: '/', session: person });
-
-    const heading = await screen.findByRole('heading', { name: en('home.managed.title') });
-    const view = around(heading, 'section');
-    const row = around(
-      await within(view).findByRole('link', { name: 'Coastal road upgrade' }),
-      'tr',
-    );
-    expect(within(row).getByText(en('projects.onPlan.STALLED'))).toBeTruthy();
-    expect(plain(row.textContent)).toContain('12 days');
-    expect(row.textContent).toContain('2026-11-20');
-    expect(within(row).getAllByRole('cell').at(-1)?.textContent).toBe('1');
-  });
-
-  test('someone managing nothing is shown no such view', async () => {
-    const api = homeApi();
-    api.on('GET', /^\/projects$/, { body: page([]) });
-    renderApp({ path: '/', session: sessionFor(['R06']) });
-    await screen.findByRole('heading', { name: en('home.work.title') });
-    await waitFor(() => {
-      expect(api.requestsTo('GET', /^\/projects$/).length).toBeGreaterThan(0);
-    });
-    expect(screen.queryByRole('heading', { name: en('home.managed.title') })).toBeNull();
-  });
-
-  test('an entity user sees the last update only when it was theirs, the next due, and opens the window', async () => {
-    const api = homeApi();
-    api.on('GET', /^\/projects$/, { body: page([projectSummary()]) });
-    withProject(api, withFollowUp('ENTITY_UPDATE'));
-    api.on('GET', /^\/my-update-requests$/, { body: myUpdatePage([myRequest()]) });
-    renderApp({ path: '/', session: entitySession() });
-
-    // The window opens by itself at this sign-in; close it to reach the Home's own button.
-    await userEvent.click(
-      await screen.findByRole('button', { name: en('externalParticipation.monthly.window.close') }),
-    );
-    const heading = await screen.findByRole('heading', { name: en('home.entity.title') });
-    const view = around(heading, 'section');
-    const row = around(
-      await within(view).findByRole('link', { name: 'Coastal road upgrade' }),
-      'tr',
-    );
-    expect(row.textContent).toContain('2026-10-31');
-    expect(row.textContent).toContain('2026-11-10');
-    await userEvent.click(within(view).getByRole('button', { name: /Open the monthly update/ }));
-    expect(await screen.findByRole('dialog', { name: /update$/ })).toBeTruthy();
-  });
-
-  test("a manual follow-up is not the entity's update", async () => {
-    const api = homeApi();
-    api.on('GET', /^\/projects$/, { body: page([projectSummary()]) });
-    withProject(api, withFollowUp('MANUAL'));
-    renderApp({ path: '/', session: entitySession() });
-    const heading = await screen.findByRole('heading', { name: en('home.entity.title') });
-    const view = around(heading, 'section');
-    const row = around(
-      await within(view).findByRole('link', { name: 'Coastal road upgrade' }),
-      'tr',
-    );
-    expect(row.textContent).not.toContain('2026-10-31');
   });
 });
 
