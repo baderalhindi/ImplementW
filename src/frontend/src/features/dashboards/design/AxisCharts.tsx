@@ -1,5 +1,7 @@
 import { type CSSProperties, type ReactElement } from 'react';
 
+import { hoverTip } from '@/shared/ui/hoverTip.ts';
+
 import { Marks } from '../components/Charts.tsx';
 import { type Scale } from './axes.ts';
 import { type VisualAxes } from './designApi.ts';
@@ -127,14 +129,6 @@ function AxisTitle({
 }
 
 /** A group's words under its columns (or beside its bar); kept for a screen reader, unseen, when the category axis is hidden. */
-/**
- * A mark's tooltip: its group's words, its figure and how many projects it counts, so a visual made too small for its words and figures still
- * names each mark on hover (1 Dec 2026).
- */
-function tooltip(text: string, figure: string, hint: string | undefined): string {
-  return hint === undefined ? `${text}: ${figure}` : `${text}: ${figure} · ${hint}`;
-}
-
 function GroupText({
   text,
   shown,
@@ -144,11 +138,7 @@ function GroupText({
   shown: boolean;
   className: string;
 }): ReactElement {
-  return (
-    <span className={shown ? className : 'visually-hidden'} title={shown ? text : undefined}>
-      {text}
-    </span>
-  );
+  return <span className={shown ? className : 'visually-hidden'}>{text}</span>;
 }
 
 /** Values side by side for each group, on the value axis at the start side and the groups along the bottom. */
@@ -199,8 +189,12 @@ export function AxisColumnChart({
           style={{ '--groups': String(groups.length) } as CSSProperties}
         >
           {groups.map((group) => (
-            <div key={group.key} className="axis-chart__group">
-              <Marks href={group.href} hint={group.hint} className="axis-chart__link">
+            <div
+              key={group.key}
+              className="axis-chart__group"
+              {...hoverTip({ name: group.text, detail: group.hint })}
+            >
+              <Marks href={group.href} className="axis-chart__link">
                 <span className="axis-chart__columns">
                   {group.values.every((value) => value === null) ? (
                     // A group with no figure at all says so once, across its columns.
@@ -214,7 +208,12 @@ export function AxisColumnChart({
                         <span
                           key={entry.key}
                           className="axis-chart__track"
-                          title={tooltip(`${group.text} · ${entry.text}`, figure, group.hint)}
+                          {...hoverTip({
+                            name: `${group.text} · ${entry.text}`,
+                            figure,
+                            detail: group.hint,
+                            color: entry.color,
+                          })}
                         >
                           {bar !== null && (
                             <span
@@ -311,6 +310,12 @@ export function AxisBarChart({
               active === null ? '' : active === bucket.key ? ' is-active' : ' is-dimmed'
             }`}
             style={{ gridRow: String(index + 1) }}
+            {...hoverTip({
+              name: bucket.text,
+              figure: bucket.figure,
+              detail: bucket.hint,
+              color: bucket.color,
+            })}
             onPointerEnter={() => {
               onActive(bucket.key);
             }}
@@ -318,16 +323,13 @@ export function AxisBarChart({
               onActive(null);
             }}
           >
-            <Marks href={bucket.href} hint={bucket.hint} className="axis-chart__link">
+            <Marks href={bucket.href} className="axis-chart__link">
               <GroupText
                 text={bucket.text}
                 shown={axes.category.show}
                 className="bars__label axis-chart__category"
               />
-              <span
-                className="axis-chart__bar-track"
-                title={tooltip(bucket.text, bucket.figure, bucket.hint)}
-              >
+              <span className="axis-chart__bar-track">
                 {bar !== null && (
                   <span
                     className={`widget__bar axis-chart__bar${bar.below ? ' is-below' : ''}`}

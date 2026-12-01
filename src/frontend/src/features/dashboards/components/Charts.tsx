@@ -1,6 +1,8 @@
 import { type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { hoverTip } from '@/shared/ui/hoverTip.ts';
+
 import { anyLinked, type ChartBucket } from '../charts.ts';
 
 // The drawn half of a widget: every chart here only repeats values the widget's table states in words, so each is
@@ -8,25 +10,28 @@ import { anyLinked, type ChartBucket } from '../charts.ts';
 // they count (review round 8, point 01). Then each bar or column is a link named by its words and count, reached by
 // Tab and opened by Enter; a donut's segments open on click, and its legend or table carries the same links.
 
-/** A value's marks, as a link to its records when it has one. */
+/** A value's marks, as a link to its records when it has one; the marks name themselves on hover (HoverTip). */
 export function Marks({
   href,
-  hint,
   className,
   children,
 }: {
   href: string | undefined;
-  hint: string | undefined;
   className: string;
   children: ReactNode;
 }): ReactElement {
   return href === undefined ? (
     <>{children}</>
   ) : (
-    <Link className={className} to={href} title={hint}>
+    <Link className={className} to={href}>
       {children}
     </Link>
   );
+}
+
+/** A value's share of the whole, as "41%"; none of an empty whole. */
+function shareOf(count: number, total: number): string {
+  return total > 0 ? `${String(Math.round((count * 100) / total))}%` : '';
 }
 
 const SIZE = 168;
@@ -109,9 +114,13 @@ export function DonutChart({
                         void navigate(bucket.href ?? '');
                       }
                 }
-              >
-                {bucket.hint !== undefined && <title>{bucket.hint}</title>}
-              </circle>
+                {...hoverTip({
+                  name: bucket.text,
+                  figure: bucket.value ?? String(bucket.count),
+                  detail: [shareOf(bucket.count, total), bucket.hint].filter(Boolean).join(' · '),
+                  color: bucket.color,
+                })}
+              />
             );
           })}
         </g>
@@ -138,6 +147,16 @@ export function DonutChart({
   );
 }
 
+/** A bar's or column's tooltip: its words, its figure and what it counts, in its colour. */
+function bucketTip(bucket: ChartBucket): Record<string, string> {
+  return hoverTip({
+    name: bucket.text,
+    figure: bucket.value ?? String(bucket.count),
+    detail: bucket.hint,
+    color: bucket.color,
+  });
+}
+
 /** Rounded columns over a light track, each count on its cap and its words under it; they mirror in Arabic. */
 export function ColumnChart({
   buckets,
@@ -155,6 +174,7 @@ export function ColumnChart({
         <div
           key={bucket.key}
           className={`column-chart__item${active === null ? '' : active === bucket.key ? ' is-active' : ' is-dimmed'}`}
+          {...bucketTip(bucket)}
           onPointerEnter={() => {
             onActive(bucket.key);
           }}
@@ -162,7 +182,7 @@ export function ColumnChart({
             onActive(null);
           }}
         >
-          <Marks href={bucket.href} hint={bucket.hint} className="column-chart__link">
+          <Marks href={bucket.href} className="column-chart__link">
             <div className="column-chart__track">
               <span className="column-chart__value" dir="ltr">
                 {bucket.count}
@@ -202,6 +222,7 @@ export function BarChart({
         <li
           key={bucket.key}
           className={`bars__item${active === null ? '' : active === bucket.key ? ' is-active' : ' is-dimmed'}`}
+          {...bucketTip(bucket)}
           onPointerEnter={() => {
             onActive(bucket.key);
           }}
@@ -209,7 +230,7 @@ export function BarChart({
             onActive(null);
           }}
         >
-          <Marks href={bucket.href} hint={bucket.hint} className="bars__link">
+          <Marks href={bucket.href} className="bars__link">
             <span className="bars__label">{bucket.text}</span>
             <span className="bars__value" dir="ltr">
               {bucket.value ?? bucket.count}
@@ -274,13 +295,26 @@ export function GroupedColumnChart({
       </ul>
       <div className="grouped-columns__plot">
         {groups.map((group) => (
-          <div key={group.key} className="grouped-columns__group">
-            <Marks href={group.href} hint={group.hint} className="grouped-columns__link">
+          <div
+            key={group.key}
+            className="grouped-columns__group"
+            {...hoverTip({ name: group.text, detail: group.hint })}
+          >
+            <Marks href={group.href} className="grouped-columns__link">
               <div className="grouped-columns__bars">
                 {series.map((entry, index) => {
                   const value = group.values[index] ?? null;
                   return (
-                    <div key={entry.key} className="grouped-columns__track">
+                    <div
+                      key={entry.key}
+                      className="grouped-columns__track"
+                      {...hoverTip({
+                        name: `${group.text} · ${entry.text}`,
+                        figure: value === null ? missing : format(value, index),
+                        detail: group.hint,
+                        color: entry.color,
+                      })}
+                    >
                       <span className="grouped-columns__value" dir="ltr">
                         {value === null ? missing : format(value, index)}
                       </span>

@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactElement, useCallback, useId } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
+import { hintTip } from '@/shared/ui/hoverTip.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { EmptyState, LoadingState } from '@/shared/ui/States.tsx';
@@ -94,7 +95,7 @@ function VisualFrame({
             <Link
               className="home__tile-link"
               to={href}
-              title={drillHint(visual.measures[0] ?? 'PROJECTS', whole, t)}
+              {...hintTip(drillHint(visual.measures[0] ?? 'PROJECTS', whole, t))}
             >
               {title}
             </Link>

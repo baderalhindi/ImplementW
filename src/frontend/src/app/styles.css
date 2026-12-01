@@ -9767,14 +9767,14 @@ tr[data-flagged='true'] {
   font-size: calc(var(--donut-size) / 4.5);
 }
 
-/* A chart's tooltip: the hovered value's colour key and name, then its figure and share, opening towards the middle of its chart. */
+/* The one tooltip (HoverTip): the hovered mark's colour key and name, its figure, then a further line; it opens towards the window's middle. */
 .chart-tip {
-  position: absolute;
-  z-index: 3;
+  position: fixed;
+  z-index: 1000;
   display: grid;
   gap: 2px;
   inline-size: max-content;
-  max-inline-size: min(16rem, calc(100% - 1rem));
+  max-inline-size: min(18rem, calc(100vw - 2rem));
   margin: 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-subtle);
@@ -9798,9 +9798,8 @@ tr[data-flagged='true'] {
   font-weight: 700;
 }
 
-.chart-tip__share {
+.chart-tip__detail {
   color: var(--color-text-muted);
-  font-weight: 400;
 }
 
 /*
@@ -10768,4 +10767,9 @@ tr[data-flagged='true'] {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+}
+
+/* A line chart's point is found by a larger, unseen target round it. */
+.line-chart__hit {
+  fill: transparent;
 }
