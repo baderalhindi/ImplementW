@@ -2,48 +2,45 @@ import { type RefObject, useLayoutEffect, useState } from 'react';
 
 import { type BoxSize } from '../design/useBoxSize.ts';
 
-/** The ring's usual size, and the largest it grows to. */
-export const DONUT_MIN_PX = 168;
+/** The largest a ring grows to. */
 export const DONUT_MAX_PX = 420;
 /** The room the legend keeps beside the ring (its least width, 14rem, and the gap between them). */
 export const LEGEND_ROOM_PX = 248;
 
-/** The least a ring is drawn when its legend goes under it in a short visual. */
-export const DONUT_STACKED_MIN_PX = 80;
+/**
+ * The least ring drawn with its legend (beside it or under it). A room that would draw a smaller one draws the ring alone, as large as the
+ * room, and names each value on hover instead (1 Dec 2026: "when I minimize, the legends disappear and the donut shows up").
+ */
+export const DONUT_WITH_LEGEND_MIN_PX = 120;
 /** The space between a ring and the legend under it. */
 const STACK_GAP_PX = 16;
 
-/** A ring's size and where its legend goes: beside it, or under it. */
+/** Where a ring's legend goes: beside it, under it, or nowhere (the ring alone, its values named on hover). */
+export type DonutLegendPlace = 'beside' | 'stacked' | 'ring';
+
+/** A ring's size in px and where its legend goes. */
 export interface DonutLayout {
-  /** The ring's size in px; null for its usual size. */
-  size: number | null;
-  stacked: boolean;
+  size: number;
+  place: DonutLegendPlace;
 }
 
 /**
- * The ring's size in a donut's room and where its legend goes, whichever draws the larger ring (1 Dec 2026: a tall visual left empty room
- * above and below a ring with its legend beside it). Beside its legend (the room wide enough for both), the ring is as tall as the room and as
- * wide as the legend leaves; with the legend under it (`legendHeight`), as wide as the room and as tall as the legend leaves, up to its
- * largest; a room too short for a ring of 80px over its legend keeps that least ring beside it. Null when the room is not measured.
+ * The ring's size in a donut's room and where its legend goes: beside the ring or under it (`legendHeight`), whichever draws the larger ring,
+ * up to its largest; where neither draws a ring of `DONUT_WITH_LEGEND_MIN_PX`, the ring alone fills the room. Null when the room is not
+ * measured.
  */
 export function donutLayout(box: BoxSize | null, legendHeight = 0): DonutLayout | null {
   if (box === null) {
     return null;
   }
-  const beside =
-    box.width - LEGEND_ROOM_PX < DONUT_MIN_PX
-      ? 0
-      : Math.floor(Math.min(box.height, box.width - LEGEND_ROOM_PX, DONUT_MAX_PX));
-  const under = Math.floor(
-    Math.min(box.width, box.height - legendHeight - STACK_GAP_PX, DONUT_MAX_PX),
-  );
-  if (beside > 0 && beside >= under) {
-    return { size: beside <= DONUT_MIN_PX ? null : beside, stacked: false };
+  const largest = (...sides: number[]) => Math.floor(Math.min(...sides, DONUT_MAX_PX));
+  const besideWidth = box.width - LEGEND_ROOM_PX;
+  const beside = besideWidth < DONUT_WITH_LEGEND_MIN_PX ? 0 : largest(box.height, besideWidth);
+  const under = largest(box.width, box.height - legendHeight - STACK_GAP_PX);
+  if (Math.max(beside, under) < DONUT_WITH_LEGEND_MIN_PX) {
+    return { size: Math.max(0, largest(box.width, box.height)), place: 'ring' };
   }
-  // Too short for a ring over its legend: the least ring, beside the legend, as before.
-  return under < DONUT_STACKED_MIN_PX
-    ? { size: DONUT_STACKED_MIN_PX, stacked: false }
-    : { size: under, stacked: true };
+  return beside >= under ? { size: beside, place: 'beside' } : { size: under, place: 'stacked' };
 }
 
 /**
@@ -92,7 +89,7 @@ export function useDonutLayout(element: RefObject<HTMLElement | null>): DonutLay
       const legend = box.querySelector('table');
       const next = room === null ? null : donutLayout(room, legend?.offsetHeight ?? 0);
       setLayout((current) =>
-        current?.size === next?.size && current?.stacked === next?.stacked ? current : next,
+        current?.size === next?.size && current?.place === next?.place ? current : next,
       );
     });
     observer.observe(parent);

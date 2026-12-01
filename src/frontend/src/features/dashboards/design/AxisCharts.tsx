@@ -127,6 +127,14 @@ function AxisTitle({
 }
 
 /** A group's words under its columns (or beside its bar); kept for a screen reader, unseen, when the category axis is hidden. */
+/**
+ * A mark's tooltip: its group's words, its figure and how many projects it counts, so a visual made too small for its words and figures still
+ * names each mark on hover (1 Dec 2026).
+ */
+function tooltip(text: string, figure: string, hint: string | undefined): string {
+  return hint === undefined ? `${text}: ${figure}` : `${text}: ${figure} · ${hint}`;
+}
+
 function GroupText({
   text,
   shown,
@@ -136,7 +144,11 @@ function GroupText({
   shown: boolean;
   className: string;
 }): ReactElement {
-  return <span className={shown ? className : 'visually-hidden'}>{text}</span>;
+  return (
+    <span className={shown ? className : 'visually-hidden'} title={shown ? text : undefined}>
+      {text}
+    </span>
+  );
 }
 
 /** Values side by side for each group, on the value axis at the start side and the groups along the bottom. */
@@ -197,8 +209,13 @@ export function AxisColumnChart({
                     series.map((entry, index) => {
                       const value = group.values[index] ?? null;
                       const bar = value === null ? null : span(scale, value);
+                      const figure = value === null ? missing : format(value, index);
                       return (
-                        <span key={entry.key} className="axis-chart__track">
+                        <span
+                          key={entry.key}
+                          className="axis-chart__track"
+                          title={tooltip(`${group.text} · ${entry.text}`, figure, group.hint)}
+                        >
                           {bar !== null && (
                             <span
                               className={`axis-chart__column${bar.below ? ' is-below' : ''}`}
@@ -211,11 +228,10 @@ export function AxisColumnChart({
                               }
                             />
                           )}
-                          {/* A figure missing beside others is a dash, named in its tooltip; a narrow column has no room for the words. */}
+                          {/* A figure missing beside others is a dash, named in its column's tooltip. */}
                           <span
                             className="axis-chart__value"
                             dir="ltr"
-                            title={value === null ? missing : undefined}
                             style={{
                               insetBlockEnd:
                                 bar === null || bar.below
@@ -308,7 +324,10 @@ export function AxisBarChart({
                 shown={axes.category.show}
                 className="bars__label axis-chart__category"
               />
-              <span className="axis-chart__bar-track">
+              <span
+                className="axis-chart__bar-track"
+                title={tooltip(bucket.text, bucket.figure, bucket.hint)}
+              >
                 {bar !== null && (
                   <span
                     className={`widget__bar axis-chart__bar${bar.below ? ' is-below' : ''}`}

@@ -68,7 +68,7 @@ describe('a heatmap of risks by probability and impact', () => {
     expect(grid.querySelector('[data-cell="1:1"]')?.getAttribute('data-rating')).toBe('LOW');
     // Probability 5 is the first row; the impact levels run along the last, as the guide draws them; a cell holds only its number.
     const rows = within(grid).getAllByRole('row');
-    expect(rows[0]?.querySelector('th')?.textContent).toContain('(5)');
+    expect(within(grid).getAllByRole('rowheader')[0]?.textContent).toContain('(5)');
     expect(rows.at(-1)?.textContent).toContain('(1)');
     expect(grid.querySelector('[data-cell="1:1"]')?.textContent).toBe('Low: 0');
     expect(
