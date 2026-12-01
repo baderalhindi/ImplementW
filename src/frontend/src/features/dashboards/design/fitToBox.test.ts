@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'vitest';
 
-import { fitScale, fitsToBox, largestFit, MIN_FIT_SCALE } from './fitToBox.ts';
+import {
+  fitScale,
+  fitsToBox,
+  largestFit,
+  largestGrowth,
+  MAX_FIT_SCALE,
+  MIN_FIT_SCALE,
+} from './fitToBox.ts';
 
 // Fit to box (20 Nov 2026: "free to minimize a visual or container, not fixed"): a body larger than its room is drawn smaller, whole.
 
@@ -78,5 +85,24 @@ describe('a readable least scale (20 Nov 2026)', () => {
     expect(fitScale({ width: 600, height: 1000 }, { width: 600, height: 320 })).toBeLessThan(
       MIN_FIT_SCALE,
     );
+  });
+});
+
+describe('a body smaller than its room grows to fill it (1 Dec 2026)', () => {
+  test('a card figure 60 px tall in a 300 px room grows to the largest scale', () => {
+    const fitsAt = (scale: number) => 60 * scale <= 300;
+    const best = largestGrowth(fitsAt);
+    expect(fitsAt(best)).toBe(true);
+    expect(best).toBeGreaterThan(MAX_FIT_SCALE - 0.03);
+  });
+
+  test('growth stops at the largest scale, and a body that only just fits keeps its size', () => {
+    expect(largestGrowth(() => true)).toBe(MAX_FIT_SCALE);
+    const best = largestGrowth((scale) => scale <= 1);
+    expect(best).toBe(1);
+    // A body that fits up to one and a half times its size grows to within a search step of that.
+    const half = largestGrowth((scale) => scale <= 1.5);
+    expect(half).toBeLessThanOrEqual(1.5);
+    expect(half).toBeGreaterThan(1.47);
   });
 });

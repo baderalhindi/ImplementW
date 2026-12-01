@@ -6,7 +6,7 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 import { type ChartBucket } from '../charts.ts';
 
 import { DonutChart } from './Charts.tsx';
-import { useDonutSize } from './donutSize.ts';
+import { useDonutLayout } from './donutSize.ts';
 
 /**
  * Every donut and pie of the dashboards in one design (the user, 20 Nov 2026: "all the donut charts the same, with the legends"): the ring
@@ -36,14 +36,16 @@ export function DonutWithLegend({
 }): ReactElement {
   const { t } = useI18n();
   const lift = (key: string) => (active === null ? '' : active === key ? 'is-active' : 'is-dimmed');
-  // The ring grows with the room it is given (a visual made larger), as long as the legend keeps its own room beside it (20 Nov 2026).
+  // The ring grows with the room it is given (a visual made larger), its legend beside it or under it, whichever draws it larger (1 Dec 2026).
   // Only in a designed visual, which gives the donut its room; elsewhere a donut keeps its usual size.
   const box = useRef<HTMLDivElement>(null);
-  const size = useDonutSize(box);
+  const layout = useDonutLayout(box);
+  const size = layout?.size ?? null;
   return (
     <div
       ref={box}
       className="distribution distribution--donut"
+      data-layout={layout === null ? undefined : layout.stacked ? 'stacked' : 'beside'}
       style={size === null ? undefined : ({ '--donut-size': `${String(size)}px` } as CSSProperties)}
     >
       <DonutChart
