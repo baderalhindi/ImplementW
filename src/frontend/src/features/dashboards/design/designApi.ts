@@ -278,6 +278,11 @@ export interface VisualAxes {
 export interface Visual {
   title: BilingualLabel;
   visualType: VisualType;
+  /**
+   * The page a top-level visual is on, from 1 (1 Dec 2026, docs/architecture/dashboard-designer-pages.md); absent or null is page 1, and a
+   * container's child carries none: it is on its container's page.
+   */
+  page?: number | null | undefined;
   /** The records the visual counts; absent or null for projects (recordSources.ts). */
   source?: RecordSource | null | undefined;
   measures: Measure[];
@@ -359,10 +364,23 @@ export interface VisualResult extends Visual {
   table?: TableResult | null | undefined;
 }
 
+/** A page of a design: its name, or null for an unnamed page ("Page n"). */
+export interface DesignPage {
+  name: string | null;
+}
+
 export interface DesignView {
   isStandard: boolean;
   updatedAt: string | null;
+  /** The design's pages, in order (at least one); absent from an API that predates pages, which is one unnamed page. */
+  pages?: DesignPage[] | null | undefined;
   visuals: VisualResult[];
+}
+
+/** A design as the designer sends it: its pages and its visuals, each top-level one naming its page. */
+export interface DesignInput {
+  pages: DesignPage[];
+  visuals: Visual[];
 }
 
 export const designApi = {
@@ -371,20 +389,20 @@ export const designApi = {
     (await apiRequest<DesignView>('/portfolio-insights/design', { query: { ...filters }, signal }))
       .data,
   /** A design being edited, calculated but not saved. */
-  preview: async (visuals: Visual[], signal?: AbortSignal) =>
+  preview: async (design: DesignInput, signal?: AbortSignal) =>
     (
       await apiRequest<DesignView>('/portfolio-insights/design/preview', {
         method: 'POST',
-        body: { visuals },
+        body: design,
         signal,
       })
     ).data,
   /** Saves the design for everyone. */
-  save: async (visuals: Visual[]) =>
+  save: async (design: DesignInput) =>
     (
       await apiRequest<DesignView>('/portfolio-insights/design', {
         method: 'PUT',
-        body: { visuals },
+        body: design,
       })
     ).data,
   /** The governed fields a visual may draw, group by and filter on: the projects' (no `source`), or a record source's. */

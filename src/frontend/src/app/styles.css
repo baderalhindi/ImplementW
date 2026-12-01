@@ -8446,6 +8446,66 @@ tr[data-flagged='true'] {
   min-inline-size: 0;
 }
 
+/*
+ * A design's pages (1 Dec 2026, dashboard-designer-pages.md): tabs along the top, as Power BI's, the current one underlined; in the designer,
+ * Rename, Delete and "+ Add page" at the row's end. The row wraps on a narrow screen.
+ */
+.page-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+  border-block-end: 1px solid var(--color-border-subtle);
+}
+
+.page-tabs__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.page-tabs__tab {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-block-end: 3px solid transparent;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.page-tabs__tab:hover {
+  background: var(--color-neutral-surface);
+}
+
+.page-tabs__tab[aria-selected='true'] {
+  border-block-end-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.page-tabs__name {
+  inline-size: 14rem;
+  max-inline-size: 100%;
+  margin-block-end: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius);
+  background: var(--color-background);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.page-tabs__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block-end: var(--space-1);
+}
+
 /* The empty grid shows its columns and rows, so a visual's place reads before it is dropped. */
 .designer__canvas {
   --grid-inset: var(--space-2);

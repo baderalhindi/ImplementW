@@ -390,8 +390,11 @@ export function normalized<T extends Visual>(visual: T): T {
     ...rest,
     // The record source only where it is not the projects, so a design saved before reads back equal.
     ...(source === 'RISKS' ? { source } : {}),
-    // Children only on a container, which always sends its list (empty or not), each child as a top-level visual is sent.
-    ...(visual.visualType === 'CONTAINER' ? { children: (children ?? []).map(normalized) } : {}),
+    // Children only on a container, which always sends its list (empty or not), each child as a top-level visual is sent but with no page: it
+    // is on its container's (1 Dec 2026 pages).
+    ...(visual.visualType === 'CONTAINER'
+      ? { children: (children ?? []).map(({ page: _page, ...child }) => normalized(child)) }
+      : {}),
     // A text box's words only on a text box, with its whole format (sentText).
     ...(visual.visualType === 'TEXT' && text !== undefined && text !== null
       ? { text: sentText(text) }

@@ -179,6 +179,12 @@ public sealed class PortfolioVisual : AuditedEntity
     public short SortOrder { get; set; }
 
     /// <summary>
+    /// The page the visual is on, from 1 (the 1 Dec 2026 pages, <see cref="PortfolioPage"/>): each page has its own grid. A container's child is on its
+    /// container's page.
+    /// </summary>
+    public short PageNo { get; set; } = 1;
+
+    /// <summary>
     /// The <see cref="PortfolioVisualType.Container"/> this visual is placed in (the 19 Nov 2026 containers), or null for a visual on the dashboard itself. A child's
     /// place and size count the container's inner grid: its <see cref="LayoutWidth"/> columns and <see cref="LayoutHeight"/> − 1 rows under its title bar.
     /// </summary>

@@ -336,6 +336,19 @@
     "noDecisionsHint": "When a request is sent to you for approval, it shows here."
   },
   "designer": {
+    "pages": {
+      "label": "Pages",
+      "unnamed": "Page {number}",
+      "add": "Add page",
+      "rename": "Rename page",
+      "renameHint": "Double-click to rename",
+      "nameLabel": "Page name",
+      "delete": "Delete page",
+      "deleteTitle": "Delete {name}?",
+      "deleteBody": "Its {count} visuals are deleted with it, and the pages after it move up one. Nothing changes for others until you save.",
+      "full": "A dashboard has at most {count} pages.",
+      "emptyPage": "Nothing on this page to show you."
+    },
     "nav": "Design dashboard",
     "title": "Design the Portfolio dashboard",
     "intro": "Add visuals, drag them into place, size them by their corner and choose what each one shows. The design you save is what everyone sees on the Portfolio dashboard.",

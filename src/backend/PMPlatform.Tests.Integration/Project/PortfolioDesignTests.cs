@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using PMPlatform.Application.Features.Approval.Contracts;
 using PMPlatform.Tests.Integration.Identity;
@@ -22,7 +23,9 @@ namespace PMPlatform.Tests.Integration.Project;
 /// filters, one in a container with its options set, preview, save and read back with their groups per city — an approved project in the test city among
 /// them — each a bar's by city with the same filters, and none for local.r06, who lacks the city grouping's permission; map options on a card, a map grouped by sector or drawing an average are refused and save nothing.
 /// Visuals of risks (the 20 Nov 2026 record sources) over two risks of an approved project — the number of risks, a bar by status and a table of their titles —
-/// preview, save and read back, local.r02 holding RISK_VIEW at ALL; the risk fields are listed; a gauge of risks is refused and saves nothing.
+/// preview, save and read back, local.r02 holding RISK_VIEW at ALL; the risk fields are listed; a gauge of risks is refused and saves nothing. A design's
+/// named pages (the 1 Dec 2026 pages) are saved with their visuals, each visual on its page, a child on its container's, and read back in order; a visual on a
+/// page the design does not have is refused; a reset leaves one unnamed page.
 /// </summary>
 [Collection(ProjectSuite.Name)]
 public sealed class PortfolioDesignTests(ProjectTestHost host)
@@ -223,6 +226,69 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
             }
 
             Assert.All(children, c => Assert.Null(c!["children"]));
+        }
+    }
+
+    [Fact]
+    public async Task ADesignsPagesAreSavedWithTheirVisualsAndReadBackInOrder()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInOrFailAsync(2)).AccessToken;
+
+        // Two visuals at the same place on two pages, and a container with a child on the second page (1 Dec 2026 pages).
+        object design = new
+        {
+            pages = new object[] { new { name = "  Overview " }, new { name = (string?)null } },
+            visuals = new[]
+            {
+                OnPage(Visual("Projects", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]), 1),
+                OnPage(Visual("Active", "CARD", 0, 0, 4, 2, measures: ["IN_PROGRESS"]), 2),
+                OnPage(Visual("Box", "CONTAINER", 0, 2, 6, 4, children: [Visual("Inside", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"])]), 2),
+            },
+        };
+
+        using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        AssertPages(await saved.ReadObjectAsync());
+        using HttpResponseMessage read = await client.GetAsync(Design, manager);
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        AssertPages(await read.ReadObjectAsync());
+
+        // A child row stores its container's page.
+        Assert.Equal(["1:1", "2:2", "3:2", "4:2"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || page_no FROM project.portfolio_visual ORDER BY sort_order"));
+        Assert.Equal(["1:Overview", "2:"], await host.Database.QueryAsync(
+            "SELECT page_no || ':' || coalesce(name, '') FROM project.portfolio_page ORDER BY page_no"));
+
+        // A visual on a page the design does not have is refused.
+        using HttpResponseMessage refused = await client.PutAsync(
+            Design, manager, new { pages = new object[] { new { name = "Only" } }, visuals = new[] { OnPage(Visual("Projects", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]), 2) } },
+            ifMatch: null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        JsonNode error = (await refused.ReadObjectAsync())["errors"]![0]!;
+        Assert.Equal(("visuals[0].page", "OUTSIDE_RANGE"), (error["field"]!.GetValue<string>(), error["code"]!.GetValue<string>()));
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+        Assert.Equal(["0"], await host.Database.QueryAsync("SELECT count(*)::text FROM project.portfolio_page"));
+        using HttpResponseMessage standard = await client.GetAsync(Design, manager);
+        JsonArray standardPages = (await standard.ReadObjectAsync())["pages"]!.AsArray();
+        Assert.Null(Assert.Single(standardPages)!["name"]?.GetValue<string>());
+
+        static JsonObject OnPage(object visual, int page)
+        {
+            JsonObject node = JsonSerializer.SerializeToNode(visual)!.AsObject();
+            node["page"] = page;
+            return node;
+        }
+
+        static void AssertPages(JsonObject view)
+        {
+            JsonArray pages = view["pages"]!.AsArray();
+            Assert.Equal(["Overview", null], pages.Select(p => p!["name"]?.GetValue<string>()));
+            JsonArray visuals = view["visuals"]!.AsArray();
+            Assert.Equal([1, 2, 2], visuals.Select(v => Int(v!, "page")));
+            Assert.Null(Assert.Single(visuals[2]!["children"]!.AsArray())!["page"]);
         }
     }
 
