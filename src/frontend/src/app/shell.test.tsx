@@ -254,6 +254,22 @@ describe('the master navigation', () => {
     ).toBe('page');
   });
 
+  test('another page or a filter of the Portfolio Dashboard stays under Portfolio, not Dashboards and Reports', async () => {
+    withDashboards(mockApi(), { catalogue: catalogueFor(['R02']) });
+    renderApp({
+      path: '/dashboards?dashboard=PORTFOLIO&page=2&regionItemId=east',
+      session: sessionFor(['R02']),
+    });
+
+    await findOpenMenu('common.menu.portfolio');
+    const breadcrumb = screen.getByRole('navigation', { name: en('common.shell.breadcrumb') });
+    expect(
+      within(breadcrumb)
+        .getAllByRole('listitem')
+        .map((crumb) => crumb.textContent),
+    ).toEqual([en('common.menu.portfolio'), en('common.menu.portfolioDashboard')]);
+  });
+
   test('a created role the catalogue offers the Portfolio Dashboard is given the Portfolio menu, as R06 is', async () => {
     withDashboards(mockApi(), { catalogue: catalogueFor(['R06']) }).on('GET', SHELL_PERMISSIONS, {
       body: shippedPermissions(sessionFor(['R06']).user),
