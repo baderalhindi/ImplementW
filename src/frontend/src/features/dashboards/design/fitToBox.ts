@@ -72,12 +72,6 @@ const SCROLLED: ReadonlySet<string> = new Set([
   'PROJECT_LOCATIONS',
 ]);
 
-/**
- * The largest a body is drawn to fill its room (1 Dec 2026: "whenever I expand or minimize any visual I don't want white spaces, make the
- * text and visual fit"): a card's figure or a gauge in a visual made larger grows with it, up to four times its own size.
- */
-export const MAX_FIT_SCALE = 4;
-
 /** How many halvings the search for the largest scale makes: within 1/128 of the range, finer than a pixel at a visual's size. */
 const SEARCH_STEPS = 7;
 
@@ -92,27 +86,6 @@ export function largestFit(least: number, fitsAt: (scale: number) => boolean): n
   }
   let fits = least;
   let fails = 1;
-  for (let step = 0; step < SEARCH_STEPS; step++) {
-    const middle = (fits + fails) / 2;
-    if (fitsAt(middle)) {
-      fits = middle;
-    } else {
-      fails = middle;
-    }
-  }
-  return fits;
-}
-
-/**
- * The largest scale from 1 to `MAX_FIT_SCALE` at which `fitsAt` holds, by halving, for content that fits its room at its own size (`fitsAt(1)`):
- * laid out at its room's size over the scale and drawn larger, it fills the room instead of leaving it empty around it.
- */
-export function largestGrowth(fitsAt: (scale: number) => boolean): number {
-  if (fitsAt(MAX_FIT_SCALE)) {
-    return MAX_FIT_SCALE;
-  }
-  let fits = 1;
-  let fails = MAX_FIT_SCALE;
   for (let step = 0; step < SEARCH_STEPS; step++) {
     const middle = (fits + fails) / 2;
     if (fitsAt(middle)) {
