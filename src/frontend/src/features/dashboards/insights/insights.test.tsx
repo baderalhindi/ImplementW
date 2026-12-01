@@ -206,9 +206,9 @@ describe('the sections', () => {
     const headline = headlineCards();
     // Review round 8, point 11: a card's amount is compact, with the full figure on hover.
     expect(plain(headline.textContent)).toContain('1.5 million SAR');
-    expect(plain(headline.querySelector('[title*="SAR"]')?.getAttribute('title'))).toBe(
-      '1,500,000 SAR',
-    );
+    expect(
+      plain(headline.querySelector('[data-tip-figure*="SAR"]')?.getAttribute('data-tip-figure')),
+    ).toBe('1,500,000 SAR');
     expect(plain(headline.textContent)).toContain('Value entered for 167 of 167');
     expect(plain(headline.textContent)).toContain('Overdue actions: 4');
   });
@@ -648,7 +648,7 @@ describe('the entity completion donut (round 7, item 5)', () => {
     expect(link.getAttribute('href')).toBe(
       `/external-requests/monitor?externalEntityId=${entity(4).id}`,
     );
-    expect(link.getAttribute('title')).toBe(
+    expect(link.getAttribute('data-tip')).toBe(
       en('dashboards.insights.completionCounts', { accepted: 2, issued: 10 }),
     );
   });

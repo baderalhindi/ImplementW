@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { OnPlanBadge } from '@/features/projects/components/FollowUpBadges.tsx';
 import { useProjectLookups } from '@/features/projects/useProjectLookups.ts';
 import { formatPoints } from '@/features/projects/presentation.ts';
+import { hoverTip } from '@/shared/ui/hoverTip.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { sarExactLabel } from '@/shared/format/money.ts';
 import { TableContainer } from '@/shared/ui/Layout.tsx';
@@ -213,7 +214,9 @@ export function VisualBody({
           <span
             className="home__tile-value"
             dir="auto"
-            title={lead === null ? undefined : first.exact(lead)}
+            {...(lead === null
+              ? {}
+              : hoverTip({ name: first.text, figure: first.exact(lead) ?? first.format(lead) }))}
           >
             {first.format(lead)}
           </span>
@@ -245,7 +248,10 @@ export function VisualBody({
     case 'GAUGE': {
       const value = groups[0]?.values[0] ?? null;
       return (
-        <div className="visual-gauge">
+        <div
+          className="visual-gauge"
+          {...hoverTip({ name: first.text, figure: first.format(value) })}
+        >
           <GaugeChart
             rings={[{ key: first.key, value, color: 'var(--chart-category-1)' }]}
             lead={first.format(value)}

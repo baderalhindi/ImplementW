@@ -1,6 +1,7 @@
 import { type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
+import { hintTip } from '@/shared/ui/hoverTip.ts';
 import { type StatusTone } from '@/shared/ui/StatusBadge.tsx';
 
 /** A headline figure's card: its label (a link to the records it counts, when it has one), the figure and its notes. */
@@ -21,7 +22,7 @@ export function Card({
     <li
       className={`home__tile insights__card${to === undefined ? '' : ' home__tile--linked'}`}
       data-tone={tone}
-      title={hint}
+      {...hintTip(hint)}
     >
       {to === undefined ? (
         <span className="home__tile-label">{label}</span>

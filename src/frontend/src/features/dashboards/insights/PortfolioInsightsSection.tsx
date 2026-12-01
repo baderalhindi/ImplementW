@@ -5,6 +5,7 @@ import { useCan } from '@/features/identity-access/permissions/permissions.ts';
 import { type FollowUpReason } from '@/features/projects/api/types.ts';
 import { GapValue, OnPlanBadge } from '@/features/projects/components/FollowUpBadges.tsx';
 import { languageTag } from '@/features/projects/presentation.ts';
+import { hintTip } from '@/shared/ui/hoverTip.ts';
 import { sarWhole } from '@/shared/format/money.ts';
 import { NO_STAGE, NOT_MEASURED } from '@/features/projects/register/projectFilterValues.ts';
 import { useProjectLookups } from '@/features/projects/useProjectLookups.ts';
@@ -86,7 +87,7 @@ function CountLink({
   return to === null ? (
     <>{count}</>
   ) : (
-    <Link className="drill-link" to={to} title={hint} dir="ltr">
+    <Link className="drill-link" to={to} {...hintTip(hint)} dir="ltr">
       {count}
     </Link>
   );
@@ -924,7 +925,7 @@ function BucketLegend({ buckets }: { buckets: ChartBucket[] }): ReactElement {
             {bucket.href === undefined ? (
               words
             ) : (
-              <Link className="drill-link" to={bucket.href} title={bucket.hint}>
+              <Link className="drill-link" to={bucket.href} {...hintTip(bucket.hint)}>
                 {words}
               </Link>
             )}
@@ -944,7 +945,7 @@ function EntityCompletionLegend({ buckets }: { buckets: ChartBucket[] }): ReactE
     <ul className="grouped-columns__legend completion-donut__legend">
       {buckets.map((bucket) => (
         <li key={bucket.key}>
-          <Link className="drill-link" to={bucket.href ?? ''} title={bucket.hint}>
+          <Link className="drill-link" to={bucket.href ?? ''} {...hintTip(bucket.hint)}>
             <span
               className="distribution__key"
               style={{ '--chart-color': bucket.color } as CSSProperties}

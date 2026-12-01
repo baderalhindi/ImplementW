@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactElement, useState } from 'react';
 
 import { OverriddenBadge } from '@/features/progress/components/ProgressBadges.tsx';
+import { hintTip } from '@/shared/ui/hoverTip.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { type StatusTone } from '@/shared/ui/StatusBadge.tsx';
 import { ValueStateFlag } from '@/shared/ui/ValueState.tsx';
@@ -52,7 +53,7 @@ export function FigureValue({ figure }: { figure: WidgetFigure }): ReactElement 
     <span
       className="figure"
       dir={amount ? undefined : 'ltr'}
-      title={amount && figure.value !== null ? sarExactLabel(figure.value, t) : undefined}
+      {...hintTip(amount && figure.value !== null ? sarExactLabel(figure.value, t) : undefined)}
     >
       {formatted}
     </span>
