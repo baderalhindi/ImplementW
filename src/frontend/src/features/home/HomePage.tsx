@@ -16,15 +16,15 @@ import { EntityProjects } from './MyProjects.tsx';
 import { MyWork } from './MyWork.tsx';
 import { QuickActions } from './quickActions/QuickActions.tsx';
 import { PlatformHealth } from './PlatformHealth.tsx';
-import { PortfolioSnapshot } from './PortfolioSnapshot.tsx';
+import { ReachedProjectLocations } from './ReachedProjectLocations.tsx';
 
 /**
  * The Home (Blueprint §20.1 "Home"). The 24 Oct 2026 review (H2) gave it the person's own work — what waits for them, what they
- * submitted, what is due; the 27 Oct 2026 review asked for more meaning: a welcome banner with the ways in, and for the Portfolio
- * Dashboard's audience a snapshot of the portfolio — its headline figures and where its projects are — above their work. The full
- * analysis stays the Portfolio menu's (/dashboards). Someone who administers the platform and holds no business data, R01, sees the
+ * submitted, what is due; the 27 Oct 2026 review asked for a welcome banner with the ways in. Since the 1 Dec 2026 review the Home shows
+ * no portfolio figures (they are the Portfolio menu's, /dashboards) and the person's work comes first; whoever views projects outside
+ * the Portfolio Dashboard's audience sees where their projects are. Someone who administers the platform and holds no business data, R01, sees the
  * platform's health instead (M-1), under the same welcome banner and quick actions (their default set is the administration's ways in). `menuOverview` is the shell's map
- * of the screens this person can open, under the portfolio's figures; since the 1 Dec 2026 review everyone sees it, as the administrator does.
+ * of the screens this person can open, under their work; since the 1 Dec 2026 review everyone sees it, as the administrator does.
  */
 export function HomePage({ menuOverview }: { menuOverview: ReactNode }): ReactElement {
   const { t, language } = useI18n();
@@ -84,16 +84,16 @@ export function HomePage({ menuOverview }: { menuOverview: ReactNode }): ReactEl
           failed={banner.failed}
         />
       </header>
-      {/* The 1 Dec 2026 review: the portfolio's figures lead the page, straight under the banner. */}
-      {!administers && <PortfolioSnapshot />}
+      {/* The 1 Dec 2026 review: the person's work leads the page, straight under the banner, above the screens they may open. */}
+      {!administers && <MyWork user={session.user} />}
       {menuOverview}
       {administers ? (
         <PlatformHealth />
       ) : (
         <>
+          <ReachedProjectLocations />
           {session.user.userType === 'EXTERNAL' && <EntityProjects />}
           {permissions.can('PROJECT_VIEW') && <ManagedProjects userId={session.user.id} />}
-          <MyWork user={session.user} />
         </>
       )}
     </div>

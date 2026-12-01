@@ -15,13 +15,6 @@
   "work": {
     "title": "My work"
   },
-  "portfolio": {
-    "title": "Portfolio at a glance",
-    "open": "Open the Portfolio Dashboard",
-    "projects": "Projects",
-    "active": "Active projects",
-    "openRisks": "Open risks"
-  },
   "unavailable": "This list cannot be shown now. Open it from the menu to try again.",
   "dueAt": "Due {date}",
   "dueOn": "Due {date}",
