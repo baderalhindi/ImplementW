@@ -9784,6 +9784,7 @@ tr[data-flagged='true'] {
  */
 .distribution--donut[data-layout='ring'] {
   position: relative;
+  overflow: hidden;
   grid-template-columns: minmax(0, 1fr);
   place-content: center;
   justify-items: center;
@@ -10750,6 +10751,32 @@ tr[data-flagged='true'] {
   .visual .trend__legend,
   .visual-card .insights__coverage,
   .visual-gauge .insights__coverage {
+    display: none;
+  }
+}
+
+/*
+ * A small column chart keeps its columns: their figures go first, then the groups' words (each column names its group and figure on hover);
+ * a very narrow bar chart keeps its bars and figures, its words going too.
+ */
+@container visual (max-block-size: 16rem) or (max-inline-size: 26rem) {
+  .axis-chart__frame--column .axis-chart__value {
+    display: none;
+  }
+
+  .axis-chart__frame--column {
+    padding-block-start: var(--space-1);
+  }
+}
+
+@container visual (max-block-size: 13rem) or (max-inline-size: 20rem) {
+  .axis-chart__frame--column .column-chart__label {
+    display: none;
+  }
+}
+
+@container visual (max-inline-size: 15rem) {
+  .axis-chart__row .bars__label {
     display: none;
   }
 }
