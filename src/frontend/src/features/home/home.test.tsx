@@ -4,16 +4,16 @@ import { describe, expect, test } from 'vitest';
 
 import { translate } from '@/shared/i18n/i18n.ts';
 import { inboxItem } from '@/test/approvalFixtures.ts';
-import { catalogueFor, dashboardView, widget, withDashboards } from '@/test/dashboardFixtures.ts';
+import { catalogueFor, withDashboards } from '@/test/dashboardFixtures.ts';
 import { sessionFor } from '@/test/identityAccessFixtures.ts';
 import { type MockApi, mockApi, page } from '@/test/mockApi.ts';
 import { notification } from '@/test/notificationFixtures.ts';
 import { projectDetail, projectSummary } from '@/test/projectFixtures.ts';
 import { accessibilityViolations, describeViolations, renderApp } from '@/test/renderApp.tsx';
 
-// The Home (the 24 Oct 2026 review, H2 and M-1; the 27 Oct 2026 review): a welcome banner with the ways in, the Portfolio Dashboard's
-// headline figures for its audience, and the person's own work, each card offered on the permission its list reads under; the
-// platform's health for the administrator.
+// The Home (the 24 Oct 2026 review, H2 and M-1; the 27 Oct 2026 review): a welcome banner with the ways in, then the person's own work
+// (first since the 1 Dec 2026 review), each card offered on the permission its list reads under; the platform's health for the
+// administrator. The portfolio's figures are the Portfolio menu's, not the Home's.
 
 const en = (key: string, params?: Record<string, string | number>) => translate('en', key, params);
 
@@ -55,32 +55,6 @@ function actions(): HTMLElement {
 }
 
 describe('the Home', () => {
-  test('a portfolio with no project reads "No data", never zero tiles', async () => {
-    withDashboards(homeApi(), {
-      catalogue: catalogueFor(['R02']),
-      views: {
-        PORTFOLIO: dashboardView('PORTFOLIO', {
-          widgets: [
-            widget({
-              code: 'PROJECTS_BY_LIFECYCLE',
-              data: {
-                state: null,
-                figures: [],
-                distribution: [{ key: 'ACTIVE', label: null, count: 0 }],
-                series: [],
-              },
-            }),
-          ],
-        }),
-      },
-    });
-    renderApp({ path: '/', session: sessionFor(['R02']) });
-
-    const section = await screen.findByRole('region', { name: en('home.portfolio.title') });
-    expect(await within(section).findByText(en('dashboards.noData'))).toBeTruthy();
-    expect(within(section).queryByText(en('home.portfolio.projects'))).toBeNull();
-  });
-
   test('a Portfolio Manager sees what waits for its decision and its own requests, and is offered the portfolio analysis', async () => {
     withDashboards(homeApi(), { catalogue: catalogueFor(['R02']) });
     renderApp({ path: '/', session: sessionFor(['R02']) });
@@ -126,8 +100,6 @@ describe('the Home', () => {
       }),
     ).toBeNull();
     expect(within(actions()).getByRole('link', { name: en('projects.nav.create') })).toBeTruthy();
-    // No Portfolio Dashboard for its roles: no portfolio snapshot.
-    expect(screen.queryByRole('heading', { name: en('home.portfolio.title') })).toBeNull();
   });
 
   test('a Project Manager selects all of the projects it manages', async () => {
@@ -198,95 +170,16 @@ describe('the Home', () => {
     expect(api.requestsTo('GET', /^\/dashboards\/project-locations$/)).toEqual([]);
   });
 
-  test("the Portfolio Dashboard's audience sees its headline figures and health in words; the map stays on the dashboard (1 Dec 2026 review)", async () => {
-    withDashboards(homeApi(), {
-      catalogue: catalogueFor(['R02']),
-      views: {
-        PORTFOLIO: dashboardView('PORTFOLIO', {
-          widgets: [
-            widget({
-              code: 'PROJECTS_BY_LIFECYCLE',
-              widgetType: 'STATUS_DISTRIBUTION',
-              projectionCode: 'PROJECT.LIFECYCLE_STATE',
-              data: {
-                state: null,
-                figures: [],
-                distribution: [
-                  { key: 'ACTIVE', label: null, count: 7 },
-                  { key: 'SUSPENDED', label: null, count: 1 },
-                ],
-                series: [],
-              },
-            }),
-            widget({
-              code: 'PUBLISHED_HEALTH',
-              widgetType: 'STATUS_DISTRIBUTION',
-              projectionCode: 'PROGRESS.PUBLISHED_PROGRESS_SNAPSHOT',
-              data: {
-                state: null,
-                figures: [],
-                distribution: [
-                  { key: 'GREEN', label: null, count: 4 },
-                  { key: 'RED', label: null, count: 2 },
-                ],
-                series: [],
-              },
-            }),
-            widget({
-              code: 'PUBLISHED_FINANCIALS',
-              widgetType: 'METRIC_CARD',
-              projectionCode: 'FINANCIAL_KPI.PUBLISHED_FINANCIAL_SNAPSHOT',
-              data: {
-                state: null,
-                figures: [
-                  { measure: 'APPROVED_BUDGET', value: '335750000', unit: 'SAR', isMasked: false },
-                  {
-                    measure: 'ACTUAL_EXPENDITURE_TO_DATE',
-                    value: '186331180',
-                    unit: 'SAR',
-                    isMasked: false,
-                  },
-                ],
-                distribution: [],
-                series: [],
-              },
-            }),
-          ],
-          locations: [{ regionItemId: 'region-east', cityItemId: null, projectCount: 8 }],
-          regionOptions: ['region-east'],
-          places: [
-            {
-              id: 'region-east',
-              label: { en: 'Eastern region', ar: 'المنطقة الشرقية' },
-              parentItemId: null,
-            },
-          ],
-        }),
-      },
-    });
+  test("the Home shows no portfolio figures or map, and the person's work leads it, above the menus (1 Dec 2026 review)", async () => {
+    const api = withDashboards(homeApi(), { catalogue: catalogueFor(['R02']) });
     renderApp({ path: '/', session: sessionFor(['R02']) });
 
-    const snapshot = await screen.findByRole('region', { name: en('home.portfolio.title') });
-    const projects = await within(snapshot).findByText(en('home.portfolio.projects'));
-    expect(projects.parentElement?.textContent).toBe(`8${en('home.portfolio.projects')}`);
-    expect(within(snapshot).getByText(en('progress.health.GREEN'))).toBeTruthy();
-    expect(within(snapshot).getByText(en('progress.health.RED'))).toBeTruthy();
-    // The budget and the spend share their own row, apart from the counts.
-    const moneyRow = within(snapshot)
-      .getByText(en('dashboards.measures.APPROVED_BUDGET'))
-      .closest('ul');
-    expect(moneyRow?.className).toContain('home__tiles--money');
-    expect(
-      within(moneyRow as HTMLElement).getByText(
-        en('dashboards.measures.ACTUAL_EXPENDITURE_TO_DATE'),
-      ),
-    ).toBeTruthy();
-    expect(projects.closest('ul')).not.toBe(moneyRow);
-    expect(within(snapshot).queryByRole('link', { name: 'Eastern region' })).toBeNull();
+    const work = await screen.findByRole('region', { name: en('home.work.title') });
+    const menus = await screen.findByRole('region', { name: en('home.menus.title') });
+    expect(work.compareDocumentPosition(menus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('region', { name: en('dashboards.locations.mapLabel') })).toBeNull();
-    // The figures lead the Home, above the cards of the menus (1 Dec 2026 review).
-    const menus = screen.getByRole('region', { name: en('home.menus.title') });
-    expect(snapshot.compareDocumentPosition(menus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(api.requestsTo('GET', /^\/dashboards\/PORTFOLIO$/)).toEqual([]);
+    expect(api.requestsTo('GET', /^\/dashboards\/project-locations$/)).toEqual([]);
   });
 
   test('the System Administrator sees the platform’s health and no business work (the review, M-1)', async () => {
