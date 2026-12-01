@@ -7225,6 +7225,20 @@ tr[data-flagged='true'] {
   z-index: 1;
 }
 
+/*
+ * A linked visual's body (a card's or gauge's figure) is drawn in a layer of its own (.visual__body), over the title's stretched link: the pointer
+ * passes through it to the link, so the whole card opens what it counts (2 Dec 2026: "why I can't press this card"); a link of its own in the body
+ * (a second figure's, a coverage line's) still takes its own click.
+ */
+.home__tile--linked .visual__body,
+.home__tile--linked .visual__fit {
+  pointer-events: none;
+}
+
+.home__tile--linked .visual__body a {
+  pointer-events: auto;
+}
+
 .home__tile--linked:has(.home__tile-link:focus-visible) {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
