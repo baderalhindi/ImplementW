@@ -91,9 +91,21 @@ export function underPath(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-/** Whether a link leads to the page shown: a link with a query names one rendering of its path, so it must match whole. */
+/**
+ * Whether a link leads to the page shown. A link with a query names one rendering of its path: the page is it when the path matches
+ * and every parameter of the link is in the address with the same value. What the page adds on top (its page, its filters) keeps
+ * it that rendering, so the Portfolio Dashboard stays under Portfolio on its second page.
+ */
 export function isCurrent(to: string, pathname: string, search: string): boolean {
-  return to.includes('?') ? `${pathname}${search}` === to : pathname === to;
+  const [path = '', query] = to.split('?', 2);
+  if (pathname !== path) {
+    return false;
+  }
+  if (query === undefined) {
+    return true;
+  }
+  const shown = new URLSearchParams(search);
+  return [...new URLSearchParams(query)].every(([name, value]) => shown.get(name) === value);
 }
 
 /**
