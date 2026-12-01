@@ -29,6 +29,8 @@ import {
   packed,
   placeKey,
   rowsOf,
+  shownTitle,
+  visualName,
   widenedIntoHidden,
   withoutEmptyRows,
 } from './visuals.ts';
@@ -68,7 +70,7 @@ function VisualFrame({
   place: CSSProperties;
 }): ReactElement {
   const { t, language } = useI18n();
-  const title = visual.title[language];
+  const title = shownTitle(visual, language);
   const whole = visual.groupBy === 'NONE' ? visual.groups?.[0] : undefined;
   // A field's value opens nothing: no list filters by it.
   const href =
@@ -81,22 +83,25 @@ function VisualFrame({
       style={place}
       data-visual={visual.visualType}
     >
-      <h3 className="widget__title">
-        {href === undefined ? (
-          title
-        ) : (
-          <Link
-            className="home__tile-link"
-            to={href}
-            title={drillHint(visual.measures[0] ?? 'PROJECTS', whole, t)}
-          >
-            {title}
-          </Link>
-        )}
-      </h3>
+      {/* A visual with no title (1 Dec 2026) draws no title line: its body takes the room. */}
+      {title !== '' && (
+        <h3 className="widget__title">
+          {href === undefined ? (
+            title
+          ) : (
+            <Link
+              className="home__tile-link"
+              to={href}
+              title={drillHint(visual.measures[0] ?? 'PROJECTS', whole, t)}
+            >
+              {title}
+            </Link>
+          )}
+        </h3>
+      )}
       <VisualBodyBox
         visual={visual}
-        label={title}
+        label={visualName(visual, language)}
         // A map visual is laid out as the map section is.
         className={
           visual.visualType === 'MAP' ? 'visual__body visual__body--section' : 'visual__body'
@@ -141,12 +146,18 @@ function SectionFrame({
       data-visual="SECTION"
       data-section-code={visual.section}
     >
-      <h3 id={titleId} className="widget__title">
-        {visual.title[language]}
-      </h3>
+      {shownTitle(visual, language) === '' ? (
+        <h3 id={titleId} className="visually-hidden">
+          {visualName(visual, language)}
+        </h3>
+      ) : (
+        <h3 id={titleId} className="widget__title">
+          {shownTitle(visual, language)}
+        </h3>
+      )}
       <VisualBodyBox
         visual={visual}
-        label={visual.title[language]}
+        label={visualName(visual, language)}
         className="visual__body visual__body--section"
       >
         <SectionBody
@@ -177,12 +188,12 @@ function TextFrame({
     <section
       className={`visual visual--text${frame.className}`}
       style={{ ...place, ...frame.style }}
-      aria-label={visual.title[language]}
+      aria-label={visualName(visual, language)}
       data-visual="TEXT"
     >
       <VisualBodyBox
         visual={visual}
-        label={visual.title[language]}
+        label={visualName(visual, language)}
         className="visual__body visual__body--text"
       >
         <TextBoxBody text={visual.text} />
@@ -237,8 +248,14 @@ function ContainerFrame({
       data-visual="CONTAINER"
     >
       <div className="visual-container__bar">
-        <h3 id={titleId} className="visual-container__title">
-          {container.title[language]}
+        {/* A container with no title keeps its bar (its children's grid starts under it) and its name for a screen reader. */}
+        <h3
+          id={titleId}
+          className={
+            shownTitle(container, language) === '' ? 'visually-hidden' : 'visual-container__title'
+          }
+        >
+          {visualName(container, language)}
         </h3>
       </div>
       {childrenOf(container).map((child) => (

@@ -10589,3 +10589,10 @@ tbody .risk-grid__level {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
+
+/* A visual with no title (1 Dec 2026): the designer's bar says so, muted; the dashboard draws no title line. */
+.designer__untitled {
+  color: var(--color-text-muted);
+  font-style: italic;
+  font-weight: 400;
+}

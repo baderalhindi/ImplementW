@@ -227,6 +227,33 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
     }
 
     [Fact]
+    public async Task AVisualMayBeSavedWithNoTitleAndIsReadBackWithNone()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInOrFailAsync(2)).AccessToken;
+
+        // 1 Dec 2026: a title is optional. None sent, or both languages left empty, saves a visual with no title; one language alone is refused.
+        static object Untitled(object? title, decimal column) =>
+            new { title, visualType = "CARD", measures = new[] { "PROJECTS" }, groupBy = "NONE", layoutColumn = column, layoutRow = 0m, layoutWidth = 3m, layoutHeight = 2m };
+        object design = new { visuals = new[] { Untitled(null, 0), Untitled(new { ar = "", en = " " }, 3) } };
+        object halfTitled = new { visuals = new[] { Untitled(new { ar = "", en = "Projects" }, 0) } };
+
+        using HttpResponseMessage refused = await client.PutAsync(Design, manager, halfTitled, ifMatch: null);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using HttpResponseMessage read = await client.GetAsync(Design, manager);
+        JsonArray visuals = (await read.ReadObjectAsync())["visuals"]!.AsArray();
+        Assert.Equal(2, visuals.Count);
+        Assert.All(visuals, v => Assert.Null(v!["title"]));
+        Assert.Equal(["|", "|"], await host.Database.QueryAsync("SELECT title_ar || '|' || title_en FROM project.portfolio_visual ORDER BY sort_order"));
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
+    [Fact]
     public async Task AChildCoveringASiblingOrOutsideItsContainerIsRefusedAndSavesNothing()
     {
         using HttpClient client = host.Api.CreateClient();

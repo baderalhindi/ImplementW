@@ -365,28 +365,71 @@ export interface DesignView {
   visuals: VisualResult[];
 }
 
+/**
+ * A visual's title is optional (1 Dec 2026): the API sends and takes none (null) for a visual with no title; the designer keeps both languages
+ * empty instead, so its fields stay plain text. The API also refuses one language without the other.
+ */
+interface ApiVisual extends Omit<VisualResult, 'title' | 'children'> {
+  title: BilingualLabel | null;
+  children?: ApiVisual[] | null | undefined;
+}
+
+interface ApiView extends Omit<DesignView, 'visuals'> {
+  visuals: ApiVisual[];
+}
+
+/** A visual as the API takes it: no title when both languages are empty. */
+function withoutBlankTitle(visual: Visual): unknown {
+  const blank = visual.title.ar.trim() === '' && visual.title.en.trim() === '';
+  return {
+    ...visual,
+    title: blank ? null : visual.title,
+    ...(visual.children == null ? {} : { children: visual.children.map(withoutBlankTitle) }),
+  };
+}
+
+/** The API's visuals with a missing title as both languages empty, the designer's own form. */
+function withTitles(view: ApiView): DesignView {
+  const titled = ({ title, children, ...visual }: ApiVisual): VisualResult => ({
+    ...visual,
+    title: title ?? { ar: '', en: '' },
+    children: children == null ? children : children.map(titled),
+  });
+  return { ...view, visuals: view.visuals.map(titled) };
+}
+
 export const designApi = {
   /** The saved design, or the standard one, with the caller's figures under the dashboard's filters. */
   get: async (filters: PortfolioFilters, signal?: AbortSignal) =>
-    (await apiRequest<DesignView>('/portfolio-insights/design', { query: { ...filters }, signal }))
-      .data,
+    withTitles(
+      (
+        await apiRequest<ApiView>('/portfolio-insights/design', {
+          query: { ...filters },
+          signal,
+        })
+      ).data,
+    ),
   /** A design being edited, calculated but not saved. */
   preview: async (visuals: Visual[], signal?: AbortSignal) =>
-    (
-      await apiRequest<DesignView>('/portfolio-insights/design/preview', {
-        method: 'POST',
-        body: { visuals },
-        signal,
-      })
-    ).data,
+    withTitles(
+      (
+        await apiRequest<DesignView>('/portfolio-insights/design/preview', {
+          method: 'POST',
+          body: { visuals: visuals.map(withoutBlankTitle) },
+          signal,
+        })
+      ).data,
+    ),
   /** Saves the design for everyone. */
   save: async (visuals: Visual[]) =>
-    (
-      await apiRequest<DesignView>('/portfolio-insights/design', {
-        method: 'PUT',
-        body: { visuals },
-      })
-    ).data,
+    withTitles(
+      (
+        await apiRequest<ApiView>('/portfolio-insights/design', {
+          method: 'PUT',
+          body: { visuals: visuals.map(withoutBlankTitle) },
+        })
+      ).data,
+    ),
   /** The governed fields a visual may draw, group by and filter on: the projects' (no `source`), or a record source's. */
   fields: async (signal?: AbortSignal, source?: RecordSource) =>
     (
