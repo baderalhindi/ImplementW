@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { type OnPlanStatus } from '@/features/projects/api/types.ts';
 import { OnPlanBadge } from '@/features/projects/components/FollowUpBadges.tsx';
 import { useProjectLookups } from '@/features/projects/useProjectLookups.ts';
+import { hintTip } from '@/shared/ui/hoverTip.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { TableContainer } from '@/shared/ui/Layout.tsx';
 import { SelectAllHeader, SelectRowCell } from '@/shared/ui/rowSelection.tsx';
@@ -134,7 +135,7 @@ export function ColumnTable({
           <span
             dir={type === 'PERCENT' || type === 'POINTS' ? 'ltr' : undefined}
             className={type === 'SAR' ? 'value--nowrap' : undefined}
-            title={cellExact(type, cell, t)}
+            {...hintTip(cellExact(type, cell, t))}
           >
             {words}
           </span>
@@ -148,11 +149,11 @@ export function ColumnTable({
       ) : (
         <Link
           to={href}
-          title={
+          {...hintTip(
             column.kind === 'FIELD'
               ? undefined
-              : t('dashboards.drill.projects', { count: row?.projects ?? 0 })
-          }
+              : t('dashboards.drill.projects', { count: row?.projects ?? 0 }),
+          )}
           dir="auto"
         >
           {words}

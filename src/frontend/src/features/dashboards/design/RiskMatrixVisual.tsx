@@ -7,6 +7,7 @@ import {
   severityStep,
 } from '@/features/risks/riskRules.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
+import { hoverTip } from '@/shared/ui/hoverTip.ts';
 
 import { fieldName } from './fields.ts';
 import { RISK_HEATMAP_COLUMNS, RISK_HEATMAP_ROWS } from './heatmap.ts';
@@ -69,7 +70,11 @@ export function RiskMatrixVisual({
                       className={`risk-grid__cell risk-rating--${step === null ? 'none' : String(step)}`}
                       data-cell={`${String(probability.level)}:${String(impact)}`}
                       data-rating={rating?.code ?? ''}
-                      title={`${ratingName} · ${t('risks.matrix.count', { count })}`}
+                      {...hoverTip({
+                        name: ratingName,
+                        figure: t('risks.matrix.count', { count }),
+                        detail: `${fieldName(RISK_HEATMAP_ROWS, language)} ${String(probability.level)} · ${fieldName(RISK_HEATMAP_COLUMNS, language)} ${String(impact)}`,
+                      })}
                     >
                       <span className="visually-hidden">{ratingName}: </span>
                       {count}

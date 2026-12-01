@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactElement, useId, useRef } from 'react';
 
 import { useI18n } from '@/shared/i18n/i18n.ts';
+import { hoverTip } from '@/shared/ui/hoverTip.ts';
 
 import { type AxisProps } from './AxisCharts.tsx';
 import { useBoxSize } from './useBoxSize.ts';
@@ -212,16 +213,24 @@ export function LineChart({
                   ))}
                   {values.map((value, index) =>
                     value === null ? null : (
-                      <circle
+                      <g
                         key={points[index]?.key ?? index}
-                        className="line-chart__point"
-                        style={style}
-                        cx={x(index)}
-                        cy={y(value)}
-                        r={4}
+                        {...hoverTip({
+                          name: `${points[index]?.text ?? ''} · ${entry.text}`,
+                          figure: format(value, column),
+                          color: entry.color,
+                        })}
                       >
-                        <title>{`${points[index]?.text ?? ''} · ${entry.text}: ${format(value, column)}`}</title>
-                      </circle>
+                        <circle
+                          className="line-chart__point"
+                          style={style}
+                          cx={x(index)}
+                          cy={y(value)}
+                          r={4}
+                        />
+                        {/* A larger, unseen target round the point, so the pointer finds it. */}
+                        <circle className="line-chart__hit" cx={x(index)} cy={y(value)} r={12} />
+                      </g>
                     ),
                   )}
                 </g>

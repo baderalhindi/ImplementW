@@ -364,7 +364,7 @@ describe('SCR-040 the registration budget follows FINANCIAL_VIEW_SENSITIVE (D-4)
 
     const term = await screen.findByText(en('projects.fields.registrationBudget'));
     expect(term.parentElement?.querySelector('[data-value-state="RESTRICTED"]')).toBeNull();
-    expect(term.parentElement?.querySelector('dd span[title]')).toBeTruthy();
+    expect(term.parentElement?.querySelector('dd span[data-tip]')).toBeTruthy();
   });
 });
 
