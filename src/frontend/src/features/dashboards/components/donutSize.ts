@@ -24,7 +24,7 @@ export interface DonutLayout {
  * The ring's size in a donut's room and where its legend goes, whichever draws the larger ring (1 Dec 2026: a tall visual left empty room
  * above and below a ring with its legend beside it). Beside its legend (the room wide enough for both), the ring is as tall as the room and as
  * wide as the legend leaves; with the legend under it (`legendHeight`), as wide as the room and as tall as the legend leaves, up to its
- * largest. Null when the room is not measured, or too short for a ring of 80px over its legend.
+ * largest; a room too short for a ring of 80px over its legend keeps that least ring beside it. Null when the room is not measured.
  */
 export function donutLayout(box: BoxSize | null, legendHeight = 0): DonutLayout | null {
   if (box === null) {
@@ -40,8 +40,10 @@ export function donutLayout(box: BoxSize | null, legendHeight = 0): DonutLayout 
   if (beside > 0 && beside >= under) {
     return { size: beside <= DONUT_MIN_PX ? null : beside, stacked: false };
   }
-  // Too short for the ring and its legend under it: left as it was, its usual ring beside the legend.
-  return under < DONUT_STACKED_MIN_PX ? null : { size: under, stacked: true };
+  // Too short for a ring over its legend: the least ring, beside the legend, as before.
+  return under < DONUT_STACKED_MIN_PX
+    ? { size: DONUT_STACKED_MIN_PX, stacked: false }
+    : { size: under, stacked: true };
 }
 
 /**
