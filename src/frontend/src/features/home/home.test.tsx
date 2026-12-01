@@ -1,5 +1,4 @@
 import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 
 import { translate } from '@/shared/i18n/i18n.ts';
@@ -8,12 +7,11 @@ import { catalogueFor, withDashboards } from '@/test/dashboardFixtures.ts';
 import { sessionFor } from '@/test/identityAccessFixtures.ts';
 import { type MockApi, mockApi, page } from '@/test/mockApi.ts';
 import { notification } from '@/test/notificationFixtures.ts';
-import { projectDetail, projectSummary } from '@/test/projectFixtures.ts';
 import { accessibilityViolations, describeViolations, renderApp } from '@/test/renderApp.tsx';
 
 // The Home (the 24 Oct 2026 review, H2 and M-1; the 27 Oct 2026 review): a welcome banner with the ways in, then the person's own work
 // (first since the 1 Dec 2026 review), each card offered on the permission its list reads under; the platform's health for the
-// administrator. The portfolio's figures are the Portfolio menu's, not the Home's.
+// administrator too. Nothing else: the figures, lists and map are the menus' screens.
 
 const en = (key: string, params?: Record<string, string | number>) => translate('en', key, params);
 
@@ -102,88 +100,25 @@ describe('the Home', () => {
     expect(within(actions()).getByRole('link', { name: en('projects.nav.create') })).toBeTruthy();
   });
 
-  test('a Project Manager selects all of the projects it manages', async () => {
-    const session = sessionFor(['R04']);
-    const managed = { projectManagerUserId: session.user.id };
-    homeApi()
-      .on('GET', /^\/projects$/, {
-        body: page([
-          projectSummary(managed),
-          projectSummary({
-            ...managed,
-            id: '4d4d4d4d-0000-4000-8000-000000000105',
-            title: { text: 'Harbour dredging', language: 'EN' },
-          }),
-        ]),
-      })
-      .on('GET', /^\/projects\/[^/]+$/, { body: projectDetail(managed) })
-      .on('GET', /^\/portfolio-insights$/, { body: {} });
-    renderApp({ path: '/', session });
+  test.each([['R02'], ['R04']])(
+    "%s's Home is its work, then the menus, and nothing else (1 Dec 2026 review)",
+    async (role) => {
+      const api = withDashboards(homeApi(), { catalogue: catalogueFor(['R02']) });
+      renderApp({ path: '/', session: sessionFor([role]) });
 
-    const table = await screen.findByRole('table', { name: en('home.managed.title') });
-    await userEvent.click(
-      within(table).getByRole('checkbox', { name: en('common.table.selectAll') }),
-    );
-    expect(screen.getByText(en('common.table.selected', { count: 2 }))).toBeTruthy();
-  });
+      const work = await screen.findByRole('region', { name: en('home.work.title') });
+      const menus = await screen.findByRole('region', { name: en('home.menus.title') });
+      expect(work.compareDocumentPosition(menus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(
+        [...document.querySelectorAll('.home > *')].map((section) => section.className),
+      ).toEqual([expect.stringContaining('home__hero'), 'home__work', 'home__menus']);
+      expect(api.requestsTo('GET', /^\/dashboards\/PORTFOLIO$/)).toEqual([]);
+      expect(api.requestsTo('GET', /^\/dashboards\/project-locations$/)).toEqual([]);
+    },
+  );
 
-  test('someone with projects outside the Portfolio Dashboard audience sees them on the map, and a region opens the register', async () => {
-    const user = userEvent.setup();
-    const region = '00000000-0000-4000-8000-00000000c002';
-    const city = '00000000-0000-4000-8000-00000000c001';
-    homeApi()
-      .on('GET', /^\/dashboards\/project-locations$/, {
-        body: {
-          locations: [{ regionItemId: region, cityItemId: city, projectCount: 3 }],
-          places: [
-            { id: region, label: { ar: 'الحاضرة', en: 'Hadira' }, parentItemId: null },
-            {
-              id: city,
-              label: { ar: 'الهفوف', en: 'Hofuf' },
-              parentItemId: region,
-              latitude: 25.3647,
-              longitude: 49.587,
-            },
-          ],
-        },
-      })
-      .on('GET', /^\/portfolio-insights$/, { body: {} });
-    renderApp({ path: '/', session: sessionFor(['R04']) });
-
-    expect(
-      await screen.findByRole('region', { name: en('dashboards.locations.mapLabel') }),
-    ).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Hadira' }).getAttribute('href')).toBe(
-      `/projects?regionItemId=${region}`,
-    );
-    await user.click(screen.getByRole('button', { name: 'Hofuf' }));
-    expect(await screen.findByRole('heading', { name: 'Hofuf' })).toBeTruthy();
-    // The Home has no dashboard to narrow, so the place's details offer no filter.
-    expect(screen.queryByRole('button', { name: en('dashboards.locations.filter') })).toBeNull();
-  });
-
-  test('the System Administrator holds no projects and reads no locations', async () => {
+  test('the System Administrator sees its work and the menus, and keeps its administration ways in', async () => {
     const api = homeApi();
-    renderApp({ path: '/', session: sessionFor(['R01']) });
-
-    expect(await screen.findByRole('heading', { name: en('home.health.title') })).toBeTruthy();
-    expect(api.requestsTo('GET', /^\/dashboards\/project-locations$/)).toEqual([]);
-  });
-
-  test("the Home shows no portfolio figures or map, and the person's work leads it, above the menus (1 Dec 2026 review)", async () => {
-    const api = withDashboards(homeApi(), { catalogue: catalogueFor(['R02']) });
-    renderApp({ path: '/', session: sessionFor(['R02']) });
-
-    const work = await screen.findByRole('region', { name: en('home.work.title') });
-    const menus = await screen.findByRole('region', { name: en('home.menus.title') });
-    expect(work.compareDocumentPosition(menus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.queryByRole('region', { name: en('dashboards.locations.mapLabel') })).toBeNull();
-    expect(api.requestsTo('GET', /^\/dashboards\/PORTFOLIO$/)).toEqual([]);
-    expect(api.requestsTo('GET', /^\/dashboards\/project-locations$/)).toEqual([]);
-  });
-
-  test('the System Administrator sees the platform’s health and no business work (the review, M-1)', async () => {
-    homeApi();
     renderApp({ path: '/', session: sessionFor(['R01']) });
 
     expect(
@@ -192,19 +127,16 @@ describe('the Home', () => {
         name: en('home.title', { name: 'Test Administrator' }),
       }),
     ).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: en('home.health.title') })).toBeTruthy();
     expect(
       within(screen.getByRole('navigation', { name: en('home.actions.title') }))
         .getByRole('link', { name: en('home.health.createUser') })
         .getAttribute('href'),
     ).toBe('/admin/users/new');
     expect(
-      await screen.findByRole('region', { name: en('home.health.integrations.title') }),
+      await screen.findByRole('region', { name: en('home.notifications.title') }),
     ).toBeTruthy();
-    expect(card(en('home.health.audit.title'))).toBeTruthy();
-    expect(await within(card(en('home.health.people.title'))).findByText('8')).toBeTruthy();
     expect(screen.queryByRole('region', { name: en('home.approvals.title') })).toBeNull();
-    expect(screen.queryByRole('region', { name: en('home.notifications.title') })).toBeNull();
+    expect(api.requestsTo('GET', /^\/integrations$/)).toEqual([]);
   });
 
   test('has no axe violation', async () => {
