@@ -9847,7 +9847,13 @@ tr[data-flagged='true'] {
   overflow: auto;
 }
 
+/*
+ * A text box on the dashboard is a column whose body takes the box's whole height, as in the designer, so its words sit at the top, middle
+ * or bottom the designer chose (1 Dec 2026: a box set to the middle drew its words at the top on the dashboard).
+ */
 .visual--text {
+  display: flex;
+  flex-direction: column;
   padding: var(--space-2) var(--space-1);
   border: 0;
   background: transparent;
