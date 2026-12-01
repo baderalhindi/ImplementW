@@ -146,7 +146,7 @@
     "noProjects": "لا توجد مشاريع نشطة يمكنك تنفيذ هذا الإجراء عليها.",
     "projectsUnavailable": "تعذّر عرض المشاريع. حاول مرة أخرى.",
     "actions": {
-      "createProject": "إنشاء مشروع",
+      "createProject": "تسجيل مشروع",
       "importProjects": "استيراد مشاريع",
       "raiseChangeRequest": "طلب تغيير",
       "registerRisk": "تسجيل خطر",
