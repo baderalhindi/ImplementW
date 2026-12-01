@@ -10721,7 +10721,13 @@ tr[data-flagged='true'] {
 
 @container visual (max-block-size: 12rem) or (max-inline-size: 14rem) {
   .visual .grouped-columns__legend,
-  .visual .trend__legend,
+  .visual .trend__legend {
+    display: none;
+  }
+}
+
+/* A card or gauge keeps its coverage line until it is too short for it beside its figure. */
+@container visual (max-block-size: 7.5rem) or (max-inline-size: 11rem) {
   .visual-card .insights__coverage,
   .visual-gauge .insights__coverage {
     display: none;
