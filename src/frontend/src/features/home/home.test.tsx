@@ -284,6 +284,9 @@ describe('the Home', () => {
     expect(projects.closest('ul')).not.toBe(moneyRow);
     expect(within(snapshot).queryByRole('link', { name: 'Eastern region' })).toBeNull();
     expect(screen.queryByRole('region', { name: en('dashboards.locations.mapLabel') })).toBeNull();
+    // The figures lead the Home, above the cards of the menus (1 Dec 2026 review).
+    const menus = screen.getByRole('region', { name: en('home.menus.title') });
+    expect(snapshot.compareDocumentPosition(menus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   test('the System Administrator sees the platform’s health and no business work (the review, M-1)', async () => {

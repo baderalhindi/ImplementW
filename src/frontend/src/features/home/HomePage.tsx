@@ -24,7 +24,7 @@ import { PortfolioSnapshot } from './PortfolioSnapshot.tsx';
  * Dashboard's audience a snapshot of the portfolio — its headline figures and where its projects are — above their work. The full
  * analysis stays the Portfolio menu's (/dashboards). Someone who administers the platform and holds no business data, R01, sees the
  * platform's health instead (M-1), under the same welcome banner and quick actions (their default set is the administration's ways in). `menuOverview` is the shell's map
- * of the screens this person can open, directly under the banner; since the 1 Dec 2026 review everyone sees it, as the administrator does.
+ * of the screens this person can open, under the portfolio's figures; since the 1 Dec 2026 review everyone sees it, as the administrator does.
  */
 export function HomePage({ menuOverview }: { menuOverview: ReactNode }): ReactElement {
   const { t, language } = useI18n();
@@ -84,12 +84,13 @@ export function HomePage({ menuOverview }: { menuOverview: ReactNode }): ReactEl
           failed={banner.failed}
         />
       </header>
+      {/* The 1 Dec 2026 review: the portfolio's figures lead the page, straight under the banner. */}
+      {!administers && <PortfolioSnapshot />}
       {menuOverview}
       {administers ? (
         <PlatformHealth />
       ) : (
         <>
-          <PortfolioSnapshot />
           {session.user.userType === 'EXTERNAL' && <EntityProjects />}
           {permissions.can('PROJECT_VIEW') && <ManagedProjects userId={session.user.id} />}
           <MyWork user={session.user} />
