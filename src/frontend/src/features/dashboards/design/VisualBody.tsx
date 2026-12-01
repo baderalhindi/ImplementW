@@ -380,6 +380,7 @@ export function VisualBody({
           active={active}
           onActive={setActive}
           pie={visual.visualType === 'PIE'}
+          legend={visual.showLegend !== false}
         />
       );
     }

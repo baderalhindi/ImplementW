@@ -294,6 +294,29 @@ describe('a value from a field', () => {
     expect(plain(lastPreviewed(api)?.title.en)).toContain(fieldName(FIELD.ACTUAL_EXPENDITURE));
   });
 
+  test("a donut's legend is shown until it is turned off, which is sent; a bar offers no such switch (1 Dec 2026)", async () => {
+    const api = designerApi();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'DONUT');
+    const legend = await within(settings()).findByRole('checkbox', {
+      name: en('dashboards.designer.showLegend'),
+    });
+    expect((legend as HTMLInputElement).checked).toBe(true);
+
+    await user.click(legend);
+    await previewed(api, { visualType: 'DONUT', showLegend: false });
+    await user.click(legend);
+    await waitFor(() => {
+      expect(lastPreviewed(api)).not.toHaveProperty('showLegend');
+    });
+
+    await addVisual(user, 'BAR');
+    expect(
+      within(settings()).queryByRole('checkbox', { name: en('dashboards.designer.showLegend') }),
+    ).toBeNull();
+  });
+
   test('offers only the calculations its type allows: a percentage has no sum', async () => {
     const api = designerApi();
     const user = userEvent.setup();

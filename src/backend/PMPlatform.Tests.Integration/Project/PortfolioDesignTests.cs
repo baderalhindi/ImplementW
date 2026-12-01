@@ -721,6 +721,41 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         }
     }
 
+    /// <summary>A donut's or pie's legend switch (1 Dec 2026) is saved and read back; only off is stored, and it is dropped from any other visual.</summary>
+    [Fact]
+    public async Task ADonutsLegendSwitchIsSavedAndReadBack()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInAsync()).Approver;
+        object design = DesignOf(
+            Visual("Without legend", "DONUT", 0, 0, 4, 5, measures: ["PROJECTS"], groupBy: "SECTOR", showLegend: false),
+            Visual("With legend", "DONUT", 4, 0, 4, 5, measures: ["PROJECTS"], groupBy: "SECTOR", showLegend: true),
+            Visual("Bar", "BAR", 8, 0, 4, 5, measures: ["PROJECTS"], groupBy: "SECTOR", showLegend: false),
+            Visual("Box", "CONTAINER", 0, 5, 12, 7, children:
+            [
+                Visual("Pie without legend", "PIE", 0, 0, 6, 5, measures: ["PROJECTS"], groupBy: "SECTOR", showLegend: false),
+            ]));
+
+        using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using (HttpResponseMessage read = await client.GetAsync(Design, manager))
+        {
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            JsonArray visuals = (await read.ReadObjectAsync())["visuals"]!.AsArray();
+            Assert.False(visuals[0]!["showLegend"]!.GetValue<bool>());
+            Assert.Null(visuals[1]!["showLegend"]);
+            Assert.Null(visuals[2]!["showLegend"]);
+            Assert.False(visuals[3]!["children"]![0]!["showLegend"]!.GetValue<bool>());
+        }
+
+        Assert.Equal(["1:DONUT:false", "2:DONUT:", "3:BAR:", "5:PIE:false"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || visual_type || ':' || coalesce(data_fields->>'showLegend', '') FROM project.portfolio_visual "
+            + "WHERE visual_type <> 'CONTAINER' ORDER BY sort_order"));
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
     [Fact]
     public async Task TwoMapsWithDifferentFiltersAreSavedAndReadBackWithTheirGroups()
     {
@@ -926,7 +961,7 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
     private static object Visual(
         string title, string type, decimal column, decimal row, decimal width, decimal height, string[]? measures = null, string groupBy = "NONE", object[]? values = null,
         object? axes = null, string? section = null, string? widgetCode = null, object[]? children = null, string[]? hiddenColumns = null, object[]? columns = null,
-        object? text = null, object[]? filters = null, object? map = null, string? groupField = null, string? source = null) =>
+        object? text = null, object[]? filters = null, object? map = null, string? groupField = null, string? source = null, bool? showLegend = null) =>
         new
         {
             title = new { ar = $"عنوان {title}", en = title },
@@ -949,5 +984,6 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
             map,
             groupField,
             source,
+            showLegend,
         };
 }

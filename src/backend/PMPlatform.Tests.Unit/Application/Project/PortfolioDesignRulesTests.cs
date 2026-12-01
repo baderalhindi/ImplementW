@@ -2018,6 +2018,30 @@ public sealed class PortfolioDesignRulesTests
             PortfolioDesignService.PermissionsOf(MapOf(measures: PortfolioMeasure.FollowUpLate)));
     }
 
+    /// <summary>
+    /// A pie's or donut's legend switch (1 Dec 2026): stored and echoed only when it is off, so a design saved before reads back as it was; on any other
+    /// visual it is dropped.
+    /// </summary>
+    [Fact]
+    public void ADonutsLegendSwitchIsStoredAndEchoedOnlyWhenOff()
+    {
+        IReadOnlyDictionary<string, PortfolioFieldType> types = new Dictionary<string, PortfolioFieldType>(StringComparer.Ordinal);
+        PortfolioVisualInput hidden = Visual(PortfolioVisualType.Donut) with { ShowLegend = false };
+
+        Assert.False(JsonNode.Parse(PortfolioDesignService.DataFieldsOf(hidden)!)!["showLegend"]!.GetValue<bool>());
+        Assert.False(PortfolioDesignService.ResultOf(hidden, _ => [], types).ShowLegend);
+        Assert.False(PortfolioDesignService.ResultOf(Visual(PortfolioVisualType.Pie) with { ShowLegend = false }, _ => [], types).ShowLegend);
+
+        PortfolioVisualInput shown = Visual(PortfolioVisualType.Donut) with { ShowLegend = true };
+        Assert.Null(PortfolioDesignService.DataFieldsOf(shown));
+        Assert.Null(PortfolioDesignService.ResultOf(shown, _ => [], types).ShowLegend);
+
+        PortfolioVisualInput bar = Visual() with { ShowLegend = false };
+        Assert.Null(PortfolioDesignService.DataFieldsOf(bar));
+        Assert.Null(PortfolioDesignService.ResultOf(bar, _ => [], types).ShowLegend);
+        Assert.DoesNotContain("showLegend", PortfolioDesignService.DataFieldsOf(Drawing(PortfolioVisualType.Donut))!, StringComparison.Ordinal);
+    }
+
     /// <summary>What <c>data_fields</c> holds for a map: its options (the defaults when sent none) beside its values and filters; read back as saved.</summary>
     [Fact]
     public void AMapsOptionsAreStoredInItsDataFieldsAndReadBack()

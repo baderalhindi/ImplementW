@@ -381,6 +381,7 @@ export function normalized<T extends Visual>(visual: T): T {
     hiddenColumns: _hiddenColumns,
     columns,
     showTotals: _showTotals,
+    showLegend: _showLegend,
     text,
     map,
     ...rest
@@ -427,6 +428,11 @@ export function normalized<T extends Visual>(visual: T): T {
     columns.length === 0
       ? {}
       : { columns, showTotals: visual.showTotals !== false }),
+    // Only on a pie or donut, and only when its legend is off: a design saved before reads back equal.
+    ...((visual.visualType === 'PIE' || visual.visualType === 'DONUT') &&
+    visual.showLegend === false
+      ? { showLegend: false }
+      : {}),
   } as T;
 }
 

@@ -39923,6 +39923,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "showLegend": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -40169,6 +40175,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "showLegend": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         },
         "description": "A visual with its figures; IReadOnlyList&lt;PortfolioVisualGroup&gt;? PortfolioVisualResult.Groups is null when the caller holds no permission for its grouping, and the dashboard leaves it out."
@@ -51615,9 +51627,15 @@
               "null",
               "boolean"
             ]
+          },
+          "nationalId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
-        "description": "ADM-004 Create User. An internal user is linked to the directory by string? UserCreateRequest.DirectorySubjectId, which sign-in\nmatches (ADR-007); an external user belongs to Guid? UserCreateRequest.ExternalEntityId (ADR-013). string? UserCreateRequest.PreferredLanguage\ndefaults to `ar`."
+        "description": "ADM-004 Create User. An internal user is linked to the directory by string? UserCreateRequest.DirectorySubjectId, which sign-in\nmatches (ADR-007); an external user belongs to Guid? UserCreateRequest.ExternalEntityId (ADR-013). string? UserCreateRequest.PreferredLanguage\ndefaults to `ar`. string? UserCreateRequest.MobileNumber and string? UserCreateRequest.NationalId (National ID or Iqama number) are required."
       },
       "UserDetail": {
         "required": [

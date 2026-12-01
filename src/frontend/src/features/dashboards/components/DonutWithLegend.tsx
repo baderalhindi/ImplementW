@@ -16,8 +16,8 @@ const LABELLED_RING_PX = 160;
  * Every donut and pie of the dashboards in one design (the user, 20 Nov 2026: "all the donut charts the same, with the legends"): the ring
  * (or disc) with its total in the centre, and beside it the legend as a table — each value with its colour key, the count (or its
  * formatted value), and the value's link where it opens records. Hovering a row lifts its segment, and the reverse. The governed widgets and
- * the designed visuals both draw it. In a visual too small for a ring with its legend, the ring is drawn alone, as large as the room: the
- * legend stays for a screen reader; hovering a segment shows its value's name, figure and share (DonutChart's tooltip, 1 Dec 2026).
+ * the designed visuals both draw it. A designed visual whose legend is off draws the ring alone, as large as its room: the legend stays for a
+ * screen reader; hovering a segment shows its value's name, figure and share (DonutChart's tooltip, 1 Dec 2026).
  */
 export function DonutWithLegend({
   buckets,
@@ -27,6 +27,7 @@ export function DonutWithLegend({
   active,
   onActive,
   pie = false,
+  legend = true,
 }: {
   buckets: ChartBucket[];
   /** The table's name for a screen reader: the chart's title. */
@@ -38,13 +39,15 @@ export function DonutWithLegend({
   active: string | null;
   onActive: (key: string | null) => void;
   pie?: boolean;
+  /** Whether the legend is drawn (a designed visual's "Show the legend"); without it, the ring alone in a visual, its values named on hover. */
+  legend?: boolean;
 }): ReactElement {
   const { t } = useI18n();
   const lift = (key: string) => (active === null ? '' : active === key ? 'is-active' : 'is-dimmed');
   // The ring grows with the room it is given (a visual made larger), its legend beside it or under it, whichever draws it larger (1 Dec 2026).
   // Only in a designed visual, which gives the donut its room; elsewhere a donut keeps its usual size.
   const box = useRef<HTMLDivElement>(null);
-  const layout = useDonutLayout(box);
+  const layout = useDonutLayout(box, legend);
   const size = layout?.size ?? null;
   const ringOnly = layout?.place === 'ring';
   return (
