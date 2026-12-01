@@ -9740,6 +9740,68 @@ tr[data-flagged='true'] {
 }
 
 /*
+ * Too small for a ring with its legend, the ring is drawn alone in the middle of its room (1 Dec 2026). The legend keeps its layout (so it is
+ * measured as it would be drawn under the ring) and stays for a screen reader, clipped out of sight; hovering a segment opens its tooltip.
+ */
+.distribution--donut[data-layout='ring'] {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  place-content: center;
+  justify-items: center;
+}
+
+.distribution--donut[data-layout='ring'] > .widget__distribution {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.distribution--donut.is-unlabelled .donut__label {
+  display: none;
+}
+
+.distribution--donut.is-unlabelled .donut__value {
+  font-size: calc(var(--donut-size) / 4.5);
+}
+
+/* A chart's tooltip: the hovered value's colour key and name, then its figure and share, opening towards the middle of its chart. */
+.chart-tip {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  max-inline-size: min(16rem, 90%);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius);
+  background: var(--color-background);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.chart-tip__name {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.chart-tip__figure {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.chart-tip__share {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+/*
  * A card inside a container reads as the On-plan indicator's boxes do (20 Nov 2026, dashboard-designer-box-sections.md): its title the box's
  * label (small, muted, wrapping), its figure the box's count under it. In the designer its move handle and pencil sit over the title's end
  * corner, shown while the pointer is on the card, it has the focus or it is selected, so a narrow card keeps its whole label.
@@ -10388,16 +10450,44 @@ tr[data-flagged='true'] {
   padding: clamp(1px, 0.8cqmin, 6px);
 }
 
+/*
+ * The cells: a grid with the table's roles. The row names' column, then one even column per impact level; one even row per probability level
+ * and the impact levels' row under them, so the rows share the whole room left by the axes' words, in every browser (1 Dec 2026).
+ */
 .risk-grid__table {
+  --risk-gap: clamp(1px, 0.6cqmin, 4px);
+
+  display: grid;
   flex: 1;
-  inline-size: 100%;
+  grid-template-columns: var(--risk-grid-names) repeat(var(--risk-columns, 5), minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--risk-gap);
+  min-inline-size: 0;
   block-size: 100%;
-  border-collapse: separate;
-  border-spacing: clamp(1px, 0.6cqmin, 4px);
-  table-layout: fixed;
+}
+
+.risk-grid__rows {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--risk-gap);
+  min-block-size: 0;
+}
+
+.risk-grid__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-block-size: 0;
 }
 
 .risk-grid__level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.25em;
+  min-inline-size: 0;
   padding: clamp(1px, 0.8cqmin, 6px);
   color: var(--color-text);
   font-size: clamp(0.55rem, 2.8cqmin, 0.95rem);
@@ -10408,22 +10498,22 @@ tr[data-flagged='true'] {
   hyphens: none;
 }
 
-tbody .risk-grid__level {
-  inline-size: var(--risk-grid-names);
-}
-
 .risk-grid__level--impact {
+  justify-content: center;
   text-align: center;
 }
 
 .risk-grid__cell {
+  display: grid;
+  place-items: center;
+  min-block-size: 0;
   padding: 0;
   border-radius: var(--radius);
   font-size: clamp(0.7rem, 4.5cqmin, 1.6rem);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+  line-height: 1;
   text-align: center;
-  vertical-align: middle;
 }
 
 .risk-grid__legend {
@@ -10451,6 +10541,21 @@ tbody .risk-grid__level {
 @container (max-block-size: 12rem) {
   .risk-grid__axis {
     display: none;
+  }
+}
+
+/* A narrow one names its levels by their numbers only, and gives their column less room. */
+@container (max-inline-size: 24rem) {
+  .risk-grid {
+    --risk-grid-names: 2.5em;
+  }
+
+  .risk-grid__level-name {
+    display: none;
+  }
+
+  .risk-grid__axis--impact {
+    margin-inline-start: calc(var(--risk-grid-names) + 1.5rem);
   }
 }
 
@@ -10583,4 +10688,52 @@ tbody .risk-grid__level {
   color: var(--color-text-muted);
   font-style: italic;
   font-weight: 400;
+}
+
+/*
+ * Every placed visual is a size container (1 Dec 2026: "flexible when I expand or minimize; the legends disappear and the chart shows"): it is
+ * positioned at its designed size on a wide screen, so its size never comes from what it holds. As it is made smaller, each visual gives up
+ * its secondary parts first — axis titles, then legends and coverage lines, then the words of its levels — and keeps its chart, whose marks
+ * still name their values on hover. On a narrow screen visuals stack at their own height, so they are not containers there.
+ */
+@media (min-width: 48rem) {
+  .visual-grid > .visual,
+  .visual-container > .visual {
+    container: visual / size;
+  }
+}
+
+@container visual (max-block-size: 16rem) or (max-inline-size: 18rem) {
+  .axis-chart__title,
+  .line-chart__axis .line-chart__title {
+    display: none;
+  }
+
+  .axis-chart__frame--column {
+    grid-template-rows: minmax(3rem, 1fr) auto auto;
+  }
+
+  .axis-chart__frame--bar {
+    grid-template-rows: repeat(var(--bar-rows, 1), minmax(0.75rem, 1fr)) auto auto;
+    row-gap: var(--space-1);
+  }
+}
+
+@container visual (max-block-size: 12rem) or (max-inline-size: 14rem) {
+  .visual .grouped-columns__legend,
+  .visual .trend__legend,
+  .visual-card .insights__coverage,
+  .visual-gauge .insights__coverage {
+    display: none;
+  }
+}
+
+/* A bar's words keep to a share of a narrow visual, cut short with an ellipsis (the whole name is the bar's tooltip). */
+@container visual (max-inline-size: 22rem) {
+  .axis-chart__row .bars__label {
+    max-inline-size: 40cqi;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }

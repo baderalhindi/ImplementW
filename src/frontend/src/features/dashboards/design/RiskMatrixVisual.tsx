@@ -1,4 +1,4 @@
-import { type ReactElement } from 'react';
+import { type CSSProperties, type ReactElement } from 'react';
 
 import {
   impactLabel,
@@ -33,25 +33,29 @@ export function RiskMatrixVisual({
 }): ReactElement {
   const { t, language } = useI18n();
   const probabilities = [...matrix.probabilityLevels].reverse();
-  const levelName = (level: number, label: { ar: string; en: string } | null) =>
-    label === null ? `(${String(level)})` : `(${String(level)}) ${label[language]}`;
   return (
     <figure className="risk-grid">
       <div className="risk-grid__body">
         <span className="risk-grid__axis risk-grid__axis--probability" aria-hidden="true">
           {fieldName(RISK_HEATMAP_ROWS, language)}
         </span>
-        <table className="risk-grid__table">
-          <caption className="visually-hidden">{caption}</caption>
-          <tbody>
+        {/* A grid with the table's roles (1 Dec 2026): its rows share the room evenly in every browser, where a table stretched to its box
+            left the room above its rows in Safari. */}
+        <div
+          className="risk-grid__table"
+          role="table"
+          aria-label={caption}
+          style={{ '--risk-columns': String(matrix.impactLevels.length) } as CSSProperties}
+        >
+          <div className="risk-grid__rows" role="rowgroup">
             {probabilities.map((probability) => (
-              <tr key={probability.level}>
-                <th scope="row" className="risk-grid__level">
-                  {levelName(
-                    probability.level,
-                    probabilityName(probability.level) ?? probability.label,
-                  )}
-                </th>
+              <div key={probability.level} className="risk-grid__row" role="row">
+                <span role="rowheader" className="risk-grid__level">
+                  <LevelName
+                    level={probability.level}
+                    label={probabilityName(probability.level) ?? probability.label}
+                  />
+                </span>
                 {matrix.impactLevels.map((impact) => {
                   const rating = ratingAt(matrix, probability.level, impact);
                   const step = rating === null ? null : severityStep(matrix, rating.code);
@@ -59,8 +63,9 @@ export function RiskMatrixVisual({
                   const ratingName =
                     rating === null ? t('risks.matrix.unmapped') : rating.label[language];
                   return (
-                    <td
+                    <span
                       key={impact}
+                      role="cell"
                       className={`risk-grid__cell risk-rating--${step === null ? 'none' : String(step)}`}
                       data-cell={`${String(probability.level)}:${String(impact)}`}
                       data-rating={rating?.code ?? ''}
@@ -68,23 +73,28 @@ export function RiskMatrixVisual({
                     >
                       <span className="visually-hidden">{ratingName}: </span>
                       {count}
-                    </td>
+                    </span>
                   );
                 })}
-              </tr>
+              </div>
             ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td />
-              {matrix.impactLevels.map((impact) => (
-                <th key={impact} scope="col" className="risk-grid__level risk-grid__level--impact">
-                  {levelName(impact, impactName(impact) ?? impactLabel(matrix, impact))}
-                </th>
-              ))}
-            </tr>
-          </tfoot>
-        </table>
+          </div>
+          <div className="risk-grid__row risk-grid__row--impact" role="row">
+            <span role="cell" />
+            {matrix.impactLevels.map((impact) => (
+              <span
+                key={impact}
+                role="columnheader"
+                className="risk-grid__level risk-grid__level--impact"
+              >
+                <LevelName
+                  level={impact}
+                  label={impactName(impact) ?? impactLabel(matrix, impact)}
+                />
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
       <p className="risk-grid__axis risk-grid__axis--impact" aria-hidden="true">
         {fieldName(RISK_HEATMAP_COLUMNS, language)}
@@ -100,5 +110,22 @@ export function RiskMatrixVisual({
         ))}
       </ol>
     </figure>
+  );
+}
+
+/** A level as "(5) Almost certain": its number, then its name, which a narrow matrix leaves out (the number alone still places it). */
+function LevelName({
+  level,
+  label,
+}: {
+  level: number;
+  label: { ar: string; en: string } | null;
+}): ReactElement {
+  const { language } = useI18n();
+  return (
+    <>
+      <span className="risk-grid__level-number">{`(${String(level)})`}</span>
+      {label !== null && <span className="risk-grid__level-name">{` ${label[language]}`}</span>}
+    </>
   );
 }

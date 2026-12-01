@@ -136,7 +136,11 @@ function GroupText({
   shown: boolean;
   className: string;
 }): ReactElement {
-  return <span className={shown ? className : 'visually-hidden'}>{text}</span>;
+  return (
+    <span className={shown ? className : 'visually-hidden'} title={shown ? text : undefined}>
+      {text}
+    </span>
+  );
 }
 
 /** Values side by side for each group, on the value axis at the start side and the groups along the bottom. */
