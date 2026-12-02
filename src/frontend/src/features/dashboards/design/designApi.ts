@@ -462,8 +462,4 @@ export const designApi = {
         signal,
       })
     ).data.fields,
-  /** Back to the standard design. */
-  reset: async () => {
-    await apiRequest<undefined>('/portfolio-insights/design/reset', { method: 'POST', body: {} });
-  },
 };
