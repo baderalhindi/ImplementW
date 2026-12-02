@@ -3,12 +3,14 @@ import { type KeyboardEvent, type ReactElement, useRef, useState } from 'react';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import { type DesignPage } from './designApi.ts';
-import { MAX_PAGE_NAME, MAX_PAGES, pageLabel, pageName } from './pages.ts';
+import { PageNameDialog } from './PageNameDialog.tsx';
+import { MAX_PAGES, pageLabel } from './pages.ts';
 
 /** What the designer may do to the pages; absent on the dashboard, which only switches between them. */
 export interface PageEditing {
-  onAdd: () => void;
-  onRename: (number: number, name: string | null) => void;
+  /** Adds a page after the others, with the names given in the dialog (null for an unnamed page). */
+  onAdd: (name: DesignPage['name']) => void;
+  onRename: (number: number, name: DesignPage['name']) => void;
   /** Asks to delete page `number` (the designer confirms first). */
   onDelete: (number: number) => void;
 }
@@ -16,7 +18,8 @@ export interface PageEditing {
 /**
  * A design's pages as tabs at the top (1 Dec 2026, docs/architecture/dashboard-designer-pages.md): one tab per page, in order, the current one
  * selected; the arrow keys, Home and End move between them (the arrows follow the reading direction). In the designer, "+ Add page" after them,
- * and the current page renamed (a double-click on its tab, F2, or Rename) or deleted (when there is more than one).
+ * and the current page renamed (a double-click on its tab, F2, or Rename) or deleted (when there is more than one); adding and renaming open a
+ * dialog asking the page's name in Arabic and English (2 Dec 2026).
  */
 export function PageTabs({
   pages,
@@ -34,8 +37,8 @@ export function PageTabs({
   editing?: PageEditing | undefined;
 }): ReactElement {
   const { t, language } = useI18n();
-  const [renaming, setRenaming] = useState<number | null>(null);
-  const [typed, setTyped] = useState('');
+  /** The page the name dialog is for: a page's number to rename it, "new" to add one; null while it is closed. */
+  const [naming, setNaming] = useState<number | 'new' | null>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const startRename = (number: number) => {
@@ -43,18 +46,14 @@ export function PageTabs({
       return;
     }
     onSelect(number);
-    setTyped(pages[number - 1]?.name ?? '');
-    setRenaming(number);
+    setNaming(number);
   };
-  const finishRename = (keep: boolean) => {
-    if (renaming !== null && keep) {
-      editing?.onRename(renaming, pageName(typed));
-    }
-    const number = renaming;
-    setRenaming(null);
-    if (number !== null) {
-      // Back to the tab once its name is set (after React draws it again).
-      window.requestAnimationFrame(() => tabs.current[number - 1]?.focus());
+  const closeNaming = () => {
+    const renamed = naming;
+    setNaming(null);
+    if (typeof renamed === 'number') {
+      // Back to the tab once the dialog has closed (after React draws it again).
+      window.requestAnimationFrame(() => tabs.current[renamed - 1]?.focus());
     }
   };
   const focusTab = (number: number) => {
@@ -92,35 +91,9 @@ export function PageTabs({
       >
         {pages.map((page, index) => {
           const number = index + 1;
-          const label = pageLabel(page, number, t);
+          const label = pageLabel(page, number, t, language);
           const selected = number === current;
-          return renaming === number ? (
-            <input
-              key={number}
-              className="page-tabs__name"
-              aria-label={t('dashboards.designer.pages.nameLabel')}
-              value={typed}
-              maxLength={MAX_PAGE_NAME}
-              placeholder={pageLabel({ name: null }, number, t)}
-              // The box replaces the tab the person chose to rename: it takes the focus at once.
-              autoFocus
-              onChange={(event) => {
-                setTyped(event.target.value);
-              }}
-              onBlur={() => {
-                finishRename(true);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  finishRename(true);
-                } else if (event.key === 'Escape') {
-                  event.preventDefault();
-                  finishRename(false);
-                }
-              }}
-            />
-          ) : (
+          return (
             <button
               key={number}
               ref={(element) => {
@@ -180,12 +153,32 @@ export function PageTabs({
                 ? t('dashboards.designer.pages.full', { count: MAX_PAGES })
                 : undefined
             }
-            onClick={editing.onAdd}
+            onClick={() => {
+              setNaming('new');
+            }}
           >
             <span aria-hidden="true">+ </span>
             {t('dashboards.designer.pages.add')}
           </button>
         </div>
+      )}
+      {editing !== undefined && (
+        <PageNameDialog
+          open={naming !== null}
+          adding={naming === 'new'}
+          number={naming === 'new' ? pages.length + 1 : (naming ?? current)}
+          name={typeof naming === 'number' ? (pages[naming - 1]?.name ?? null) : null}
+          onSubmit={(name) => {
+            if (naming === 'new') {
+              editing.onAdd(name);
+              setNaming(null);
+            } else if (naming !== null) {
+              editing.onRename(naming, name);
+              closeNaming();
+            }
+          }}
+          onClose={closeNaming}
+        />
       )}
     </div>
   );

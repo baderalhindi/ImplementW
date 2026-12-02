@@ -6,6 +6,7 @@ import {
   MAX_PAGE_NAME,
   onPage,
   pageFromParam,
+  pageLabel,
   pageName,
   pageOf,
   pagesOf,
@@ -21,18 +22,33 @@ describe('pages', () => {
   test('a design that names no pages is one unnamed page, and a visual naming none is on page 1', () => {
     expect(pagesOf({})).toEqual([{ name: null }]);
     expect(pagesOf({ pages: [] })).toEqual([{ name: null }]);
-    expect(pagesOf({ pages: [{ name: 'Overview' }, { name: null }] })).toEqual([
-      { name: 'Overview' },
+    const overview = { ar: 'نظرة عامة', en: 'Overview' };
+    expect(pagesOf({ pages: [{ name: overview }, { name: null }] })).toEqual([
+      { name: overview },
       { name: null },
     ]);
     expect(pageOf({})).toBe(1);
     expect(pageOf({ page: 3 })).toBe(3);
   });
 
-  test('a typed name is trimmed and cut to its longest; nothing left is unnamed', () => {
-    expect(pageName('  Finance ')).toBe('Finance');
-    expect(pageName('   ')).toBeNull();
-    expect(pageName('x'.repeat(50))).toHaveLength(MAX_PAGE_NAME);
+  test('typed names are trimmed and cut to their longest; both empty is unnamed, one alone is missing (2 Dec 2026)', () => {
+    expect(pageName(' المالية ', '  Finance ')).toEqual({ ar: 'المالية', en: 'Finance' });
+    expect(pageName('   ', '')).toBeNull();
+    expect(pageName('', 'Finance')).toBe('missing');
+    expect(pageName('المالية', '  ')).toBe('missing');
+    const long = pageName('م'.repeat(50), 'x'.repeat(50));
+    expect(long === null || long === 'missing' ? long : [long.ar.length, long.en.length]).toEqual([
+      MAX_PAGE_NAME,
+      MAX_PAGE_NAME,
+    ]);
+  });
+
+  test('a page reads in the page’s language, an unnamed one as its number', () => {
+    const t = (key: string, params?: Record<string, unknown>) => `${key}:${String(params?.number)}`;
+    const page = { name: { ar: 'المالية', en: 'Finance' } };
+    expect(pageLabel(page, 2, t, 'ar')).toBe('المالية');
+    expect(pageLabel(page, 2, t, 'en')).toBe('Finance');
+    expect(pageLabel({ name: null }, 2, t, 'en')).toBe('dashboards.designer.pages.unnamed:2');
   });
 
   test('a link’s page is used when the design has it, else the first', () => {

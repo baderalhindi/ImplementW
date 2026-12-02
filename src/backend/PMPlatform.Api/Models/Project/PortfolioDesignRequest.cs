@@ -3,6 +3,7 @@ using PMPlatform.Api.Models.IdentityAccess;
 using PMPlatform.Application.Common.Validation;
 using PMPlatform.Application.Features.Project.Contracts;
 using PMPlatform.Application.Features.Project.Insights;
+using PMPlatform.Domain.Common;
 using PMPlatform.Domain.Project;
 
 namespace PMPlatform.Api.Models.Project;
@@ -41,15 +42,46 @@ public sealed record PortfolioDesignRequest(IReadOnlyList<PortfolioVisualRequest
             }
         }
 
+        for (int i = 0; i < (Pages?.Count ?? 0); i++)
+        {
+            Pages![i]?.Validate($"pages[{i}]", errors);
+        }
+
         design = errors.Count == 0
-            ? new PortfolioDesignInput([.. Visuals!.Select(v => v!.ToInput())], Pages?.Select(p => p is null ? null : new PortfolioDesignPage(p.Name)).ToList())
+            ? new PortfolioDesignInput([.. Visuals!.Select(v => v!.ToInput())], Pages?.Select(p => p?.ToPage()).ToList())
             : null;
         return errors;
     }
 }
 
-/// <summary>One page of the design (the 1 Dec 2026 pages): its name, or absent or null for an unnamed page; the length (40) is checked by the service.</summary>
-public sealed record PortfolioPageRequest(string? Name = null);
+/// <summary>
+/// One page of the design (the 1 Dec 2026 pages): its names in Arabic and English (2 Dec 2026), both or neither; absent, null or both blank for an unnamed
+/// page. The length (40) is checked by the service.
+/// </summary>
+public sealed record PortfolioPageRequest(BilingualLabelRequest? Name = null)
+{
+    private bool IsUnnamed => Name is null || (string.IsNullOrWhiteSpace(Name.Ar) && string.IsNullOrWhiteSpace(Name.En));
+
+    internal void Validate(string at, List<FieldError> errors)
+    {
+        if (IsUnnamed)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(Name!.Ar))
+        {
+            errors.Add(new FieldError($"{at}.name.ar", FieldError.Required));
+        }
+
+        if (string.IsNullOrWhiteSpace(Name.En))
+        {
+            errors.Add(new FieldError($"{at}.name.en", FieldError.Required));
+        }
+    }
+
+    internal PortfolioDesignPage ToPage() => new(IsUnnamed ? null : new BilingualLabel(Name!.Ar!.Trim(), Name.En!.Trim()));
+}
 
 public sealed record PortfolioVisualRequest(
     BilingualLabelRequest? Title,

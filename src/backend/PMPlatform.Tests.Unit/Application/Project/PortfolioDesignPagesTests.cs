@@ -22,7 +22,7 @@ public sealed class PortfolioDesignPagesTests
     private static FieldIssue? Issue(IReadOnlyList<PortfolioDesignPage?>? pages, params PortfolioVisualInput[] visuals) =>
         PortfolioDesignService.Issue(new PortfolioDesignInput(visuals, pages), Catalogue);
 
-    private static PortfolioDesignPage[] Pages(int count) => [.. Enumerable.Range(1, count).Select(n => new PortfolioDesignPage($"Page {n}"))];
+    private static PortfolioDesignPage[] Pages(int count) => [.. Enumerable.Range(1, count).Select(n => Named($"صفحة {n}", $"Page {n}"))];
 
     [Fact]
     public void ADesignSentWithoutPagesIsOnePage()
@@ -42,13 +42,14 @@ public sealed class PortfolioDesignPagesTests
 
     [Fact]
     public void EveryPageIsSent() =>
-        Assert.Equal(new FieldIssue("pages[1]", FieldIssue.Required), Issue([new PortfolioDesignPage("Overview"), null], Visual()));
+        Assert.Equal(new FieldIssue("pages[1]", FieldIssue.Required), Issue([Named("نظرة عامة", "Overview"), null], Visual()));
 
     [Fact]
     public void APageNameIsAtMostFortyCharactersOnceTrimmed()
     {
-        Assert.Null(Issue([new PortfolioDesignPage($"  {new string('م', 40)}  ")], Visual()));
-        Assert.Equal(new FieldIssue("pages[0].name", FieldIssue.OutsideRange), Issue([new PortfolioDesignPage(new string('a', 41))], Visual()));
+        Assert.Null(Issue([Named($"  {new string('م', 40)}  ", "Risks")], Visual()));
+        Assert.Equal(new FieldIssue("pages[0].name.en", FieldIssue.OutsideRange), Issue([Named("المخاطر", new string('a', 41))], Visual()));
+        Assert.Equal(new FieldIssue("pages[0].name.ar", FieldIssue.OutsideRange), Issue([Named(new string('أ', 41), "Risks")], Visual()));
     }
 
     [Theory]
@@ -83,11 +84,11 @@ public sealed class PortfolioDesignPagesTests
     }
 
     [Fact]
-    public void PageNamesAreSavedTrimmedAndABlankNameIsAnUnnamedPage()
+    public void PageNamesAreSavedTrimmedInBothLanguages()
     {
         Assert.Equal(
-            [new PortfolioDesignPage("Risks"), new PortfolioDesignPage(null), new PortfolioDesignPage(null)],
-            PortfolioDesignService.PagesOf(new PortfolioDesignInput([Visual()], [new PortfolioDesignPage("  Risks "), new PortfolioDesignPage("   "), new PortfolioDesignPage(null)])));
+            [Named("المخاطر", "Risks"), new PortfolioDesignPage(null)],
+            PortfolioDesignService.PagesOf(new PortfolioDesignInput([Visual()], [Named(" المخاطر ", "  Risks "), new PortfolioDesignPage(null)])));
         Assert.Equal([new PortfolioDesignPage(null)], PortfolioDesignService.PagesOf(new PortfolioDesignInput([Visual()])));
     }
 
@@ -97,13 +98,15 @@ public sealed class PortfolioDesignPagesTests
         Assert.Equal([new PortfolioDesignPage(null)], PortfolioDesignService.PagesOf([Row(1, page: 1)], []));
         // A page a visual is on with no row of its own reads as unnamed.
         Assert.Equal(
-            [new PortfolioDesignPage("Overview"), new PortfolioDesignPage(null)],
-            PortfolioDesignService.PagesOf([Row(1, page: 2)], [new PortfolioPage { PageNo = 1, Name = "Overview" }]));
+            [Named("نظرة عامة", "Overview"), new PortfolioDesignPage(null)],
+            PortfolioDesignService.PagesOf([Row(1, page: 2)], [new PortfolioPage { PageNo = 1, NameAr = "نظرة عامة", NameEn = "Overview" }]));
         // A saved empty last page is kept.
         Assert.Equal(
-            [new PortfolioDesignPage(null), new PortfolioDesignPage("Empty")],
-            PortfolioDesignService.PagesOf([Row(1, page: 1)], [new PortfolioPage { PageNo = 1 }, new PortfolioPage { PageNo = 2, Name = "Empty" }]));
+            [new PortfolioDesignPage(null), Named("فارغة", "Empty")],
+            PortfolioDesignService.PagesOf([Row(1, page: 1)], [new PortfolioPage { PageNo = 1 }, new PortfolioPage { PageNo = 2, NameAr = "فارغة", NameEn = "Empty" }]));
     }
+
+    private static PortfolioDesignPage Named(string ar, string en) => new(new BilingualLabel(ar, en));
 
     [Fact]
     public void SavedRowsReadBackOnTheirPagesTheChildrenOnTheirContainers()
