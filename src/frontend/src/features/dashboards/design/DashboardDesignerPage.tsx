@@ -59,7 +59,7 @@ import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixC
 import { lineStart, normalized } from './fields.ts';
 import { hiddenColumnsOf } from './sectionColumns.ts';
 import { SectionBody } from './SectionBody.tsx';
-import { sectionShown, type SectionSources } from './sections.ts';
+import { drawsDonutWidget, sectionShown, type SectionSources } from './sections.ts';
 import {
   frameOf,
   isTextBox,
@@ -1158,6 +1158,7 @@ export function DashboardDesignerPage(): ReactElement {
         <VisualBodyBox
           visual={visual}
           label={visual.title[language]}
+          {...(drawsDonutWidget(visual, sources.view) ? { fitted: false } : {})}
           className={
             isTextBox(visual)
               ? 'visual__body visual__body--text'
@@ -1181,6 +1182,7 @@ export function DashboardDesignerPage(): ReactElement {
               section={visual.section}
               widgetCode={visual.widgetCode}
               hidden={hiddenColumnsOf(visual)}
+              legend={visual.showLegend !== false}
               sources={sources}
             />
           ) : (
@@ -1495,6 +1497,7 @@ export function DashboardDesignerPage(): ReactElement {
                   onSourceOpen={askForRisks}
                   bounds={boundsOf(current)}
                   textRefused={textRefusedOf(current.key)}
+                  drawsDonut={drawsDonutWidget(current, sources.view)}
                   onChange={(next) => {
                     place(current.key, next);
                   }}

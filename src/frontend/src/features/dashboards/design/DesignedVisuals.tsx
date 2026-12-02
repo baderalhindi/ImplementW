@@ -21,7 +21,7 @@ import { VisualBodyBox } from './FitToBox.tsx';
 import { drawsFields } from './fields.ts';
 import { hiddenColumnsOf } from './sectionColumns.ts';
 import { SectionBody } from './SectionBody.tsx';
-import { sectionShown, type SectionSources } from './sections.ts';
+import { drawsDonutWidget, sectionShown, type SectionSources } from './sections.ts';
 import {
   countsFollowUp,
   drillPath,
@@ -155,11 +155,13 @@ function SectionFrame({
         visual={visual}
         label={visual.title[language]}
         className="visual__body visual__body--section"
+        {...(drawsDonutWidget(visual, sources.view) ? { fitted: false } : {})}
       >
         <SectionBody
           section={visual.section}
           widgetCode={visual.widgetCode}
           hidden={hiddenColumnsOf(visual)}
+          legend={visual.showLegend !== false}
           sources={sources}
         />
       </VisualBodyBox>

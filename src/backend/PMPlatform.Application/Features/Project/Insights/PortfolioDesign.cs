@@ -150,8 +150,9 @@ public sealed record PortfolioHeatmapLabels(IReadOnlyList<PortfolioHeatmapLabel>
 /// table counts the risks of its projects instead when its <paramref name="Source"/> is <see cref="PortfolioRecordSource.Risks"/> (the 20 Nov 2026 record
 /// sources); null is <see cref="PortfolioRecordSource.Projects"/>. A <see cref="PortfolioVisualType.Heatmap"/> is grouped by two fields, its rows by
 /// <paramref name="GroupField"/> and its columns by <paramref name="ColumnField"/> (the 22 Nov 2026 heatmap), and may name their values in <paramref name="Labels"/>;
-/// any other visual has neither. A <see cref="PortfolioVisualType.Pie"/> or <see cref="PortfolioVisualType.Donut"/> draws its legend unless
-/// <paramref name="ShowLegend"/> is false (1 Dec 2026); it is kept on no other visual.
+/// any other visual has neither. A <see cref="PortfolioVisualType.Pie"/> or <see cref="PortfolioVisualType.Donut"/>, and a
+/// <see cref="PortfolioSection.DashboardWidget"/> section whose widget draws a donut, draws its legend unless <paramref name="ShowLegend"/> is false
+/// (1 Dec 2026); it is kept on no other visual.
 /// </summary>
 public sealed record PortfolioVisualInput(
     BilingualLabel Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
@@ -1082,7 +1083,7 @@ internal sealed partial class PortfolioDesignService(
             ? new PortfolioVisualResult(
                 v.Title, v.VisualType, [], PortfolioGroupBy.None,
                 Shortest(v.LayoutColumn), Shortest(v.LayoutRow), Shortest(v.LayoutWidth), Shortest(v.LayoutHeight), [], section, WidgetCode: v.WidgetCode,
-                HiddenColumns: HiddenColumnsOf(v))
+                HiddenColumns: HiddenColumnsOf(v), ShowLegend: ShowLegendOf(v))
         : IsColumnTable(v)
             ? ColumnTableResultOf(v, tableOf?.Invoke(v))
         : new PortfolioVisualResult(
@@ -1099,9 +1100,14 @@ internal sealed partial class PortfolioDesignService(
     private static PortfolioHeatmapLabel Trimmed(PortfolioHeatmapLabel label) =>
         new(label.Key, new BilingualLabel(label.Label.Ar.Trim(), label.Label.En.Trim()));
 
-    /// <summary>A pie's or donut's legend switch as stored and echoed: false when it is off; null when it is on (the default), and on any other visual.</summary>
+    /// <summary>
+    /// A legend switch as stored and echoed: false when it is off on a pie, a donut or a <see cref="PortfolioSection.DashboardWidget"/> section (whose
+    /// widget may draw a donut, 2 Dec 2026); null when it is on (the default), and on any other visual.
+    /// </summary>
     internal static bool? ShowLegendOf(PortfolioVisualInput v) =>
-        v.VisualType is PortfolioVisualType.Pie or PortfolioVisualType.Donut && v.ShowLegend == false ? false : null;
+        (v.VisualType is PortfolioVisualType.Pie or PortfolioVisualType.Donut || v.Section == PortfolioSection.DashboardWidget) && v.ShowLegend == false
+            ? false
+            : null;
 
     /// <summary>A map's options as stored and echoed: as sent, or the defaults when it was sent none; null on any other visual.</summary>
     internal static PortfolioMapOptions? MapOptionsOf(PortfolioVisualInput v) =>

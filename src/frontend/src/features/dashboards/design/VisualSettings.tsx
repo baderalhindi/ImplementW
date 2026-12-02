@@ -350,12 +350,15 @@ export function VisualSettings({
   onSourceOpen,
   bounds,
   textRefused,
+  drawsDonut = false,
   onChange,
   onReplace,
   onDuplicate,
   onRemove,
 }: {
   visual: Visual;
+  /** Whether a widget section draws its widget as a donut, which then takes the legend switch as a designed donut does (2 Dec 2026). */
+  drawsDonut?: boolean;
   /** The catalogue of the visual's source (recordSources.ts). */
   fields: ApiResource<FieldDescriptor[]>;
   /** The projects' catalogue, which a visual switched back to Projects starts from. */
@@ -441,6 +444,7 @@ export function VisualSettings({
                   : 'dashboards.designer.sectionSettings',
             )}
           </p>
+          {drawsDonut && <LegendChoice visual={visual} onChange={onChange} />}
           {isBoxSection(visual.section) && onReplace !== undefined && (
             <MakeEditable
               hint="dashboards.designer.makeEditableBoxesHint"

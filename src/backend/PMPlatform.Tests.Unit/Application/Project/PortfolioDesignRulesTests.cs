@@ -2035,6 +2035,20 @@ public sealed class PortfolioDesignRulesTests
         Assert.Null(PortfolioDesignService.DataFieldsOf(bar));
         Assert.Null(PortfolioDesignService.ResultOf(bar, _ => [], types).ShowLegend);
         Assert.DoesNotContain("showLegend", PortfolioDesignService.DataFieldsOf(Drawing(PortfolioVisualType.Donut))!, StringComparison.Ordinal);
+
+        // A widget section's widget may draw a donut (2 Dec 2026): its switch is kept too; any other section drops it.
+        PortfolioVisualInput widget = Visual(PortfolioVisualType.Section, PortfolioGroupBy.None) with
+        {
+            Measures = [],
+            Section = PortfolioSection.DashboardWidget,
+            WidgetCode = "PROJECTS_BY_LIFECYCLE",
+            ShowLegend = false,
+        };
+        Assert.False(JsonNode.Parse(PortfolioDesignService.DataFieldsOf(widget)!)!["showLegend"]!.GetValue<bool>());
+        Assert.False(PortfolioDesignService.ResultOf(widget, _ => [], types).ShowLegend);
+        PortfolioVisualInput table = widget with { Section = PortfolioSection.PortfolioTable, WidgetCode = null };
+        Assert.Null(PortfolioDesignService.DataFieldsOf(table));
+        Assert.Null(PortfolioDesignService.ResultOf(table, _ => [], types).ShowLegend);
     }
 
     /// <summary>What <c>data_fields</c> holds for a map: its options (the defaults when sent none) beside its values and filters; read back as saved.</summary>
