@@ -6469,31 +6469,111 @@ path.trend__line--ACTUAL_PERCENT {
   box-shadow: none;
 }
 
+/*
+ * The drop-downs in even columns (2 Dec 2026, "make the filter boxes a better UI"): each box as wide as its neighbours, the row filled edge to
+ * edge, as many to a row as fit at 14rem; a long choice is cut short with an ellipsis, its whole words in the option list.
+ */
 .filter-bar__row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-3);
 }
 
 .filter-bar__row[hidden] {
   display: none;
 }
 
-/* As wide as the choice it shows ("Owning department: Any" in full), never narrower than before nor wider than the row. */
+/* A box with its own chevron, the same in every browser; one with a value chosen is ringed in the primary colour. */
 .filter-bar__select {
-  field-sizing: content;
-  inline-size: auto;
-  min-inline-size: 12.5rem;
-  max-inline-size: 100%;
+  inline-size: 100%;
+  min-inline-size: 0;
   min-block-size: 2.75rem;
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-3) 2.25rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background: var(--color-background);
+  background: var(--color-background)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%2366707a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right var(--space-3) center / 1rem;
   color: inherit;
   font: inherit;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+[dir='rtl'] .filter-bar__select {
+  background-position: left var(--space-3) center;
+}
+
+.filter-bar__select:hover {
+  border-color: var(--color-text-muted);
+}
+
+.filter-bar__select.is-set {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+/* "More filters": a box of the row's height, dashed, so it reads as a way to more boxes rather than one of them. */
+.filter-bar__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-bar__more:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
+}
+
+/* The filters "More filters" opened: under a divider, with the × that folds them at the row's end. */
+.filter-bar__more-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px dashed var(--color-border-subtle);
+}
+
+.filter-bar__more-row[hidden] {
+  display: none;
+}
+
+.filter-bar__more-row > .filter-bar__row {
+  flex: 1;
+}
+
+.filter-bar__less {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-background);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.filter-bar__less:hover {
+  border-color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
 .filter-bar__chips {
@@ -6519,12 +6599,6 @@ path.trend__line--ACTUAL_PERCENT {
   font: inherit;
   cursor: pointer;
   unicode-bidi: isolate;
-}
-
-@media (max-width: 40rem) {
-  .filter-bar__select {
-    inline-size: 100%;
-  }
 }
 
 /* A value the platform cannot show, said in words rather than as 0 (R3-3). */

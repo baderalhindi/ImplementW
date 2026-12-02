@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -306,10 +306,17 @@ describe('FilterBar', () => {
 
     expect(screen.queryByRole('combobox', { name: 'Status' })).toBeNull();
     await user.click(screen.getByRole('button', { name: en('common.filters.more') }));
+    // Pressed, "More filters" gives way to the row it opened, which a × at its end folds again (2 Dec 2026).
+    expect(screen.queryByRole('button', { name: en('common.filters.more') })).toBeNull();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'ACTIVE');
 
-    expect(
-      screen.getByRole('button', { name: en('common.filters.moreCount', { count: 1 }) }),
-    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: en('common.filters.less') }));
+    expect(screen.queryByRole('combobox', { name: 'Status' })).toBeNull();
+    const more = screen.getByRole('button', {
+      name: en('common.filters.moreCount', { count: 1 }),
+    });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(more);
+    });
   });
 });
