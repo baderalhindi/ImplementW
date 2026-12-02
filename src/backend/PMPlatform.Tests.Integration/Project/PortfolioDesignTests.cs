@@ -238,7 +238,7 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         // Two visuals at the same place on two pages, and a container with a child on the second page (1 Dec 2026 pages).
         object design = new
         {
-            pages = new object[] { new { name = "  Overview " }, new { name = (string?)null } },
+            pages = new object[] { new { name = new { ar = " نظرة عامة", en = "  Overview " } }, new { name = (object?)null } },
             visuals = new[]
             {
                 OnPage(Visual("Projects", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]), 1),
@@ -257,12 +257,22 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         // A child row stores its container's page.
         Assert.Equal(["1:1", "2:2", "3:2", "4:2"], await host.Database.QueryAsync(
             "SELECT sort_order || ':' || page_no FROM project.portfolio_visual ORDER BY sort_order"));
-        Assert.Equal(["1:Overview", "2:"], await host.Database.QueryAsync(
-            "SELECT page_no || ':' || coalesce(name, '') FROM project.portfolio_page ORDER BY page_no"));
+        Assert.Equal(["1:نظرة عامة:Overview", "2::"], await host.Database.QueryAsync(
+            "SELECT page_no || ':' || coalesce(name_ar, '') || ':' || coalesce(name_en, '') FROM project.portfolio_page ORDER BY page_no"));
+
+        // A page named in one language alone is refused (2 Dec 2026): both or neither.
+        using (HttpResponseMessage half = await client.PutAsync(
+            Design, manager, new { pages = new object[] { new { name = new { ar = "المخاطر", en = " " } } }, visuals = new[] { OnPage(Visual("Projects", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]), 1) } },
+            ifMatch: null))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, half.StatusCode);
+            JsonNode missing = (await half.ReadObjectAsync())["errors"]![0]!;
+            Assert.Equal(("pages[0].name.en", "REQUIRED"), (missing["field"]!.GetValue<string>(), missing["code"]!.GetValue<string>()));
+        }
 
         // A visual on a page the design does not have is refused.
         using HttpResponseMessage refused = await client.PutAsync(
-            Design, manager, new { pages = new object[] { new { name = "Only" } }, visuals = new[] { OnPage(Visual("Projects", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]), 2) } },
+            Design, manager, new { pages = new object[] { new { name = new { ar = "فقط", en = "Only" } } }, visuals = new[] { OnPage(Visual("Projects", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]), 2) } },
             ifMatch: null);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
         JsonNode error = (await refused.ReadObjectAsync())["errors"]![0]!;
@@ -273,7 +283,7 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         Assert.Equal(["0"], await host.Database.QueryAsync("SELECT count(*)::text FROM project.portfolio_page"));
         using HttpResponseMessage standard = await client.GetAsync(Design, manager);
         JsonArray standardPages = (await standard.ReadObjectAsync())["pages"]!.AsArray();
-        Assert.Null(Assert.Single(standardPages)!["name"]?.GetValue<string>());
+        Assert.Null(Assert.Single(standardPages)!["name"]);
 
         static JsonObject OnPage(object visual, int page)
         {
@@ -285,7 +295,7 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         static void AssertPages(JsonObject view)
         {
             JsonArray pages = view["pages"]!.AsArray();
-            Assert.Equal(["Overview", null], pages.Select(p => p!["name"]?.GetValue<string>()));
+            Assert.Equal(["نظرة عامة|Overview", null], pages.Select(p => p!["name"] is { } name ? $"{name["ar"]}|{name["en"]}" : null));
             JsonArray visuals = view["visuals"]!.AsArray();
             Assert.Equal([1, 2, 2], visuals.Select(v => Int(v!, "page")));
             Assert.Null(Assert.Single(visuals[2]!["children"]!.AsArray())!["page"]);

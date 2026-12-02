@@ -1,4 +1,4 @@
-import { type TranslationKey, type TranslationParams } from '@/shared/i18n/i18n.ts';
+import { type Language, type TranslationKey, type TranslationParams } from '@/shared/i18n/i18n.ts';
 
 import { type DesignPage, type Visual } from './designApi.ts';
 
@@ -8,7 +8,7 @@ import { type DesignPage, type Visual } from './designApi.ts';
 /** The most pages a design holds. */
 export const MAX_PAGES = 10;
 
-/** The longest a page's name is. */
+/** The longest a page's name is, in either language. */
 export const MAX_PAGE_NAME = 40;
 
 type Translate = (key: TranslationKey, params?: TranslationParams) => string;
@@ -32,15 +32,26 @@ export function pageOf(visual: Pick<Visual, 'page'>): number {
   return visual.page ?? 1;
 }
 
-/** A page's name as it reads: its own, or "Page n". */
-export function pageLabel(page: DesignPage, number: number, t: Translate): string {
-  return page.name ?? t('dashboards.designer.pages.unnamed', { number });
+/** A page's name as it reads in `language`: its own, or "Page n". */
+export function pageLabel(
+  page: DesignPage,
+  number: number,
+  t: Translate,
+  language: Language,
+): string {
+  return page.name?.[language] ?? t('dashboards.designer.pages.unnamed', { number });
 }
 
-/** A typed name as a page keeps it: trimmed and at most `MAX_PAGE_NAME` characters; null when nothing is left. */
-export function pageName(typed: string): string | null {
-  const name = typed.trim().slice(0, MAX_PAGE_NAME);
-  return name === '' ? null : name;
+/**
+ * The names typed for a page as it keeps them (2 Dec 2026): each trimmed to at most `MAX_PAGE_NAME` characters; null for both left empty (an
+ * unnamed page), and "missing" when one language alone is named, as a page is named in both or in neither.
+ */
+export function pageName(ar: string, en: string): DesignPage['name'] | 'missing' {
+  const name = { ar: ar.trim().slice(0, MAX_PAGE_NAME), en: en.trim().slice(0, MAX_PAGE_NAME) };
+  if (name.ar === '' && name.en === '') {
+    return null;
+  }
+  return name.ar === '' || name.en === '' ? 'missing' : name;
 }
 
 /** The page asked for in a link (`page=n`) when the design has it; the first page otherwise. */

@@ -60,7 +60,7 @@ const ONE_PAGE: DesignView = {
 const TWO_PAGES: DesignView = {
   isStandard: false,
   updatedAt: '2026-12-01T09:00:00Z',
-  pages: [{ name: 'Overview' }, { name: 'Risks' }],
+  pages: [{ name: { ar: 'نظرة عامة', en: 'Overview' } }, { name: { ar: 'المخاطر', en: 'Risks' } }],
   visuals: [card('Registered', 0, 1), card('Open risks', 0, 2)],
 };
 
@@ -105,6 +105,23 @@ const selectedTab = () =>
 const lastSaved = (mock: MockApi) =>
   sent(mock.requestsTo('PUT', /^\/portfolio-insights\/design$/).at(-1)?.body);
 
+/** The page-name dialog (2 Dec 2026), its two names and its submit. */
+function nameDialog(title: 'addTitle' | 'renameTitle') {
+  const dialog = screen.getByRole('dialog', { name: en(`dashboards.designer.pages.${title}`) });
+  return {
+    dialog,
+    ar: within(dialog).getByRole('textbox', { name: en('dashboards.designer.pages.nameAr') }),
+    en: within(dialog).getByRole('textbox', { name: en('dashboards.designer.pages.nameEn') }),
+    submit: within(dialog).getByRole('button', {
+      name: en(
+        title === 'addTitle'
+          ? 'dashboards.designer.pages.add'
+          : 'dashboards.designer.pages.saveName',
+      ),
+    }),
+  };
+}
+
 async function openDesigner(design: DesignView, first = 'Registered') {
   const mock = api(design);
   renderApp({ path: DESIGNER, session: sessionFor(['R02']) });
@@ -123,7 +140,9 @@ describe('the designer’s pages', () => {
       screen.queryByRole('button', { name: en('dashboards.designer.pages.delete') }),
     ).toBeNull();
 
+    // "+ Add page" asks the page's name; both left empty, it is "Page 2".
     await user.click(screen.getByRole('button', { name: en('dashboards.designer.pages.add') }));
+    await user.click(nameDialog('addTitle').submit);
 
     expect(pageTabs()).toEqual([PAGE_1, PAGE_2]);
     expect(selectedTab()).toBe(PAGE_2);
@@ -148,14 +167,24 @@ describe('the designer’s pages', () => {
     expect(await screen.findByRole('region', { name: 'Registered' })).toBeTruthy();
   });
 
-  test('renaming a page (double-click, type, Enter) and adding a visual to it; the save sends the pages and each visual’s page', async () => {
+  test('a page added and renamed (double-click) in Arabic and English, a visual added to it; the save sends the pages and each visual’s page', async () => {
     const mock = await openDesigner(ONE_PAGE);
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: en('dashboards.designer.pages.add') }));
-    await user.dblClick(screen.getByRole('tab', { name: (label) => plain(label) === PAGE_2 }));
-    const name = screen.getByRole('textbox', { name: en('dashboards.designer.pages.nameLabel') });
-    await user.type(name, '  Finance  {Enter}');
+    const adding = nameDialog('addTitle');
+    await user.type(adding.ar, 'الشؤون');
+    await user.type(adding.en, 'Affairs');
+    await user.click(adding.submit);
+    expect(pageTabs()).toEqual([PAGE_1, 'Affairs']);
+
+    await user.dblClick(screen.getByRole('tab', { name: 'Affairs' }));
+    const renaming = nameDialog('renameTitle');
+    expect(renaming.en).toHaveProperty('value', 'Affairs');
+    await user.clear(renaming.ar);
+    await user.type(renaming.ar, '  المالية ');
+    await user.clear(renaming.en);
+    await user.type(renaming.en, '  Finance  {Enter}');
     expect(pageTabs()).toEqual([PAGE_1, 'Finance']);
 
     await user.click(screen.getByRole('button', { name: en('dashboards.designer.type.CARD') }));
@@ -165,7 +194,7 @@ describe('the designer’s pages', () => {
       expect(mock.requestsTo('PUT', /^\/portfolio-insights\/design$/)).toHaveLength(1);
     });
     const body = lastSaved(mock);
-    expect(body.pages).toEqual([{ name: null }, { name: 'Finance' }]);
+    expect(body.pages).toEqual([{ name: null }, { name: { ar: 'المالية', en: 'Finance' } }]);
     expect(body.visuals.map((visual) => [visual.title.en, visual.page])).toEqual([
       ['Registered', 1],
       ['Active', 1],
@@ -173,15 +202,24 @@ describe('the designer’s pages', () => {
     ]);
   });
 
-  test('Escape leaves a page’s name as it was', async () => {
+  test('a name in one language alone is asked for in the other; Cancel leaves the name as it was', async () => {
     await openDesigner(TWO_PAGES);
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: en('dashboards.designer.pages.rename') }));
-    const name = screen.getByRole('textbox', { name: en('dashboards.designer.pages.nameLabel') });
-    await user.clear(name);
-    await user.type(name, 'Something else{Escape}');
+    const renaming = nameDialog('renameTitle');
+    await user.clear(renaming.ar);
+    await user.clear(renaming.en);
+    await user.type(renaming.en, 'Something else');
+    await user.click(renaming.submit);
+    expect(within(renaming.dialog).getByRole('alert').textContent).toBe(
+      en('dashboards.designer.pages.nameBoth'),
+    );
+    expect(renaming.ar.getAttribute('aria-invalid')).toBe('true');
 
+    await user.click(
+      within(renaming.dialog).getByRole('button', { name: en('common.actions.cancel') }),
+    );
     expect(pageTabs()).toEqual(['Overview', 'Risks']);
   });
 
@@ -208,7 +246,7 @@ describe('the designer’s pages', () => {
     await waitFor(() => {
       expect(mock.requestsTo('PUT', /^\/portfolio-insights\/design$/)).toHaveLength(1);
     });
-    expect(lastSaved(mock).pages).toEqual([{ name: 'Overview' }]);
+    expect(lastSaved(mock).pages).toEqual([{ name: { ar: 'نظرة عامة', en: 'Overview' } }]);
     expect(lastSaved(mock).visuals.map((visual) => visual.title.en)).toEqual(['Registered']);
   });
 
@@ -217,6 +255,7 @@ describe('the designer’s pages', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: en('dashboards.designer.pages.add') }));
+    await user.click(nameDialog('addTitle').submit);
     expect(pageTabs()).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: en('dashboards.designer.discard') }));
 

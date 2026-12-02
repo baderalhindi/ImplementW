@@ -508,16 +508,16 @@ export function DashboardDesignerPage(): ReactElement {
     }
   };
   /** A new unnamed page after the others, shown empty (at most `MAX_PAGES`). */
-  const addPage = () => {
+  const addPage = (name: DesignPage['name']) => {
     if (pages.length >= MAX_PAGES) {
       return;
     }
-    setPages((all) => [...all, { name: null }]);
+    setPages((all) => [...all, { name }]);
     setPage(pages.length + 1);
     setSelectedKeys([]);
     setPlaceProblem(null);
   };
-  const renamePage = (number: number, name: string | null) => {
+  const renamePage = (number: number, name: DesignPage['name']) => {
     setPages((all) => all.map((one, index) => (index === number - 1 ? { name } : one)));
   };
   /** Deletes the page the dialog asked about, its visuals with it; the pages after it move up one. */
@@ -1646,7 +1646,7 @@ export function DashboardDesignerPage(): ReactElement {
             deleting === undefined || deletingPage === null
               ? ''
               : t('dashboards.designer.pages.deleteTitle', {
-                  name: pageLabel(deleting, deletingPage, t),
+                  name: pageLabel(deleting, deletingPage, t, language),
                 })
           }
           onClose={() => {

@@ -38199,13 +38199,17 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BilingualLabel"
+              }
             ]
           }
         },
-        "description": "One page of a design (the 1 Dec 2026 pages): the name its designer gave it, trimmed, or null for an unnamed page, which the dashboard calls \"Page n\"."
+        "description": "One page of a design (the 1 Dec 2026 pages): the names its designer gave it in Arabic and English (2 Dec 2026), trimmed, or null for an unnamed page,\nwhich the dashboard calls \"Page n\"."
       },
       "PortfolioDesignRequest": {
         "required": [
@@ -38924,13 +38928,17 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": [
-              "null",
-              "string"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BilingualLabelRequest"
+              }
             ]
           }
         },
-        "description": "One page of the design (the 1 Dec 2026 pages): its name, or absent or null for an unnamed page; the length (40) is checked by the service."
+        "description": "One page of the design (the 1 Dec 2026 pages): its names in Arabic and English (2 Dec 2026), both or neither; absent, null or both blank for an unnamed\npage. The length (40) is checked by the service."
       },
       "PortfolioRecordSource": {
         "enum": [

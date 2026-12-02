@@ -162,9 +162,10 @@ public sealed record PortfolioVisualInput(
     PortfolioHeatmapLabels? Labels = null, int? Page = null);
 
 /// <summary>
-/// One page of a design (the 1 Dec 2026 pages): the name its designer gave it, trimmed, or null for an unnamed page, which the dashboard calls "Page n".
+/// One page of a design (the 1 Dec 2026 pages): the names its designer gave it in Arabic and English (2 Dec 2026), trimmed, or null for an unnamed page,
+/// which the dashboard calls "Page n".
 /// </summary>
-public sealed record PortfolioDesignPage(string? Name);
+public sealed record PortfolioDesignPage(BilingualLabel? Name);
 
 /// <summary>The fields the designer offers, in the register's order.</summary>
 public sealed record PortfolioDesignFields(IReadOnlyList<PortfolioFieldDescriptor> Fields);
@@ -355,13 +356,16 @@ internal sealed partial class PortfolioDesignService(
     internal static IReadOnlyList<PortfolioDesignPage> PagesOf(IReadOnlyList<PortfolioVisual> visuals, IReadOnlyList<PortfolioPage> pages)
     {
         int count = Math.Max(pages.Count == 0 ? 0 : pages.Max(p => p.PageNo), visuals.Count == 0 ? 1 : visuals.Max(v => v.PageNo));
-        Dictionary<short, string?> names = pages.ToDictionary(p => p.PageNo, p => p.Name);
+        Dictionary<short, BilingualLabel?> names = pages.ToDictionary(
+            p => p.PageNo, p => p.NameAr is { } ar && p.NameEn is { } en ? new BilingualLabel(ar, en) : null);
         return [.. Enumerable.Range(1, count).Select(n => new PortfolioDesignPage(names.GetValueOrDefault((short)n)))];
     }
 
-    /// <summary>A design's pages as saved and echoed: each name trimmed, null when blank; one unnamed page when it was sent none.</summary>
+    /// <summary>A design's pages as saved and echoed: each name trimmed (null for an unnamed page); one unnamed page when it was sent none.</summary>
     internal static IReadOnlyList<PortfolioDesignPage> PagesOf(PortfolioDesignInput design) =>
-        design.Pages is null ? StandardPages : [.. design.Pages.Select(p => new PortfolioDesignPage(string.IsNullOrWhiteSpace(p?.Name) ? null : p.Name.Trim()))];
+        design.Pages is null ? StandardPages : [.. design.Pages.Select(p => new PortfolioDesignPage(Trimmed(p?.Name)))];
+
+    private static BilingualLabel? Trimmed(BilingualLabel? name) => name is null ? null : new BilingualLabel(name.Ar.Trim(), name.En.Trim());
 
     /// <summary>The saved rows as the design: the top-level visuals in reading order, each container holding its children in theirs.</summary>
     internal static IReadOnlyList<PortfolioVisualInput> Nested(IReadOnlyList<PortfolioVisual> saved)
@@ -407,7 +411,8 @@ internal sealed partial class PortfolioDesignService(
         {
             Id = Guid.CreateVersion7(now),
             PageNo = (short)(index + 1),
-            Name = p.Name,
+            NameAr = p.Name?.Ar,
+            NameEn = p.Name?.En,
             CreatedAt = now,
             CreatedBy = callerId,
             UpdatedAt = now,
@@ -549,8 +554,8 @@ internal sealed partial class PortfolioDesignService(
     }
 
     /// <summary>
-    /// What is wrong with a design's pages, or null (the 1 Dec 2026 pages): none sent is one unnamed page; else 1 to 10, none missing, each name at most 40
-    /// characters once trimmed (a blank name is an unnamed page).
+    /// What is wrong with a design's pages, or null (the 1 Dec 2026 pages): none sent is one unnamed page; else 1 to 10, none missing, each name (in both
+    /// languages, 2 Dec 2026, which the request checks) at most 40 characters once trimmed.
     /// </summary>
     private static FieldIssue? PagesIssue(IReadOnlyList<PortfolioDesignPage?>? pages)
     {
@@ -571,9 +576,15 @@ internal sealed partial class PortfolioDesignService(
                 return new FieldIssue($"pages[{index}]", FieldIssue.Required);
             }
 
-            if (page.Name is { } name && name.Trim().Length > PortfolioPage.MaxNameLength)
+            if (page.Name is { } name)
             {
-                return new FieldIssue($"pages[{index}].name", FieldIssue.OutsideRange);
+                foreach ((string language, string text) in new[] { ("ar", name.Ar), ("en", name.En) })
+                {
+                    if (text.Trim().Length > PortfolioPage.MaxNameLength)
+                    {
+                        return new FieldIssue($"pages[{index}].name.{language}", FieldIssue.OutsideRange);
+                    }
+                }
             }
         }
 

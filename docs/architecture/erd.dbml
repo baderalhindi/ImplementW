@@ -788,7 +788,8 @@ Table project.portfolio_visual {
 Table project.portfolio_page {
   id uuid [pk, not null, note: 'Primary key (D-1)']
   page_no smallint [not null, unique, note: 'The page\'s place in the design, 1 to 10 (CHECK ck_portfolio_page_page_no)']
-  name varchar(40) [note: 'The name the designer gave the page, trimmed; null for an unnamed page, which the dashboard calls "Page n"']
+  name_ar varchar(40) [note: 'The page\'s Arabic name, trimmed; null, with name_en, for an unnamed page, which the dashboard calls "Page n" (2 Dec 2026)']
+  name_en varchar(40) [note: 'The page\'s English name, trimmed; null, with name_ar, for an unnamed page']
   created_at timestamptz [not null, note: 'Audit column (D-2)']
   created_by uuid [not null, note: 'User.id by convention, no FK constraint (D-2)']
   updated_at timestamptz [not null, note: 'Audit column (D-2)']

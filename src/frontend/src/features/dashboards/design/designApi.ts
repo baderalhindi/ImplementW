@@ -365,8 +365,9 @@ export interface VisualResult extends Visual {
 }
 
 /** A page of a design: its name, or null for an unnamed page ("Page n"). */
+/** A page of the design: its names in Arabic and English (2 Dec 2026), or null for an unnamed page, which reads "Page n". */
 export interface DesignPage {
-  name: string | null;
+  name: { ar: string; en: string } | null;
 }
 
 export interface DesignView {

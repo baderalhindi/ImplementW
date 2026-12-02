@@ -38,6 +38,9 @@ and name the pages, so for each page he designs some category; put the add page 
 - The repository saves pages and visuals in the same transaction (replace both as a whole); reset clears both. Reading with no page rows
   yields one unnamed page per page number in use (in practice page 1).
 - Migration `TASK-112_AddPortfolioDashboardPages`.
+- 2 Dec 2026: a page is named in Arabic and English, both or neither (as a visual's title), in a dialog the designer opens on "+ Add page",
+  "Rename page" or a double-click on the tab; `name` became `name_ar` and `name_en` (migration `TASK-112_AddPortfolioPageBilingualNames`, which
+  copies a page's one name into both), and the API's page `name` is `{ "ar", "en" }` or null.
 
 ## Designer (frontend)
 
