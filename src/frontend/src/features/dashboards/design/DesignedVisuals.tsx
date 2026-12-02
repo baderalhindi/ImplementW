@@ -1,7 +1,8 @@
 import { type CSSProperties, type ReactElement, useCallback, useId } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
-import { hintTip } from '@/shared/ui/hoverTip.ts';
+import { sarExactLabel } from '@/shared/format/money.ts';
+import { hoverTip } from '@/shared/ui/hoverTip.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { EmptyState, LoadingState } from '@/shared/ui/States.tsx';
@@ -27,6 +28,7 @@ import { drawsDonutWidget, sectionShown, type SectionSources } from './sections.
 import {
   countsFollowUp,
   drillPath,
+  formatValue,
   gridPlace,
   gridRows,
   measureSource,
@@ -61,6 +63,17 @@ function drillHint(
   });
 }
 
+/** A figure as its tooltip writes it: an amount in full ("64,605,250,000 SAR"), any other as the card does. */
+function fullFigure(
+  measure: Measure | undefined,
+  value: number,
+  t: ReturnType<typeof useI18n>['t'],
+): string {
+  return measure === 'VALUE_SAR'
+    ? sarExactLabel(String(value), t)
+    : formatValue(measure ?? 'PROJECTS', value, t);
+}
+
 /** One visual on the dashboard: its title over its figures. A card's or gauge's title opens the records its figure counts, as a headline card's did. */
 function VisualFrame({
   visual,
@@ -90,6 +103,14 @@ function VisualFrame({
   const hint = allRisks
     ? t('dashboards.drill.risks', { count: whole.values[0] ?? 0 })
     : drillHint(visual.measures[0] ?? 'PROJECTS', whole, t);
+  // A linked card's tooltip names its figure in full, then what it opens (2 Dec 2026), as a card that opens nothing names its figure.
+  const lead = whole?.values[0] ?? null;
+  const tip = hoverTip({
+    name: visualName(visual, language),
+    figure:
+      lead === null ? undefined : fullFigure(allRisks ? 'PROJECTS' : visual.measures[0], lead, t),
+    detail: hint,
+  });
   return (
     <section
       className={href === undefined ? 'widget visual' : 'widget visual home__tile--linked'}
@@ -102,7 +123,7 @@ function VisualFrame({
           {href === undefined ? (
             title
           ) : (
-            <Link className="home__tile-link" to={href} {...hintTip(hint)}>
+            <Link className="home__tile-link" to={href} {...tip}>
               {title}
             </Link>
           )}
