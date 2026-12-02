@@ -11,10 +11,6 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
-import {
-  ConfirmDialog,
-  type Confirmation,
-} from '@/features/identity-access/components/ConfirmDialog.tsx';
 import { fieldMessage } from '@/features/identity-access/problems.ts';
 import { ApiError, type FieldIssue } from '@/shared/api/httpClient.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
@@ -295,7 +291,6 @@ export function DashboardDesignerPage(): ReactElement {
   const [guides, setGuides] = useState<Guide[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [placeProblem, setPlaceProblem] = useState<string | null>(null);
   /** The visuals being removed while the dialog asks whether the visuals in the containers among them go too, or stay; empty when none. */
   const [removingKeys, setRemovingKeys] = useState<readonly string[]>([]);
@@ -1281,23 +1276,6 @@ export function DashboardDesignerPage(): ReactElement {
               <button
                 type="button"
                 className="button"
-                disabled={busy || isStandard}
-                onClick={() => {
-                  setConfirmation({
-                    title: t('dashboards.designer.reset'),
-                    body: t('dashboards.designer.resetConfirm'),
-                    confirmLabel: t('dashboards.designer.reset'),
-                    destructive: true,
-                    action: designApi.reset,
-                    describeProblem: dashboardProblemMessage,
-                  });
-                }}
-              >
-                {t('dashboards.designer.reset')}
-              </button>
-              <button
-                type="button"
-                className="button"
                 disabled={busy || !dirty}
                 onClick={() => {
                   relayout(() => saved.map(keyed));
@@ -1565,17 +1543,6 @@ export function DashboardDesignerPage(): ReactElement {
             </button>
           </div>
         </Dialog>
-        <ConfirmDialog
-          confirmation={confirmation}
-          onClose={() => {
-            setConfirmation(null);
-          }}
-          onDone={() => {
-            setConfirmation(null);
-            setNotice({ tone: 'success', message: t('dashboards.designer.wasReset') });
-            load();
-          }}
-        />
       </div>
     </RiskMatrixContext>
   );
