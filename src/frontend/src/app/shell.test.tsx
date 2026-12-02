@@ -73,6 +73,8 @@ describe('the master navigation', () => {
       'R04',
       [
         'home',
+        // The Portfolio Dashboard is offered to R04 too since 2 Dec 2026 (the user).
+        'portfolio',
         'projects',
         'myWork',
         'risksIssues',
@@ -281,15 +283,15 @@ describe('the master navigation', () => {
     });
   });
 
-  test('a Project Manager is given no Portfolio menu: its KPIs are its projects’ (the review, finding 1b)', async () => {
+  test('a Project Manager is given the Portfolio menu, as its catalogue offers the Portfolio Dashboard (2 Dec 2026)', async () => {
     withDashboards(mockApi(), { catalogue: catalogueFor(['R04']) });
     renderApp({ path: '/', session: sessionFor(['R04']) });
 
     await findMainMenu();
     await waitFor(() => {
-      expect(menuLink('common.menu.projects')).toBeTruthy();
+      expect(menuLink('common.menu.portfolio')).toBeTruthy();
     });
-    expect(menuLink('common.menu.portfolio')).toBeNull();
+    expect(menuLink('common.menu.projects')).toBeTruthy();
   });
 
   test('Requests and Approvals carries the number of approvals awaiting the person, read from the inbox total', async () => {

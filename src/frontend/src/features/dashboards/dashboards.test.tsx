@@ -536,7 +536,6 @@ describe('acceptance criterion 3: each role lands on its Blueprint §20.2 dashbo
     ['R01', 'GOVERNANCE'],
     ['R02', 'PORTFOLIO'],
     ['R03', 'PORTFOLIO'],
-    ['R04', 'GOVERNANCE'],
     ['R05', 'GOVERNANCE'],
     ['R06', 'PORTFOLIO'],
     ['R07', 'PORTFOLIO'],
@@ -557,6 +556,15 @@ describe('acceptance criterion 3: each role lands on its Blueprint §20.2 dashbo
       expect(api.requestsTo('GET', new RegExp(`^/dashboards/${code}$`))).toHaveLength(1);
     });
     expect(api.requestsTo('GET', /^\/dashboards\/PROJECT$/)).toHaveLength(0);
+  });
+
+  test('R04 is shown the Portfolio Dashboard, which the Governance one only repeats, since R04 has it (2 Dec 2026)', async () => {
+    const api = homeAs(sessionFor(['R04']), { catalogue: catalogueFor(['R04']) });
+
+    await waitFor(() => {
+      expect(api.requestsTo('GET', /^\/dashboards\/PORTFOLIO$/)).toHaveLength(1);
+    });
+    expect(api.requestsTo('GET', /^\/dashboards\/GOVERNANCE$/)).toHaveLength(0);
   });
 
   test('R08 lands on the External Contributor Dashboard: its projects, each opening SCR-040', async () => {
