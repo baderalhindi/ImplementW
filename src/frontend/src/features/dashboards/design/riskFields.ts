@@ -186,12 +186,17 @@ export function riskCellPath(
 }
 
 /**
- * Whether a visual counts every risk of its projects: of risks, one count of the risks themselves, narrowed by no filter of its own. Its figure
- * is then the risk register's count under the dashboard's filters, so a card of it opens the register (2 Dec 2026).
+ * Whether a card or gauge counts every risk of its projects: of risks, one count of the risks themselves, grouped by nothing and narrowed by no
+ * filter of its own. Its figure is then the risk register's count under the dashboard's filters, so it opens the register (2 Dec 2026).
  */
-export function countsEveryRisk(visual: Pick<Visual, 'source' | 'values' | 'filters'>): boolean {
+export function countsEveryRisk(
+  visual: Pick<Visual, 'visualType' | 'source' | 'values' | 'filters' | 'groupField'>,
+): boolean {
   const [only, ...others] = visual.values ?? [];
   return (
+    // One figure for the whole: a card or gauge, grouped by nothing. A chart of the same count is grouped: each mark is its own.
+    (visual.visualType === 'CARD' || visual.visualType === 'GAUGE') &&
+    (visual.groupField ?? null) === null &&
     visual.source === 'RISKS' &&
     only !== undefined &&
     isRiskCount(only) &&

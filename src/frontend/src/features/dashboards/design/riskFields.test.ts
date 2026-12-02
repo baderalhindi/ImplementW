@@ -66,23 +66,26 @@ describe('the Risks defaults', () => {
     expect(isRiskCount({ field: 'RISK.SCORE', aggregation: 'COUNT' })).toBe(false);
   });
 
-  test('a visual counting every risk is a count of risks alone with no filter of its own: it opens the risk register (2 Dec 2026)', () => {
+  test('a card or gauge counting every risk, grouped by nothing and with no filter of its own, opens the risk register (2 Dec 2026)', () => {
     const count = { field: 'RISK.RISK', aggregation: 'COUNT' as const };
-    expect(countsEveryRisk({ source: 'RISKS', values: [count], filters: null })).toBe(true);
+    const card = { visualType: 'CARD' as const, source: 'RISKS' as const, values: [count] };
+    expect(countsEveryRisk(card)).toBe(true);
+    expect(countsEveryRisk({ ...card, visualType: 'GAUGE' })).toBe(true);
+    // A chart of the same count grouped by category is not one figure: each of its bars is its own.
+    expect(countsEveryRisk({ ...card, visualType: 'BAR', groupField: 'RISK.CATEGORY' })).toBe(
+      false,
+    );
+    expect(countsEveryRisk({ ...card, groupField: 'RISK.CATEGORY' })).toBe(false);
     expect(
-      countsEveryRisk({
-        source: 'RISKS',
-        values: [count],
-        filters: [{ field: 'RISK.STATUS', values: ['TREATMENT'] }],
-      }),
+      countsEveryRisk({ ...card, filters: [{ field: 'RISK.STATUS', values: ['TREATMENT'] }] }),
     ).toBe(false);
     expect(
       countsEveryRisk({
-        source: 'RISKS',
+        ...card,
         values: [count, { field: 'RISK.SCORE', aggregation: 'AVERAGE' }],
       }),
     ).toBe(false);
-    expect(countsEveryRisk({ source: null, values: [count] })).toBe(false);
+    expect(countsEveryRisk({ ...card, source: null })).toBe(false);
   });
 });
 
