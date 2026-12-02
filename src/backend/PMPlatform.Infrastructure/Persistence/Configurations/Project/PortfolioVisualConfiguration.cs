@@ -68,12 +68,14 @@ internal sealed class PortfolioVisualConfiguration : IEntityTypeConfiguration<Po
         builder.Property(e => e.LayoutRow).HasPrecision(4, 1);
         builder.Property(e => e.LayoutWidth).HasPrecision(4, 1);
         builder.Property(e => e.LayoutHeight).HasPrecision(4, 1);
-        builder.HasIndex(e => e.SortOrder).IsUnique();
+        // Each design — the shared one (no owner) and each user's own (2 Dec 2026) — has its own reading order, sections and widgets.
+        builder.HasIndex(e => new { e.OwnerUserId, e.SortOrder }).IsUnique().AreNullsDistinct(false);
         // A child is in its container (19 Nov 2026) and goes with it; the service checks that the parent is a container.
         builder.HasOne<PortfolioVisual>().WithMany().HasForeignKey(e => e.ParentId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(e => e.ParentId);
         // A section is placed once; DASHBOARD_WIDGET once per widget (19 Nov 2026).
-        builder.HasIndex(e => e.Section).IsUnique().HasFilter("section IS NOT NULL AND section <> 'DASHBOARD_WIDGET'");
-        builder.HasIndex(e => e.WidgetCode).IsUnique().HasFilter("widget_code IS NOT NULL");
+        builder.HasIndex(e => new { e.OwnerUserId, e.Section }).IsUnique().AreNullsDistinct(false)
+            .HasFilter("section IS NOT NULL AND section <> 'DASHBOARD_WIDGET'");
+        builder.HasIndex(e => new { e.OwnerUserId, e.WidgetCode }).IsUnique().AreNullsDistinct(false).HasFilter("widget_code IS NOT NULL");
     }
 }

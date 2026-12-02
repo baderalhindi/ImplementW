@@ -372,6 +372,8 @@ export interface DesignPage {
 
 export interface DesignView {
   isStandard: boolean;
+  /** The caller's own design (2 Dec 2026), which only they see; absent or false for the shared or standard one. */
+  isPersonal?: boolean | undefined;
   updatedAt: string | null;
   /** The design's pages, in order (at least one); absent from an API that predates pages, which is one unnamed page. */
   pages?: DesignPage[] | null | undefined;
@@ -407,6 +409,18 @@ export const designApi = {
       })
     ).data,
   /** The governed fields a visual may draw, group by and filter on: the projects' (no `source`), or a record source's. */
+  /** Saves the caller's own design (2 Dec 2026), which only they see in place of the shared one. */
+  saveMine: async (design: DesignInput) =>
+    (
+      await apiRequest<DesignView>('/portfolio-insights/design/mine', {
+        method: 'PUT',
+        body: design,
+      })
+    ).data,
+  /** Deletes the caller's own design: they see the shared one again. */
+  removeMine: async () => {
+    await apiRequest<undefined>('/portfolio-insights/design/mine', { method: 'DELETE' });
+  },
   fields: async (signal?: AbortSignal, source?: RecordSource) =>
     (
       await apiRequest<{ fields: FieldDescriptor[] }>('/portfolio-insights/design/fields', {

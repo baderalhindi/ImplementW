@@ -111,21 +111,28 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         Assert.Equal(["0"], await host.Database.QueryAsync("SELECT count(*)::text FROM project.portfolio_visual"));
     }
 
+    /// <summary>
+    /// Without <c>DASHBOARD_DESIGN</c> the shared design is refused; one the Portfolio dashboard is offered to (local.r06) still designs their own (2 Dec 2026), and
+    /// one it is not (local.r08) has no designer at all.
+    /// </summary>
     [Fact]
-    public async Task ARoleWithoutDashboardDesignIsRefusedEveryDesignWrite()
+    public async Task ARoleWithoutDashboardDesignIsRefusedTheSharedDesignsWrites()
     {
         using HttpClient client = host.Api.CreateClient();
         string viewer = (await client.SignInOrFailAsync(6)).AccessToken;
+        string entityUser = (await client.SignInOrFailAsync(8)).AccessToken;
         object design = DesignOf(Visual("Projects", "CARD", 0, 0, 3, 2, measures: ["PROJECTS"]));
 
         using HttpResponseMessage fields = await client.GetAsync($"{Design}/fields", viewer);
         using HttpResponseMessage preview = await client.PostAsync($"{Design}/preview", viewer, design);
         using HttpResponseMessage save = await client.PutAsync(Design, viewer, design, ifMatch: null);
         using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", viewer);
+        using HttpResponseMessage outsideFields = await client.GetAsync($"{Design}/fields", entityUser);
+        using HttpResponseMessage outsidePreview = await client.PostAsync($"{Design}/preview", entityUser, design);
 
         Assert.Equal(
-            [HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden],
-            new[] { fields.StatusCode, preview.StatusCode, save.StatusCode, reset.StatusCode });
+            [HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden],
+            new[] { fields.StatusCode, preview.StatusCode, save.StatusCode, reset.StatusCode, outsideFields.StatusCode, outsidePreview.StatusCode });
         Assert.Equal(["0"], await host.Database.QueryAsync("SELECT count(*)::text FROM project.portfolio_visual"));
     }
 
@@ -226,6 +233,72 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
             }
 
             Assert.All(children, c => Assert.Null(c!["children"]));
+        }
+    }
+
+    /// <summary>
+    /// A design per user (2 Dec 2026): anyone the Portfolio dashboard is offered to saves their own, which only they see in place of the shared one until they
+    /// delete it; the shared one stays the Portfolio Manager's.
+    /// </summary>
+    [Fact]
+    public async Task AUserSavesTheirOwnDesignWhichOnlyTheySee()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInOrFailAsync(2)).AccessToken;
+        string viewer = (await client.SignInOrFailAsync(6)).AccessToken;
+        string entityUser = (await client.SignInOrFailAsync(8)).AccessToken;
+        object shared = DesignOf(Visual("Shared", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]));
+        object mine = DesignOf(Visual("Mine", "CARD", 0, 0, 6, 3, measures: ["IN_PROGRESS"]));
+
+        using (HttpResponseMessage saved = await client.PutAsync(Design, manager, shared, ifMatch: null))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        }
+
+        Assert.Equal(("Shared", false), await TitleAsync(viewer));
+        using (HttpResponseMessage own = await client.PutAsync($"{Design}/mine", viewer, mine, ifMatch: null))
+        {
+            Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+            Assert.True((await own.ReadObjectAsync())["isPersonal"]!.GetValue<bool>());
+        }
+
+        Assert.Equal(("Mine", true), await TitleAsync(viewer));
+        Assert.Equal(("Shared", false), await TitleAsync(manager));
+        Assert.Equal([$"1:Shared:", "1:Mine:own"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || title_en || ':' || CASE WHEN owner_user_id IS NULL THEN '' ELSE 'own' END FROM project.portfolio_visual "
+            + "ORDER BY owner_user_id NULLS FIRST, sort_order"));
+
+        // The shared design is the Portfolio Manager's; one the Portfolio dashboard is not offered to has no design of their own.
+        using (HttpResponseMessage refused = await client.PutAsync(Design, viewer, mine, ifMatch: null))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        using (HttpResponseMessage refused = await client.PutAsync($"{Design}/mine", entityUser, mine, ifMatch: null))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        using (HttpResponseMessage preview = await client.PostAsync($"{Design}/preview", viewer, mine))
+        {
+            Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        }
+
+        using (HttpResponseMessage deleted = await client.SendAsync(HttpMethod.Delete, $"{Design}/mine", viewer))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+
+        Assert.Equal(("Shared", false), await TitleAsync(viewer));
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+
+        async Task<(string Title, bool Personal)> TitleAsync(string token)
+        {
+            using HttpResponseMessage read = await client.GetAsync(Design, token);
+            JsonObject view = await read.ReadObjectAsync();
+            return (view["visuals"]![0]!["title"]!["en"]!.GetValue<string>(), view["isPersonal"]!.GetValue<bool>());
         }
     }
 

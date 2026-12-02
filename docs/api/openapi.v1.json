@@ -12235,7 +12235,7 @@
         "tags": [
           "Project"
         ],
-        "summary": "The data catalogue a visual may draw, group by and filter on (the 18 Nov 2026 data fields): every project-grain field of the projection register of\na type a visual calculates with, and the aggregations its type allows. A value is still read under its own projection's permission. With\n`source=RISKS` (the 20 Nov 2026 record sources), the risk fields instead, each read under `RISK_VIEW`.",
+        "summary": "The data catalogue a visual may draw, group by and filter on (the 18 Nov 2026 data fields): every project-grain field of the projection register of\na type a visual calculates with, and the aggregations its type allows. A value is still read under its own projection's permission. With\n`source=RISKS` (the 20 Nov 2026 record sources), the risk fields instead, each read under `RISK_VIEW`. The designer's: the Portfolio Manager's\n(`DASHBOARD_DESIGN`) or anyone's the Portfolio dashboard is offered to, for their own design (2 Dec 2026).",
         "operationId": "Project_GetPortfolioDesignFields",
         "parameters": [
           {
@@ -12265,7 +12265,7 @@
         "tags": [
           "Project"
         ],
-        "summary": "A design being edited, with the caller's figures, not saved.",
+        "summary": "A design being edited, with the caller's figures, not saved: the shared one under `DASHBOARD_DESIGN`, or the caller's own as one the Portfolio dashboard\nis offered to (2 Dec 2026).",
         "operationId": "Project_PreviewPortfolioDesign",
         "parameters": [
           {
@@ -12382,6 +12382,59 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio-insights/design/mine": {
+      "put": {
+        "tags": [
+          "Project"
+        ],
+        "summary": "Saves the caller's own design (2 Dec 2026, a design per user): only they see it, in place of the shared one, until they delete it. For anyone the Portfolio\ndashboard is offered to.",
+        "operationId": "Project_SaveOwnPortfolioDesign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioDesignRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioDesignRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioDesignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioDesignView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Project"
+        ],
+        "summary": "Deletes the caller's own design, so they see the shared one again (2 Dec 2026). One that is not there is not an error.",
+        "operationId": "Project_DeleteOwnPortfolioDesign",
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -38268,9 +38321,13 @@
             "items": {
               "$ref": "#/components/schemas/PortfolioDesignPage"
             }
+          },
+          "isPersonal": {
+            "type": "boolean",
+            "default": false
           }
         },
-        "description": "The Portfolio dashboard's design with its figures. bool PortfolioDesignView.IsStandard is true while nobody has saved a design. IReadOnlyList&lt;PortfolioDesignPage&gt; PortfolioDesignView.Pages lists the design's\npages in order, at least one (the 1 Dec 2026 pages)."
+        "description": "The Portfolio dashboard's design with its figures. bool PortfolioDesignView.IsStandard is true while nobody has saved a design. IReadOnlyList&lt;PortfolioDesignPage&gt; PortfolioDesignView.Pages lists the design's\npages in order, at least one (the 1 Dec 2026 pages). bool PortfolioDesignView.IsPersonal is true for the caller's own design (2 Dec 2026), which only they see."
       },
       "PortfolioFieldAggregation": {
         "enum": [

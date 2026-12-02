@@ -60,6 +60,7 @@ import { MAX_PAGES, onPage, pageLabel, pageOf, pagesOf, withoutPage, withPage } 
 import { PageTabs } from './PageTabs.tsx';
 import { sourceOf } from './recordSources.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
+import { useDesignMode } from './useDesignMode.ts';
 import { lineStart, normalized } from './fields.ts';
 import { hiddenColumnsOf } from './sectionColumns.ts';
 import { SectionBody } from './SectionBody.tsx';
@@ -293,6 +294,9 @@ export function DashboardDesignerPage(): ReactElement {
     );
   };
   const [isStandard, setIsStandard] = useState(true);
+  // A design per user (2 Dec 2026): who may only design for themselves saves their own, and may go back to the shared one.
+  const own = useDesignMode() === 'own';
+  const [isPersonal, setIsPersonal] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [figures, setFigures] = useState<ReadonlyMap<string, VisualResult>>(new Map());
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -381,6 +385,7 @@ export function DashboardDesignerPage(): ReactElement {
       (design) => {
         adopt(design);
         setIsStandard(design.isStandard);
+        setIsPersonal(design.isPersonal === true);
         setSelectedKey(null);
         setLoadError(null);
       },
@@ -1077,10 +1082,15 @@ export function DashboardDesignerPage(): ReactElement {
     setBusy(true);
     setNotice(null);
     try {
-      const written = await designApi.save({ pages, visuals: plain(design) });
+      const input = { pages, visuals: plain(design) };
+      const written = own ? await designApi.saveMine(input) : await designApi.save(input);
       adopt(written);
       setIsStandard(false);
-      setNotice({ tone: 'success', message: t('dashboards.designer.saved') });
+      setIsPersonal(own);
+      setNotice({
+        tone: 'success',
+        message: t(own ? 'dashboards.designer.savedOwn' : 'dashboards.designer.saved'),
+      });
     } catch (error) {
       setPreviewError(dashboardProblemMessage(error, t));
       setRefusal(error instanceof ApiError ? { sent: design, issues: error.fieldIssues } : null);
@@ -1333,29 +1343,51 @@ export function DashboardDesignerPage(): ReactElement {
         )}
         <PageHeader
           title={t('dashboards.designer.title')}
-          description={t('dashboards.designer.intro')}
+          description={t(own ? 'dashboards.designer.introOwn' : 'dashboards.designer.intro')}
           actions={
             <>
               <Link className="button button--quiet" to={PORTFOLIO_DASHBOARD_PATH}>
                 {t('dashboards.designer.viewDashboard')}
               </Link>
-              <button
-                type="button"
-                className="button"
-                disabled={busy || isStandard}
-                onClick={() => {
-                  setConfirmation({
-                    title: t('dashboards.designer.reset'),
-                    body: t('dashboards.designer.resetConfirm'),
-                    confirmLabel: t('dashboards.designer.reset'),
-                    destructive: true,
-                    action: designApi.reset,
-                    describeProblem: dashboardProblemMessage,
-                  });
-                }}
-              >
-                {t('dashboards.designer.reset')}
-              </button>
+              {own ? (
+                isPersonal && (
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmation({
+                        title: t('dashboards.designer.useShared'),
+                        body: t('dashboards.designer.useSharedConfirm'),
+                        confirmLabel: t('dashboards.designer.useShared'),
+                        destructive: true,
+                        action: designApi.removeMine,
+                        describeProblem: dashboardProblemMessage,
+                      });
+                    }}
+                  >
+                    {t('dashboards.designer.useShared')}
+                  </button>
+                )
+              ) : (
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy || isStandard}
+                  onClick={() => {
+                    setConfirmation({
+                      title: t('dashboards.designer.reset'),
+                      body: t('dashboards.designer.resetConfirm'),
+                      confirmLabel: t('dashboards.designer.reset'),
+                      destructive: true,
+                      action: designApi.reset,
+                      describeProblem: dashboardProblemMessage,
+                    });
+                  }}
+                >
+                  {t('dashboards.designer.reset')}
+                </button>
+              )}
               <button
                 type="button"
                 className="button"
@@ -1378,7 +1410,7 @@ export function DashboardDesignerPage(): ReactElement {
                   void save();
                 }}
               >
-                {t('dashboards.designer.save')}
+                {t(own ? 'dashboards.designer.saveOwn' : 'dashboards.designer.save')}
               </button>
             </>
           }
@@ -1387,9 +1419,11 @@ export function DashboardDesignerPage(): ReactElement {
         <p className="designer__status" role="status">
           {dirty
             ? t('dashboards.designer.unsaved')
-            : isStandard
-              ? t('dashboards.designer.standard')
-              : t('dashboards.designer.savedState')}
+            : own
+              ? t(isPersonal ? 'dashboards.designer.ownState' : 'dashboards.designer.sharedState')
+              : isStandard
+                ? t('dashboards.designer.standard')
+                : t('dashboards.designer.savedState')}
         </p>
         <FormAlert message={previewError ?? placeProblem} />
         <PageTabs
@@ -1688,7 +1722,10 @@ export function DashboardDesignerPage(): ReactElement {
           }}
           onDone={() => {
             setConfirmation(null);
-            setNotice({ tone: 'success', message: t('dashboards.designer.wasReset') });
+            setNotice({
+              tone: 'success',
+              message: t(own ? 'dashboards.designer.wasShared' : 'dashboards.designer.wasReset'),
+            });
             load();
           }}
         />

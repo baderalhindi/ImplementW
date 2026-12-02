@@ -9523,6 +9523,10 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(40)")
                         .HasColumnName("name_en");
 
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
                     b.Property<short>("PageNo")
                         .HasColumnType("smallint")
                         .HasColumnName("page_no");
@@ -9538,9 +9542,11 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_portfolio_page");
 
-                    b.HasIndex("PageNo")
+                    b.HasIndex("OwnerUserId", "PageNo")
                         .IsUnique()
-                        .HasDatabaseName("ix_portfolio_page_page_no");
+                        .HasDatabaseName("ix_portfolio_page_owner_user_id_page_no");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerUserId", "PageNo"), false);
 
                     b.ToTable("portfolio_page", "project", t =>
                         {
@@ -9606,6 +9612,10 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("measures");
 
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_user_id");
+
                     b.Property<short>("PageNo")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
@@ -9666,19 +9676,25 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
                     b.HasIndex("ParentId")
                         .HasDatabaseName("ix_portfolio_visual_parent_id");
 
-                    b.HasIndex("Section")
+                    b.HasIndex("OwnerUserId", "Section")
                         .IsUnique()
-                        .HasDatabaseName("ix_portfolio_visual_section")
+                        .HasDatabaseName("ix_portfolio_visual_owner_user_id_section")
                         .HasFilter("section IS NOT NULL AND section <> 'DASHBOARD_WIDGET'");
 
-                    b.HasIndex("SortOrder")
-                        .IsUnique()
-                        .HasDatabaseName("ix_portfolio_visual_sort_order");
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerUserId", "Section"), false);
 
-                    b.HasIndex("WidgetCode")
+                    b.HasIndex("OwnerUserId", "SortOrder")
                         .IsUnique()
-                        .HasDatabaseName("ix_portfolio_visual_widget_code")
+                        .HasDatabaseName("ix_portfolio_visual_owner_user_id_sort_order");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerUserId", "SortOrder"), false);
+
+                    b.HasIndex("OwnerUserId", "WidgetCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_portfolio_visual_owner_user_id_widget_code")
                         .HasFilter("widget_code IS NOT NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OwnerUserId", "WidgetCode"), false);
 
                     b.ToTable("portfolio_visual", "project", t =>
                         {
