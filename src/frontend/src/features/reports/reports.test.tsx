@@ -628,14 +628,16 @@ describe('navigation, accessibility and language', () => {
   test('the builder and saved views are offered to ADR-019’s composers, the export history to whoever may export (the review, H3)', async () => {
     at('/reports', sessionFor(['R06']));
     await findMainMenu();
-    // R06 composes nothing and exports nothing: the menu holds Reports Center (Dashboards is the Portfolio menu's for whoever has it, 18 Nov
-    // 2026), and leads there; then Design dashboard, as R06 designs the Portfolio dashboard for themselves (2 Dec 2026).
+    // R06 composes nothing and exports nothing: the menu holds Design dashboard first, as R06 designs the Portfolio dashboard for themselves
+    // (2 Dec 2026), and leads there; then Reports Center (Dashboards is the Portfolio menu's for whoever has it, 18 Nov 2026).
     await waitFor(() => {
-      expect(menuLink('common.menu.dashboardsReports')?.getAttribute('href')).toBe('/reports');
+      expect(menuLink('common.menu.dashboardsReports')?.getAttribute('href')).toBe(
+        '/dashboards/design',
+      );
     });
     expect(openMenuNames('common.menu.dashboardsReports')).toEqual([
-      en('reports.nav.center'),
       en('dashboards.designer.nav'),
+      en('reports.nav.center'),
     ]);
     cleanup();
 

@@ -289,21 +289,26 @@ export function menusFor(
       // anyone else's — whoever has the Portfolio menu opens the Portfolio Dashboard there, so Dashboards is offered here only to those without it
       // (their dashboard is Governance's); Design dashboard stays.
       [
+        // Design dashboard first (2 Dec 2026), for whoever designs the Portfolio Dashboard: everyone's under DASHBOARD_DESIGN, their own
+        // without it.
+        ...(user.userType === 'EXTERNAL' || executive
+          ? []
+          : dashboardNavigation
+              .filter((item) => item.to === DASHBOARD_DESIGNER_PATH)
+              .map((item) => {
+                if (!designsForSelf) {
+                  return item;
+                }
+                const { permissions: _designer, ...forSelf } = item;
+                return forSelf;
+              })),
         ...(user.userType === 'EXTERNAL' || executive
           ? []
           : dashboardNavigation.filter(
               (item) =>
-                !(portfolio && item.to === DASHBOARDS_PATH) &&
-                !(designsForSelf && item.to === DASHBOARD_DESIGNER_PATH),
+                item.to !== DASHBOARD_DESIGNER_PATH && !(portfolio && item.to === DASHBOARDS_PATH),
             )),
         ...reportNavigation(user),
-        // Whoever has the Portfolio Dashboard designs it (2 Dec 2026): without DASHBOARD_DESIGN, for themselves; last, so the menu still opens
-        // on the reports.
-        ...(designsForSelf && user.userType !== 'EXTERNAL' && !executive
-          ? dashboardNavigation
-              .filter((item) => item.to === DASHBOARD_DESIGNER_PATH)
-              .map(({ permissions: _designer, ...forSelf }) => forSelf)
-          : []),
       ],
     ),
     menu('notifications', 'common.menu.notifications', ['/notifications'], notificationNavigation),
