@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { sarExactLabel } from '@/shared/format/money.ts';
 import { hoverTip } from '@/shared/ui/hoverTip.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
-import { useI18n } from '@/shared/i18n/i18n.ts';
+import { type Language, useI18n } from '@/shared/i18n/i18n.ts';
 import { EmptyState, LoadingState } from '@/shared/ui/States.tsx';
 
 import { type PortfolioFilters } from '../api/dashboardsApi.ts';
@@ -21,7 +21,7 @@ import { designApi, type Measure, type VisualGroup, type VisualResult } from './
 import { VisualBodyBox } from './FitToBox.tsx';
 import { onPage, pageFromParam, pagesOf } from './pages.ts';
 import { PageTabs } from './PageTabs.tsx';
-import { drawsFields } from './fields.ts';
+import { drawsFields, formatFieldValue, valueTypeOf } from './fields.ts';
 import { hiddenColumnsOf } from './sectionColumns.ts';
 import { SectionBody } from './SectionBody.tsx';
 import { drawsDonutWidget, sectionShown, type SectionSources } from './sections.ts';
@@ -74,6 +74,34 @@ function fullFigure(
     : formatValue(measure ?? 'PROJECTS', value, t);
 }
 
+/**
+ * Whether a card or gauge draws one value of a project field over the whole (its average, largest, total), grouped by nothing and narrowed by
+ * no filter of its own: it is worked out over the projects the register lists under the dashboard's filters, so it opens them.
+ */
+function isWholeProjectField(visual: VisualResult): boolean {
+  return (
+    (visual.visualType === 'CARD' || visual.visualType === 'GAUGE') &&
+    visual.source !== 'RISKS' &&
+    (visual.values?.length ?? 0) === 1 &&
+    (visual.groupField ?? null) === null &&
+    (visual.filters?.length ?? 0) === 0
+  );
+}
+
+/** A field value's figure as its tooltip writes it: an amount in full, any other as the card does. */
+function fullFieldFigure(
+  visual: VisualResult,
+  value: number,
+  t: ReturnType<typeof useI18n>['t'],
+  language: Language,
+): string {
+  const aggregation = visual.values?.[0]?.aggregation ?? 'COUNT';
+  const type = valueTypeOf(visual, 0, []);
+  return aggregation !== 'COUNT' && type === 'SAR'
+    ? sarExactLabel(String(value), t)
+    : formatFieldValue(aggregation, type, value, t, language);
+}
+
 /** One visual on the dashboard: its title over its figures. A card's or gauge's title opens the records its figure counts, as a headline card's did. */
 function VisualFrame({
   visual,
@@ -90,25 +118,33 @@ function VisualFrame({
   const { t, language } = useI18n();
   const title = shownTitle(visual, language);
   const whole = visual.groupBy === 'NONE' ? visual.groups?.[0] : undefined;
-  // A count of every risk opens the risk register; any other field's value opens nothing: no list filters by it.
+  // A count of every risk opens the risk register; a card's or gauge's figure of one project field (its average, largest, total) opens the
+  // projects it is worked out over (2 Dec 2026); any other field's value opens nothing: no list filters by it.
   const allRisks = whole !== undefined && countsEveryRisk(visual);
+  const projectField = whole !== undefined && isWholeProjectField(visual);
   const href =
     whole === undefined || visual.visualType === 'TABLE'
       ? undefined
       : allRisks
         ? riskRegisterPath(filters)
-        : drawsFields(visual)
-          ? undefined
-          : drillPath(visual.measures[0] ?? 'PROJECTS', 'NONE', null, filters);
+        : projectField
+          ? drillPath('PROJECTS', 'NONE', null, filters)
+          : drawsFields(visual)
+            ? undefined
+            : drillPath(visual.measures[0] ?? 'PROJECTS', 'NONE', null, filters);
   const hint = allRisks
     ? t('dashboards.drill.risks', { count: whole.values[0] ?? 0 })
-    : drillHint(visual.measures[0] ?? 'PROJECTS', whole, t);
+    : drillHint(projectField ? 'PROJECTS' : (visual.measures[0] ?? 'PROJECTS'), whole, t);
   // A linked card's tooltip names its figure in full, then what it opens (2 Dec 2026), as a card that opens nothing names its figure.
   const lead = whole?.values[0] ?? null;
   const tip = hoverTip({
     name: visualName(visual, language),
     figure:
-      lead === null ? undefined : fullFigure(allRisks ? 'PROJECTS' : visual.measures[0], lead, t),
+      lead === null
+        ? undefined
+        : projectField
+          ? fullFieldFigure(visual, lead, t, language)
+          : fullFigure(allRisks ? 'PROJECTS' : visual.measures[0], lead, t),
     detail: hint,
   });
   return (
