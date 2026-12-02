@@ -157,7 +157,8 @@ export function HostedDashboard({
               >
                 <RefreshIcon />
               </button>
-              {entry.code === 'PORTFOLIO' && permissions.can('DASHBOARD_DESIGN') && (
+              {/* Everyone the Portfolio dashboard is offered to designs it: the Portfolio Manager for everyone, the others for themselves (2 Dec 2026). */}
+              {entry.code === 'PORTFOLIO' && (
                 <Link
                   className="button button--icon"
                   to={DASHBOARD_DESIGNER_PATH}

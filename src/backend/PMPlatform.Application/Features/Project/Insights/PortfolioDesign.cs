@@ -218,9 +218,10 @@ public sealed record PortfolioVisualResult(
 
 /// <summary>
 /// The Portfolio dashboard's design with its figures. <see cref="IsStandard"/> is true while nobody has saved a design. <see cref="Pages"/> lists the design's
-/// pages in order, at least one (the 1 Dec 2026 pages).
+/// pages in order, at least one (the 1 Dec 2026 pages). <see cref="IsPersonal"/> is true for the caller's own design (2 Dec 2026), which only they see.
 /// </summary>
-public sealed record PortfolioDesignView(bool IsStandard, DateTimeOffset? UpdatedAt, IReadOnlyList<PortfolioVisualResult> Visuals, IReadOnlyList<PortfolioDesignPage> Pages);
+public sealed record PortfolioDesignView(
+    bool IsStandard, DateTimeOffset? UpdatedAt, IReadOnlyList<PortfolioVisualResult> Visuals, IReadOnlyList<PortfolioDesignPage> Pages, bool IsPersonal = false);
 
 /// <summary>
 /// The Portfolio dashboard's designer (17 Nov 2026): the Portfolio Manager places, sizes, adds and removes visuals for everyone, with no approval. A visual is a
@@ -229,17 +230,23 @@ public sealed record PortfolioDesignView(bool IsStandard, DateTimeOffset? Update
 /// </summary>
 public interface IPortfolioDesignService
 {
-    /// <summary>The saved design, or the standard one, with the caller's figures under the filters.</summary>
+    /// <summary>
+    /// The caller's own design when they saved one (2 Dec 2026, <c>isPersonal</c>), else the shared saved design, or the standard one, with the caller's figures under
+    /// the filters.
+    /// </summary>
     public Task<PortfolioDesignView> GetAsync(Guid callerId, PortfolioInsightFilters filters, CancellationToken cancellationToken);
 
     /// <summary>A design not yet saved, with the caller's figures: what the designer shows while editing.</summary>
     public Task<AdministrationResult<PortfolioDesignView>> PreviewAsync(Guid callerId, PortfolioDesignInput design, PortfolioInsightFilters filters, CancellationToken cancellationToken);
 
-    /// <summary>Replaces the design as a whole.</summary>
-    public Task<AdministrationResult<PortfolioDesignView>> SaveAsync(Guid callerId, PortfolioDesignInput design, CancellationToken cancellationToken);
+    /// <summary>Replaces a design as a whole: the shared one, or with <paramref name="own"/> the caller's own (2 Dec 2026), which only they see.</summary>
+    public Task<AdministrationResult<PortfolioDesignView>> SaveAsync(Guid callerId, PortfolioDesignInput design, bool own, CancellationToken cancellationToken);
 
-    /// <summary>Goes back to the standard design.</summary>
+    /// <summary>Takes the shared design back to the standard one; each user's own design is kept.</summary>
     public Task ResetAsync(CancellationToken cancellationToken);
+
+    /// <summary>Deletes the caller's own design, so they see the shared one again. One that is not there is not an error.</summary>
+    public Task DeleteOwnAsync(Guid callerId, CancellationToken cancellationToken);
 
     /// <summary>
     /// The fields a visual of <paramref name="source"/> may draw, group by or filter on: the data catalogue's for projects (null), the risk fields for risks
@@ -251,13 +258,16 @@ public interface IPortfolioDesignService
 /// <summary>The <c>project.portfolio_visual</c> table.</summary>
 public interface IPortfolioVisualRepository
 {
-    public Task<IReadOnlyList<PortfolioVisual>> ListAsync(CancellationToken cancellationToken);
+    /// <summary>The visuals of one design, in reading order: the shared one for a null owner, else that user's own (2 Dec 2026).</summary>
+    public Task<IReadOnlyList<PortfolioVisual>> ListAsync(Guid? ownerUserId, CancellationToken cancellationToken);
 
-    /// <summary>The <c>project.portfolio_page</c> rows, in page order (the 1 Dec 2026 pages).</summary>
-    public Task<IReadOnlyList<PortfolioPage>> ListPagesAsync(CancellationToken cancellationToken);
+    /// <summary>The <c>project.portfolio_page</c> rows of one design, in page order (the 1 Dec 2026 pages).</summary>
+    public Task<IReadOnlyList<PortfolioPage>> ListPagesAsync(Guid? ownerUserId, CancellationToken cancellationToken);
 
-    /// <summary>Deletes every visual and page and adds <paramref name="visuals"/> and <paramref name="pages"/>, in one save: a container before its children.</summary>
-    public Task ReplaceAsync(IReadOnlyList<PortfolioVisual> visuals, IReadOnlyList<PortfolioPage> pages, CancellationToken cancellationToken);
+    /// <summary>
+    /// Deletes one design's visuals and pages and adds <paramref name="visuals"/> and <paramref name="pages"/> (theirs), in one save: a container before its children.
+    /// </summary>
+    public Task ReplaceAsync(Guid? ownerUserId, IReadOnlyList<PortfolioVisual> visuals, IReadOnlyList<PortfolioPage> pages, CancellationToken cancellationToken);
 }
 
 /// <inheritdoc cref="IPortfolioDesignService"/>
@@ -341,11 +351,20 @@ internal sealed partial class PortfolioDesignService(
 
     public async Task<PortfolioDesignView> GetAsync(Guid callerId, PortfolioInsightFilters filters, CancellationToken cancellationToken)
     {
-        IReadOnlyList<PortfolioVisual> saved = await repository.ListAsync(cancellationToken).ConfigureAwait(false);
+        // The caller's own design first (2 Dec 2026), then the shared one, then the standard one.
+        IReadOnlyList<PortfolioVisual> own = await repository.ListAsync(callerId, cancellationToken).ConfigureAwait(false);
+        if (own.Count > 0)
+        {
+            return await ViewAsync(
+                callerId, Nested(own), PagesOf(own, await repository.ListPagesAsync(callerId, cancellationToken).ConfigureAwait(false)), filters, isStandard: false,
+                own.Max(v => v.UpdatedAt), cancellationToken, isPersonal: true).ConfigureAwait(false);
+        }
+
+        IReadOnlyList<PortfolioVisual> saved = await repository.ListAsync(null, cancellationToken).ConfigureAwait(false);
         return saved.Count == 0
             ? await ViewAsync(callerId, StandardDesign, StandardPages, filters, isStandard: true, updatedAt: null, cancellationToken).ConfigureAwait(false)
             : await ViewAsync(
-                callerId, Nested(saved), PagesOf(saved, await repository.ListPagesAsync(cancellationToken).ConfigureAwait(false)), filters, isStandard: false,
+                callerId, Nested(saved), PagesOf(saved, await repository.ListPagesAsync(null, cancellationToken).ConfigureAwait(false)), filters, isStandard: false,
                 saved.Max(v => v.UpdatedAt), cancellationToken).ConfigureAwait(false);
     }
 
@@ -388,7 +407,7 @@ internal sealed partial class PortfolioDesignService(
             : await ViewAsync(callerId, design.Visuals, PagesOf(design), filters, isStandard: false, updatedAt: null, cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<AdministrationResult<PortfolioDesignView>> SaveAsync(Guid callerId, PortfolioDesignInput design, CancellationToken cancellationToken)
+    public async Task<AdministrationResult<PortfolioDesignView>> SaveAsync(Guid callerId, PortfolioDesignInput design, bool own, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(design);
         if (Issue(design, fieldReader.Fields, await RiskFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue)
@@ -397,6 +416,7 @@ internal sealed partial class PortfolioDesignService(
         }
 
         DateTimeOffset now = timeProvider.GetUtcNow();
+        Guid? owner = own ? callerId : null;
         List<PortfolioVisual> rows = [];
         foreach (PortfolioVisualInput visual in design.Visuals)
         {
@@ -413,6 +433,7 @@ internal sealed partial class PortfolioDesignService(
         List<PortfolioPage> pageRows = [.. pages.Select((p, index) => new PortfolioPage
         {
             Id = Guid.CreateVersion7(now),
+            OwnerUserId = owner,
             PageNo = (short)(index + 1),
             NameAr = p.Name?.Ar,
             NameEn = p.Name?.En,
@@ -421,8 +442,9 @@ internal sealed partial class PortfolioDesignService(
             UpdatedAt = now,
             UpdatedBy = callerId,
         })];
-        await repository.ReplaceAsync(rows, pageRows, cancellationToken).ConfigureAwait(false);
-        return await ViewAsync(callerId, design.Visuals, pages, new PortfolioInsightFilters(), isStandard: false, now, cancellationToken).ConfigureAwait(false);
+        await repository.ReplaceAsync(owner, rows, pageRows, cancellationToken).ConfigureAwait(false);
+        return await ViewAsync(callerId, design.Visuals, pages, new PortfolioInsightFilters(), isStandard: false, now, cancellationToken, isPersonal: own)
+            .ConfigureAwait(false);
 
         // The reading order runs over the whole design: a container, then its children, then the next visual. A child is on its container's page.
         PortfolioVisual RowOf(PortfolioVisualInput v, Guid? parentId, short page) =>
@@ -430,6 +452,7 @@ internal sealed partial class PortfolioDesignService(
             {
                 Id = Guid.CreateVersion7(now),
                 SortOrder = (short)(rows.Count + 1),
+                OwnerUserId = owner,
                 ParentId = parentId,
                 PageNo = page,
                 // A visual with no title (1 Dec 2026) is stored with both titles empty.
@@ -455,7 +478,9 @@ internal sealed partial class PortfolioDesignService(
             };
     }
 
-    public Task ResetAsync(CancellationToken cancellationToken) => repository.ReplaceAsync([], [], cancellationToken);
+    public Task ResetAsync(CancellationToken cancellationToken) => repository.ReplaceAsync(null, [], [], cancellationToken);
+
+    public Task DeleteOwnAsync(Guid callerId, CancellationToken cancellationToken) => repository.ReplaceAsync(callerId, [], [], cancellationToken);
 
     public async Task<PortfolioDesignFields> GetFieldsAsync(PortfolioRecordSource? source, CancellationToken cancellationToken) =>
         source == PortfolioRecordSource.Risks
@@ -1106,7 +1131,7 @@ internal sealed partial class PortfolioDesignService(
 
     private async Task<PortfolioDesignView> ViewAsync(
         Guid callerId, IReadOnlyList<PortfolioVisualInput> visuals, IReadOnlyList<PortfolioDesignPage> pages, PortfolioInsightFilters filters, bool isStandard,
-        DateTimeOffset? updatedAt, CancellationToken cancellationToken)
+        DateTimeOffset? updatedAt, CancellationToken cancellationToken, bool isPersonal = false)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();
 
@@ -1153,7 +1178,7 @@ internal sealed partial class PortfolioDesignService(
         }
 
         // A top-level visual names its page (1 Dec 2026); a child is on its container's.
-        return new PortfolioDesignView(isStandard, updatedAt, [.. visuals.Select(v => ResultOf(v, GroupsOf, types, TableOf) with { Page = v.Page ?? 1 })], pages);
+        return new PortfolioDesignView(isStandard, updatedAt, [.. visuals.Select(v => ResultOf(v, GroupsOf, types, TableOf) with { Page = v.Page ?? 1 })], pages, isPersonal);
 
         IReadOnlyList<PortfolioVisualGroup>? GroupsOf(PortfolioVisualInput v) =>
             PopulationOf(v) is { } rows ? Groups(v, rows, stages, amounts, thresholds, cells, catalogues.Of(v), IsRisks(v) ? risks : null) : null;

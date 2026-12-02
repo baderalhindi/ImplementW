@@ -15,6 +15,12 @@ public sealed class PortfolioPage : AuditedEntity
     /// <summary>The most pages a design holds.</summary>
     public const int MaxPages = 10;
 
+    /// <summary>
+    /// Whose design this row is (2 Dec 2026, a design per user): null for the shared design the Portfolio Manager decides; a user's id for the design that user made
+    /// for themselves, which only they see.
+    /// </summary>
+    public Guid? OwnerUserId { get; set; }
+
     /// <summary>The page's place, from 1 to <see cref="MaxPages"/>.</summary>
     public short PageNo { get; set; }
 

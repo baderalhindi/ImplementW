@@ -18,7 +18,11 @@ import {
 import { kpiNavigation } from '@/features/financial-kpi/routes.tsx';
 import { type DashboardCatalogueEntry } from '@/features/dashboards/api/types.ts';
 import { EXECUTIVE_ROLE, landingRole } from '@/features/dashboards/landing.ts';
-import { DASHBOARDS_PATH, PORTFOLIO_DASHBOARD_PATH } from '@/features/dashboards/paths.ts';
+import {
+  DASHBOARD_DESIGNER_PATH,
+  DASHBOARDS_PATH,
+  PORTFOLIO_DASHBOARD_PATH,
+} from '@/features/dashboards/paths.ts';
 import { dashboardNavigation } from '@/features/dashboards/routes.tsx';
 import { dataImportNavigation } from '@/features/data-import/routes.tsx';
 import { type Permissions } from '@/features/identity-access/permissions/permissions.ts';
@@ -218,6 +222,7 @@ export function menusFor(
 ): Menu[] {
   const auditItems = auditNavigation(audit);
   const portfolio = dashboards.some((entry) => entry.code === 'PORTFOLIO');
+  const designsForSelf = portfolio && !permissions.can('DASHBOARD_DESIGN');
   const executive = landingRole(user) === EXECUTIVE_ROLE && portfolio;
   const administrative =
     audit?.categories.some((category) => ADMINISTRATIVE_AUDIT.includes(category)) ?? false;
@@ -286,8 +291,19 @@ export function menusFor(
       [
         ...(user.userType === 'EXTERNAL' || executive
           ? []
-          : dashboardNavigation.filter((item) => !(portfolio && item.to === DASHBOARDS_PATH))),
+          : dashboardNavigation.filter(
+              (item) =>
+                !(portfolio && item.to === DASHBOARDS_PATH) &&
+                !(designsForSelf && item.to === DASHBOARD_DESIGNER_PATH),
+            )),
         ...reportNavigation(user),
+        // Whoever has the Portfolio Dashboard designs it (2 Dec 2026): without DASHBOARD_DESIGN, for themselves; last, so the menu still opens
+        // on the reports.
+        ...(designsForSelf && user.userType !== 'EXTERNAL' && !executive
+          ? dashboardNavigation
+              .filter((item) => item.to === DASHBOARD_DESIGNER_PATH)
+              .map(({ permissions: _designer, ...forSelf }) => forSelf)
+          : []),
       ],
     ),
     menu('notifications', 'common.menu.notifications', ['/notifications'], notificationNavigation),

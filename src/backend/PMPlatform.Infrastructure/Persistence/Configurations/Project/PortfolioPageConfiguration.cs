@@ -12,6 +12,7 @@ internal sealed class PortfolioPageConfiguration : IEntityTypeConfiguration<Port
         builder.ToTable("portfolio_page", "project", t => t.HasCheckConstraint("ck_portfolio_page_page_no", "page_no BETWEEN 1 AND 10"));
         builder.Property(e => e.NameAr).HasMaxLength(PortfolioPage.MaxNameLength);
         builder.Property(e => e.NameEn).HasMaxLength(PortfolioPage.MaxNameLength);
-        builder.HasIndex(e => e.PageNo).IsUnique();
+        // A page number once in each design: the shared one (no owner) and each user's own (2 Dec 2026).
+        builder.HasIndex(e => new { e.OwnerUserId, e.PageNo }).IsUnique().AreNullsDistinct(false);
     }
 }
