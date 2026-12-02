@@ -23,7 +23,8 @@ const NAMES: Record<DashboardCode, { en: string; ar: string }> = {
 
 /** The seeded audience: the roles each dashboard opens for, and those that land on it. */
 const AUDIENCE: Record<DashboardCode, { roles: string[]; landing: string[] }> = {
-  PORTFOLIO: { roles: ['R02', 'R03', 'R06', 'R07'], landing: ['R02', 'R03', 'R06', 'R07'] },
+  // R04 since 2 Dec 2026 (the user), landing on Governance still.
+  PORTFOLIO: { roles: ['R02', 'R03', 'R04', 'R06', 'R07'], landing: ['R02', 'R03', 'R06', 'R07'] },
   PROJECT: {
     roles: ['R02', 'R03', 'R04', 'R05', 'R06', 'R07', 'R08'],
     landing: ['R08'],

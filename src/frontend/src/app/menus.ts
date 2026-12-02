@@ -99,7 +99,7 @@ export function isCurrent(to: string, pathname: string, search: string): boolean
 /**
  * Blueprint §20.1's Portfolio menu as far as it is built: the Portfolio Dashboard, which has no route of its own and is
  * the Home's rendering of it (dashboards-ui.md D-1), the portfolio report family (SCR-132), and the KPI register — all
- * of it the audience's only, so a Project Manager is not given a Portfolio menu (the review, finding 1b). A dashboard's
+ * of it the audience's only (the review, finding 1b, kept a Project Manager out; since 2 Dec 2026 R04 is in the audience). A dashboard's
  * audience is its roles (ADR-006), not a permission, and only the API knows a created role's: whoever its catalogue offers
  * the Portfolio Dashboard (dashboards.md D-2).
  */

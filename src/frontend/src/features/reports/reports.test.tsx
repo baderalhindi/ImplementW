@@ -638,8 +638,8 @@ describe('navigation, accessibility and language', () => {
 
     at('/reports', sessionFor(['R04']));
     await findMainMenu();
+    // R04 has the Portfolio Dashboard since 2 Dec 2026, in the Portfolio menu, so no Dashboards item here.
     expect(openMenuNames('common.menu.dashboardsReports')).toEqual([
-      en('common.menu.dashboards'),
       en('reports.nav.center'),
       en('reports.nav.exports'),
     ]);
