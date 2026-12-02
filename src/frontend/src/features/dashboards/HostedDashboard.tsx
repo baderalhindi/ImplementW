@@ -1,7 +1,6 @@
 import { type ReactElement, useCallback, useState } from 'react';
 import { Link } from 'react-router';
 
-import { usePermissions } from '@/features/identity-access/permissions/permissions.ts';
 import { ApiError } from '@/shared/api/httpClient.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -75,7 +74,6 @@ export function HostedDashboard({
   onClearFilters: () => void;
 }): ReactElement {
   const { t, formatDateTime } = useI18n();
-  const permissions = usePermissions();
   const {
     departmentId,
     externalEntityId,

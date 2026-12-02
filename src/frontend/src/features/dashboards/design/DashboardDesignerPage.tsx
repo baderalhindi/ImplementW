@@ -1411,12 +1411,12 @@ export function DashboardDesignerPage(): ReactElement {
           <PageNotice notice={notice} />
           <p className="designer__status" role="status">
             {dirty
-            ? t('dashboards.designer.unsaved')
-            : own
-              ? t(isPersonal ? 'dashboards.designer.ownState' : 'dashboards.designer.sharedState')
-              : isStandard
-                ? t('dashboards.designer.standard')
-                : t('dashboards.designer.savedState')}
+              ? t('dashboards.designer.unsaved')
+              : own
+                ? t(isPersonal ? 'dashboards.designer.ownState' : 'dashboards.designer.sharedState')
+                : isStandard
+                  ? t('dashboards.designer.standard')
+                  : t('dashboards.designer.savedState')}
           </p>
           <FormAlert message={previewError ?? placeProblem} />
           <PageTabs
@@ -1712,17 +1712,17 @@ export function DashboardDesignerPage(): ReactElement {
             </div>
           </Dialog>
           <ConfirmDialog
-          confirmation={confirmation}
-          onClose={() => {
-            setConfirmation(null);
-          }}
-          onDone={() => {
-            setConfirmation(null);
-            setNotice({ tone: 'success', message: t('dashboards.designer.wasShared') });
-            load();
-          }}
-        />
-      </div>
+            confirmation={confirmation}
+            onClose={() => {
+              setConfirmation(null);
+            }}
+            onDone={() => {
+              setConfirmation(null);
+              setNotice({ tone: 'success', message: t('dashboards.designer.wasShared') });
+              load();
+            }}
+          />
+        </div>
       </DonutSizesProvider>
     </RiskMatrixContext>
   );
