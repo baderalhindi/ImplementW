@@ -277,22 +277,24 @@ export function FilterBar({
             aria-label={t('common.filters.more')}
             hidden={!moreOpen}
           >
-            <div className="filter-bar__row">{secondary.map(control)}</div>
-            <button
-              type="button"
-              className="filter-bar__less"
-              aria-label={t('common.filters.less')}
-              title={t('common.filters.less')}
-              aria-expanded={true}
-              aria-controls={moreId}
-              onClick={() => {
-                setMoreOpen(false);
-                // The button that opens the row again takes the focus, as the × that had it is gone.
-                window.requestAnimationFrame(() => moreButton.current?.focus());
-              }}
-            >
-              <CloseIcon />
-            </button>
+            <div className="filter-bar__row">
+              {secondary.map(control)}
+              <button
+                type="button"
+                className="filter-bar__less"
+                aria-label={t('common.filters.less')}
+                title={t('common.filters.less')}
+                aria-expanded={true}
+                aria-controls={moreId}
+                onClick={() => {
+                  setMoreOpen(false);
+                  // The button that opens the row again takes the focus, as the × that had it is gone.
+                  window.requestAnimationFrame(() => moreButton.current?.focus());
+                }}
+              >
+                <CloseIcon />
+              </button>
+            </div>
           </div>
         )}
         {children}
