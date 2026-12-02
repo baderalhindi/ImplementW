@@ -117,8 +117,9 @@ describe('a design of one’s own', () => {
   });
 
   test('one the Portfolio dashboard is not offered to has no designer', async () => {
-    api(SHARED, ['R04']);
-    renderApp({ path: DESIGNER, session: sessionFor(['R04']) });
+    // R05 (My Actions) has no Portfolio Dashboard.
+    api(SHARED, ['R05']);
+    renderApp({ path: DESIGNER, session: sessionFor(['R05']) });
 
     expect(await screen.findByRole('heading', { name: en('common.forbidden.title') })).toBeTruthy();
   });
