@@ -45,6 +45,7 @@ import { frameOf, isTextBox } from './textBox.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
 import { countsEveryRisk } from './riskFields.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
+import { DonutSizesProvider } from '../components/DonutSizes.tsx';
 import { VisualBody } from './VisualBody.tsx';
 import { hasWidgetsToSplit, splitWidgets } from './widgetVisuals.ts';
 
@@ -511,25 +512,27 @@ export function DesignedVisuals({
     );
   return (
     <RiskMatrixContext value={riskMatrix}>
-      <section className="insights" aria-labelledby="designed-visuals">
-        <h2 id="designed-visuals" className="visually-hidden">
-          {t('dashboards.insights.headlineLabel')}
-        </h2>
-        {pages.length > 1 ? (
-          <>
-            <PageTabs pages={pages} current={page} onSelect={showPage} panelId={pagePanelId} />
-            <div
-              id={pagePanelId}
-              role="tabpanel"
-              aria-labelledby={`${pagePanelId}-tab-${String(page)}`}
-            >
-              {grid}
-            </div>
-          </>
-        ) : (
-          grid
-        )}
-      </section>
+      <DonutSizesProvider>
+        <section className="insights" aria-labelledby="designed-visuals">
+          <h2 id="designed-visuals" className="visually-hidden">
+            {t('dashboards.insights.headlineLabel')}
+          </h2>
+          {pages.length > 1 ? (
+            <>
+              <PageTabs pages={pages} current={page} onSelect={showPage} panelId={pagePanelId} />
+              <div
+                id={pagePanelId}
+                role="tabpanel"
+                aria-labelledby={`${pagePanelId}-tab-${String(page)}`}
+              >
+                {grid}
+              </div>
+            </>
+          ) : (
+            grid
+          )}
+        </section>
+      </DonutSizesProvider>
     </RiskMatrixContext>
   );
 }
