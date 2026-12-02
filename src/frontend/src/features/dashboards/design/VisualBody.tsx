@@ -217,14 +217,15 @@ export function VisualBody({
       const second = series[1];
       const lead = whole.values[0] ?? null;
       return (
-        <div className="visual-card">
-          <span
-            className="home__tile-value"
-            dir="auto"
-            {...(lead === null
-              ? {}
-              : hoverTip({ name: first.text, figure: first.exact(lead) ?? first.format(lead) }))}
-          >
+        // The figure's tooltip covers the card's whole body, not its number alone (2 Dec 2026: a card that opens nothing showed it only on the
+        // number); a card that opens its records shows its link's tooltip instead.
+        <div
+          className="visual-card"
+          {...(lead === null
+            ? {}
+            : hoverTip({ name: first.text, figure: first.exact(lead) ?? first.format(lead) }))}
+        >
+          <span className="home__tile-value" dir="auto">
             {first.format(lead)}
           </span>
           {measure === 'GAP_POINTS' && <OnPlanBadge status={whole.onPlan} />}

@@ -8208,6 +8208,11 @@ tr[data-flagged='true'] {
   gap: var(--space-1);
 }
 
+/* A card's body fills the room under its title, so its figure's tooltip answers anywhere on it. */
+.visual-card {
+  min-block-size: 100%;
+}
+
 .visual-gauge {
   align-items: center;
 }
