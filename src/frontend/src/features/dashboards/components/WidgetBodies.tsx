@@ -33,6 +33,8 @@ interface BodyProps {
   title: string;
   /** Where a value opens the records it counts, if anywhere (review round 8, point 01). */
   linkOf?: ((key: string, count: number) => { href: string; hint: string } | null) | undefined;
+  /** Whether a donut draws its legend (a designed visual's "Show the legend"); on by default. */
+  legend?: boolean | undefined;
 }
 
 /** One figure's value, or its state in words. */
@@ -143,6 +145,7 @@ export function DistributionBody({
   data,
   title,
   linkOf,
+  legend = true,
 }: BodyProps): ReactElement {
   const { t, language } = useI18n();
   const [active, setActive] = useState<string | null>(null);
@@ -176,6 +179,7 @@ export function DistributionBody({
           totalLabel={t('dashboards.distribution.total')}
           active={active}
           onActive={setActive}
+          legend={legend}
         />
       )}
       {buckets.length > 0 && form !== 'donut' && (

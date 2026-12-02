@@ -29,11 +29,13 @@ function WidgetBody({
   title,
   filters,
   projectId,
+  legend,
 }: {
   widget: DashboardWidgetResult;
   title: string;
   filters: PortfolioFilters;
   projectId: string | null;
+  legend: boolean;
 }): ReactElement {
   const { t } = useI18n();
   if (widget.data === null) {
@@ -55,6 +57,7 @@ function WidgetBody({
     data: widget.data,
     title,
     linkOf,
+    legend,
   };
   switch (widget.widgetType) {
     case 'METRIC_CARD':
@@ -81,11 +84,14 @@ export function WidgetCard({
   placement,
   projectId,
   filters,
+  legend = true,
 }: {
   widget: DashboardWidgetResult;
   placement: WidgetPlacement;
   projectId: string | null;
   filters: PortfolioFilters;
+  /** Whether a donut draws its legend: a designed visual's "Show the legend" (2 Dec 2026); always on a dashboard's grid. */
+  legend?: boolean;
 }): ReactElement {
   const { t, language } = useI18n();
   const titleId = useId();
@@ -114,7 +120,13 @@ export function WidgetCard({
           </p>
         )}
       </div>
-      <WidgetBody widget={widget} title={title} filters={filters} projectId={projectId} />
+      <WidgetBody
+        widget={widget}
+        title={title}
+        filters={filters}
+        projectId={projectId}
+        legend={legend}
+      />
       <NoteList as="div" className="widget__footer">
         {widget.coverageDetail !== null && <CoverageLine coverage={widget.coverageDetail} />}
         <ProjectionOrigin widget={widget} />

@@ -323,7 +323,10 @@ export interface Visual {
   columns?: TableColumn[] | null | undefined;
   /** Whether a column table draws its totals row; absent or null means it does. */
   showTotals?: boolean | null | undefined;
-  /** Whether a PIE or DONUT draws its legend (1 Dec 2026): false when it is off; absent or null when it is on, and on any other visual. */
+  /**
+   * Whether a PIE or DONUT, or a DASHBOARD_WIDGET section's donut, draws its legend (1 Dec 2026): false when it is off; absent or null when it
+   * is on, and on any other visual.
+   */
   showLegend?: boolean | null | undefined;
   /** A TEXT visual's words; absent or null on any other visual. */
   text?: TextBox | null | undefined;

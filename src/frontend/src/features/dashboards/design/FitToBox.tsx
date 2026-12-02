@@ -123,15 +123,18 @@ export function VisualBodyBox({
   visual,
   className,
   label,
+  fitted,
   children,
 }: {
   visual: { visualType: string; section?: string | null | undefined };
   className: string;
   /** The visual's title: the name of its body when the body scrolls and so takes keyboard focus. */
   label: string;
+  /** False for a body that sizes itself to its room (a widget's donut, 2 Dec 2026); by default, as `fitsToBox` says for the visual. */
+  fitted?: boolean;
   children: ReactNode;
 }): ReactElement {
-  return fitsToBox(visual) ? (
+  return (fitted ?? fitsToBox(visual)) ? (
     <FitToBox className={className} label={label}>
       {children}
     </FitToBox>
