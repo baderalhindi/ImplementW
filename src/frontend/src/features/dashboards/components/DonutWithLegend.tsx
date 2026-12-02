@@ -1,4 +1,13 @@
-import { type CSSProperties, type ReactElement, useRef } from 'react';
+import {
+  type CSSProperties,
+  type ReactElement,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -7,6 +16,7 @@ import { hoverTip } from '@/shared/ui/hoverTip.ts';
 import { type ChartBucket } from '../charts.ts';
 
 import { DonutChart } from './Charts.tsx';
+import { donutGroupOf, DonutSizesContext } from './donutSizeContext.ts';
 import { useDonutLayout } from './donutSize.ts';
 
 /** The least ring whose centre still writes the word under its total; a smaller one shows the total alone. */
@@ -48,7 +58,26 @@ export function DonutWithLegend({
   // Only in a designed visual, which gives the donut its room; elsewhere a donut keeps its usual size.
   const box = useRef<HTMLDivElement>(null);
   const layout = useDonutLayout(box, legend);
-  const size = layout?.size ?? null;
+  // Donuts in visuals of one width on a page draw one ring, the least their rooms give (DonutSizesProvider, 2 Dec 2026).
+  const sizes = useContext(DonutSizesContext);
+  const id = useId();
+  const [group, setGroup] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    setGroup(donutGroupOf(box.current));
+  }, []);
+  const own = layout?.size ?? null;
+  const report = sizes?.report;
+  useEffect(() => {
+    if (report === undefined || group === null) {
+      return undefined;
+    }
+    report(id, group, own);
+    return () => {
+      report(id, group, null);
+    };
+  }, [report, id, group, own]);
+  const shared = group === null ? undefined : sizes?.least(group);
+  const size = own === null ? null : Math.min(own, shared ?? own);
   const ringOnly = layout?.place === 'ring';
   return (
     <div

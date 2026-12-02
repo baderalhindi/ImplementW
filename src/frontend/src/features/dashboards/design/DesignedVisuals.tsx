@@ -41,6 +41,7 @@ import { frameOf, isTextBox } from './textBox.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
 import { countsEveryRisk } from './riskFields.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
+import { DonutSizesProvider } from '../components/DonutSizes.tsx';
 import { VisualBody } from './VisualBody.tsx';
 import { hasWidgetsToSplit, splitWidgets } from './widgetVisuals.ts';
 
@@ -446,32 +447,34 @@ export function DesignedVisuals({
   const shown = split ? packed(visible) : withoutEmptyRows(widenedIntoHidden(visible, hidden));
   return shown.length === 0 ? null : (
     <RiskMatrixContext value={riskMatrix}>
-      <section className="insights" aria-labelledby="designed-visuals">
-        <h2 id="designed-visuals" className="visually-hidden">
-          {t('dashboards.insights.headlineLabel')}
-        </h2>
-        <div className="visual-grid" data-section="designed" style={gridRows(rowsOf(shown))}>
-          {shown.map((visual) =>
-            // No two visuals share a place, so the place names one.
-            isContainer(visual) ? (
-              <ContainerFrame
-                key={placeKey(visual)}
-                container={visual}
-                filters={filters}
-                sources={sources}
-              />
-            ) : (
-              <PlacedVisual
-                key={placeKey(visual)}
-                visual={visual}
-                filters={filters}
-                sources={sources}
-                place={gridPlace(visual)}
-              />
-            ),
-          )}
-        </div>
-      </section>
+      <DonutSizesProvider>
+        <section className="insights" aria-labelledby="designed-visuals">
+          <h2 id="designed-visuals" className="visually-hidden">
+            {t('dashboards.insights.headlineLabel')}
+          </h2>
+          <div className="visual-grid" data-section="designed" style={gridRows(rowsOf(shown))}>
+            {shown.map((visual) =>
+              // No two visuals share a place, so the place names one.
+              isContainer(visual) ? (
+                <ContainerFrame
+                  key={placeKey(visual)}
+                  container={visual}
+                  filters={filters}
+                  sources={sources}
+                />
+              ) : (
+                <PlacedVisual
+                  key={placeKey(visual)}
+                  visual={visual}
+                  filters={filters}
+                  sources={sources}
+                  place={gridPlace(visual)}
+                />
+              ),
+            )}
+          </div>
+        </section>
+      </DonutSizesProvider>
     </RiskMatrixContext>
   );
 }
