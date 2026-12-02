@@ -39,6 +39,65 @@ public static partial class RpmoListsLoader
         ("سلوى", 24.7440m, 50.7630m),
         ("يبرين", 23.2600m, 48.9700m),
     ];
+    /// <summary>
+    /// The English names of RPMO's list values, by their Arabic (2 Dec 2026: "English for them, so I can filter in English"). The file holds Arabic
+    /// alone, so a value was loaded with its Arabic as its English too; an English name an administrator has since given is kept.
+    /// </summary>
+    internal static readonly (string Catalogue, string Arabic, string English)[] EnglishNames =
+    [
+        ("CITY", "الهفوف", "Al-Hofuf"),
+        ("CITY", "المبرز", "Al-Mubarraz"),
+        ("CITY", "العيون", "Al-Uyun"),
+        ("CITY", "العمران", "Al-Omran"),
+        ("CITY", "الجفر", "Al-Jafr"),
+        ("CITY", "الطرف", "Al-Taraf"),
+        ("CITY", "القارة", "Al-Qarah"),
+        ("CITY", "الجشة", "Al-Jishah"),
+        ("CITY", "المطيرفي", "Al-Mutayrifi"),
+        ("CITY", "البطالية", "Al-Battaliyah"),
+        ("CITY", "العقير", "Al-Uqair"),
+        ("CITY", "سلوى", "Salwa"),
+        ("CITY", "يبرين", "Yabrin"),
+        ("REGION", "الحاضرة", "Urban centre"),
+        ("REGION", "القرى والمراكز", "Villages and towns"),
+        ("REGION", "الساحل والبر", "Coast and desert"),
+        ("PRIORITY", "عالية", "High"),
+        ("PRIORITY", "متوسطة", "Medium"),
+        ("PRIORITY", "منخفضة", "Low"),
+        ("PROJECT_CLASSIFICATION", "الطاقة والكهرباء", "Energy and electricity"),
+        ("PROJECT_CLASSIFICATION", "البلديات والطرق المحلية", "Municipalities and local roads"),
+        ("PROJECT_CLASSIFICATION", "الإسكان والعقار", "Housing and real estate"),
+        ("PROJECT_CLASSIFICATION", "المياه والري والصرف", "Water, irrigation and drainage"),
+        ("PROJECT_CLASSIFICATION", "الصحة", "Health"),
+        ("PROJECT_CLASSIFICATION", "التعليم والتدريب", "Education and training"),
+        ("PROJECT_CLASSIFICATION", "النقل والخدمات اللوجستية", "Transport and logistics"),
+        ("PROJECT_CLASSIFICATION", "السياحة والضيافة والترفيه", "Tourism, hospitality and entertainment"),
+        ("PROJECT_CLASSIFICATION", "البيئة والزراعة", "Environment and agriculture"),
+        ("PROJECT_CLASSIFICATION", "الثقافة والتراث", "Culture and heritage"),
+        ("PROJECT_CLASSIFICATION", "الصناعة", "Industry"),
+        ("PROJECT_CLASSIFICATION", "العدل", "Justice"),
+        ("PROJECT_CLASSIFICATION", "العسكرية", "Military"),
+        ("PROJECT_CLASSIFICATION", "الشؤون الإسلامية والمساجد", "Islamic affairs and mosques"),
+        ("PROJECT_CLASSIFICATION", "التجارة ومتعدد الاستخدام", "Commerce and mixed use"),
+        ("STRATEGIC_PORTFOLIO", "مجتمع الواحة", "Oasis community"),
+        ("STRATEGIC_PORTFOLIO", "وجهة ثقافية", "Cultural destination"),
+        ("STRATEGIC_PORTFOLIO", "سياحة ترفيهية", "Leisure tourism"),
+        ("STRATEGIC_PORTFOLIO", "زراعة مزدهرة", "Thriving agriculture"),
+        ("STRATEGIC_PORTFOLIO", "الممكنات الاستراتيجية", "Strategic enablers"),
+        ("STRATEGIC_PORTFOLIO", "المشاريع القطاعية الداعمة للاستراتيجية", "Sector projects supporting the strategy"),
+        ("STRATEGIC_PORTFOLIO", "المشاريع القطاعية الاعتيادية", "Regular sector projects"),
+        ("STRATEGIC_INITIATIVE", "تطوير مسارات الواحة والمدينة وتجهيزها", "Developing and equipping the oasis and city trails"),
+        ("STRATEGIC_INITIATIVE", "التخطيط العمراني وبناء هوية الواحة", "Urban planning and building the oasis identity"),
+        ("STRATEGIC_INITIATIVE", "تعزيز المكانة الدولية للأحساء", "Strengthening Al-Ahsa's international standing"),
+        ("STRATEGIC_INITIATIVE", "تطوير التجارب الثقافية وتأهيل المواقع التراثية", "Developing cultural experiences and restoring heritage sites"),
+        ("STRATEGIC_INITIATIVE", "إحياء الفعاليات والمهرجانات وتعزيز الشراكات الحرفية", "Reviving events and festivals and strengthening craft partnerships"),
+        ("STRATEGIC_INITIATIVE", "تطوير التجارب والوجهات السياحية", "Developing tourism experiences and destinations"),
+        ("STRATEGIC_INITIATIVE", "تنشيط وتطوير التجمعات السياحية", "Activating and developing tourism clusters"),
+        ("STRATEGIC_INITIATIVE", "الترويج والتسويق السياحي للأحساء", "Promoting and marketing Al-Ahsa for tourism"),
+        ("STRATEGIC_INITIATIVE", "تمكين المزارعين وتطوير سلاسل الإمداد الزراعي", "Empowering farmers and developing agricultural supply chains"),
+        ("STRATEGIC_INITIATIVE", "تعزيز الشراكات التسويقية للمنتجات الزراعية المحلية", "Strengthening marketing partnerships for local agricultural products"),
+        ("STRATEGIC_INITIATIVE", "جذب الاستثمارات وتمكين الأعمال الاقتصادية واللوجستية", "Attracting investment and enabling economic and logistics businesses"),
+    ];
     private const string SeedActor = "00000000-0000-4000-8000-0000000000ff";
     private const int FirstRow = 4;
     private const int LastRow = 19;
@@ -97,6 +156,17 @@ public static partial class RpmoListsLoader
                 WHERE c.code = 'CITY' AND i.catalogue_id = c.id AND i.label_ar = @city
                 """,
                 ("city", city), ("latitude", latitude), ("longitude", longitude)).ConfigureAwait(false);
+        }
+
+        foreach ((string catalogue, string arabic, string english) in EnglishNames)
+        {
+            await batch.ExecuteAsync(
+                """
+                UPDATE master_data_config.master_data_item i SET label_en = @english
+                FROM master_data_config.master_data_catalogue c
+                WHERE c.code = @catalogue AND i.catalogue_id = c.id AND i.label_ar = @arabic AND i.label_en = i.label_ar
+                """,
+                ("catalogue", catalogue), ("arabic", arabic), ("english", english)).ConfigureAwait(false);
         }
 
         // RPMO's words for the seeded governance profiles, so a project shows the level as its row states it.
