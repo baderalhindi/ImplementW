@@ -456,19 +456,21 @@ export const designApi = {
         })
       ).data,
     ),
-  /** The governed fields a visual may draw, group by and filter on: the projects' (no `source`), or a record source's. */
-  /** Saves the caller's own design (2 Dec 2026), which only they see in place of the shared one. */
+  /** Saves the caller's own design (2 Dec 2026), which only they see in place of the shared one; titles as the shared save sends them. */
   saveMine: async (design: DesignInput) =>
-    (
-      await apiRequest<DesignView>('/portfolio-insights/design/mine', {
-        method: 'PUT',
-        body: design,
-      })
-    ).data,
+    withTitles(
+      (
+        await apiRequest<ApiView>('/portfolio-insights/design/mine', {
+          method: 'PUT',
+          body: { ...design, visuals: design.visuals.map(withoutBlankTitle) },
+        })
+      ).data,
+    ),
   /** Deletes the caller's own design: they see the shared one again. */
   removeMine: async () => {
     await apiRequest<undefined>('/portfolio-insights/design/mine', { method: 'DELETE' });
   },
+  /** The governed fields a visual may draw, group by and filter on: the projects' (no `source`), or a record source's. */
   fields: async (signal?: AbortSignal, source?: RecordSource) =>
     (
       await apiRequest<{ fields: FieldDescriptor[] }>('/portfolio-insights/design/fields', {
