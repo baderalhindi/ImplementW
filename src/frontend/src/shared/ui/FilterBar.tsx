@@ -73,6 +73,20 @@ function writeOpen(key: string, open: boolean): void {
   }
 }
 
+function CloseIcon(): ReactElement {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      <path
+        d="M6 6l12 12M18 6L6 18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function FunnelIcon(): ReactElement {
   return (
     <svg
@@ -117,6 +131,7 @@ export function FilterBar({
   const moreId = useId();
   const panelId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const openKey = storageKey(session?.user.id ?? 'anonymous', pageKey ?? window.location.pathname);
   const shown = fields.filter(
     (field) => field.options.length > 0 || values[field.name] !== undefined,
@@ -154,7 +169,7 @@ export function FilterBar({
     return (
       <select
         key={field.name}
-        className="filter-bar__select"
+        className={value === '' ? 'filter-bar__select' : 'filter-bar__select is-set'}
         name={field.name}
         aria-label={field.label}
         value={value}
@@ -234,16 +249,19 @@ export function FilterBar({
         {shown.length > 0 && (
           <div className="filter-bar__row">
             {primary.map(control)}
-            {secondary.length > 0 && (
+            {/* "More filters" ends the first row; once pressed it gives way to the row it opens, which a × at its end folds again (2 Dec 2026). */}
+            {secondary.length > 0 && !moreOpen && (
               <button
+                ref={moreButton}
                 type="button"
-                className="button button--quiet filter-bar__more"
-                aria-expanded={moreOpen}
+                className="filter-bar__more"
+                aria-expanded={false}
                 aria-controls={moreId}
                 onClick={() => {
-                  setMoreOpen((current) => !current);
+                  setMoreOpen(true);
                 }}
               >
+                <span aria-hidden="true">+</span>
                 {activeSecondary > 0
                   ? t('common.filters.moreCount', { count: activeSecondary })
                   : t('common.filters.more')}
@@ -252,8 +270,29 @@ export function FilterBar({
           </div>
         )}
         {secondary.length > 0 && (
-          <div id={moreId} className="filter-bar__row" hidden={!moreOpen}>
-            {secondary.map(control)}
+          <div
+            id={moreId}
+            className="filter-bar__more-row"
+            role="group"
+            aria-label={t('common.filters.more')}
+            hidden={!moreOpen}
+          >
+            <div className="filter-bar__row">{secondary.map(control)}</div>
+            <button
+              type="button"
+              className="filter-bar__less"
+              aria-label={t('common.filters.less')}
+              title={t('common.filters.less')}
+              aria-expanded={true}
+              aria-controls={moreId}
+              onClick={() => {
+                setMoreOpen(false);
+                // The button that opens the row again takes the focus, as the × that had it is gone.
+                window.requestAnimationFrame(() => moreButton.current?.focus());
+              }}
+            >
+              <CloseIcon />
+            </button>
           </div>
         )}
         {children}
