@@ -6541,7 +6541,7 @@ path.trend__line--ACTUAL_PERCENT {
   background: var(--color-primary-tint);
 }
 
-/* The filters "More filters" opened: under a divider, the round × that folds them right after their last box. */
+/* The filters "More filters" opened: under a divider, the round × that folds them beside their last box, in its cell. */
 .filter-bar__more-row {
   padding-block-start: var(--space-3);
   border-block-start: 1px dashed var(--color-border-subtle);
@@ -6551,9 +6551,20 @@ path.trend__line--ACTUAL_PERCENT {
   display: none;
 }
 
+.filter-bar__last {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.filter-bar__last > .filter-bar__select {
+  flex: 1;
+}
+
 .filter-bar__less {
   display: inline-grid;
-  justify-self: start;
+  flex: none;
   place-items: center;
   inline-size: 2.5rem;
   block-size: 2.5rem;

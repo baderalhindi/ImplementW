@@ -278,22 +278,26 @@ export function FilterBar({
             hidden={!moreOpen}
           >
             <div className="filter-bar__row">
-              {secondary.map(control)}
-              <button
-                type="button"
-                className="filter-bar__less"
-                aria-label={t('common.filters.less')}
-                title={t('common.filters.less')}
-                aria-expanded={true}
-                aria-controls={moreId}
-                onClick={() => {
-                  setMoreOpen(false);
-                  // The button that opens the row again takes the focus, as the × that had it is gone.
-                  window.requestAnimationFrame(() => moreButton.current?.focus());
-                }}
-              >
-                <CloseIcon />
-              </button>
+              {secondary.slice(0, -1).map(control)}
+              {/* The last box shares its cell with the round × that folds the row, so the × is always right beside it (2 Dec 2026). */}
+              <div className="filter-bar__last">
+                {secondary.slice(-1).map(control)}
+                <button
+                  type="button"
+                  className="filter-bar__less"
+                  aria-label={t('common.filters.less')}
+                  title={t('common.filters.less')}
+                  aria-expanded={true}
+                  aria-controls={moreId}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    // The button that opens the row again takes the focus, as the × that had it is gone.
+                    window.requestAnimationFrame(() => moreButton.current?.focus());
+                  }}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
             </div>
           </div>
         )}
