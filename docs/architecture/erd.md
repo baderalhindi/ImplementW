@@ -499,6 +499,12 @@ erDiagram
         varchar visual_type
         varchar section UK
     }
+    PortfolioPage {
+        uuid id PK
+        smallint page_no UK
+        varchar name_ar
+        varchar name_en
+    }
     ProjectImportBatch {
         uuid id PK
         integer batch_no UK
