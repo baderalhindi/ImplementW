@@ -55,6 +55,41 @@ public sealed class ProjectScheduleImportTests(ScheduleTestHost host)
             ImportApi.IssuesOf(await response.ReadObjectAsync()));
     }
 
+    [Fact]
+    public async Task TheEnglishTemplateHasAnEnglishNameAndItsActivitiesAreHeldInEnglish()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInOrFailAsync(8)).AccessToken;
+        Guid project = await host.ScheduledProjectAsync(client, manager);
+        string formalId = await FormalIdAsync(project);
+        string run = Guid.NewGuid().ToString("N")[..10];
+
+        using HttpResponseMessage template = await client.TemplateAsync(Collection, manager, "en");
+        string[] english = ["legacy_id", "project_formal_id", "wbs_code", "parent_wbs_code", "name_en", "requested_start_date", "planned_duration_days", "sort_order"];
+        Assert.Equal(english, ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
+        using HttpResponseMessage incomplete = await client.UploadAsync(Collection, manager, ImportApi.Workbook(english,
+            [$"{run}-0", formalId, "1", null, null, "2026-02-01", "10", null]), commit: false);
+        Assert.Contains("2 name_en REQUIRED", ImportApi.IssuesOf(await incomplete.ReadObjectAsync()));
+        using HttpResponseMessage arabic = await client.UploadAsync(Collection, manager, ImportApi.Workbook(english,
+            [$"{run}-0", formalId, "1", null, "تصميم", "2026-02-01", "10", null]), commit: false);
+        Assert.NotEmpty(ImportApi.IssuesOf(await arabic.ReadObjectAsync()));
+
+        using HttpResponseMessage response = await client.UploadAsync(Collection, manager, ImportApi.Workbook(english,
+            [$"{run}-1", formalId, "1", null, "Design", "2026-02-01", "10", null]), commit: true);
+        Assert.Empty(ImportApi.IssuesOf(await response.ReadObjectAsync()));
+
+        string row = Assert.Single(await host.Database.QueryAsync($"""
+            SELECT a.id::text || '|' || a.name || '|' || a.name_lang || '|' || a.name_en
+            FROM schedule.schedule_activity a JOIN schedule.project_schedule s ON s.id = a.project_schedule_id WHERE s.project_id = '{project}'
+            """));
+        string[] parts = row.Split('|');
+        Assert.Equal(["Design", "en", "Design"], parts[1..]);
+        using HttpRequestMessage read = new(HttpMethod.Get, $"{Collection}/{parts[0]}");
+        read.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", manager);
+        JsonObject detail = await (await client.SendAsync(read)).ReadObjectAsync();
+        Assert.Equal("Design", detail["nameEn"]!.GetValue<string>());
+    }
+
     private async Task<string> FormalIdAsync(Guid project) =>
         Assert.Single(await host.Database.QueryAsync($"SELECT formal_project_id FROM project.project WHERE id = '{project}'"));
 }

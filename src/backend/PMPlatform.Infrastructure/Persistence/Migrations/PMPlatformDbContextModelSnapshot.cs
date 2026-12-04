@@ -13136,6 +13136,11 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("status");
 
+                    b.Property<string>("TitleEn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("title_en");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -13279,6 +13284,11 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("ForecastStartDate")
                         .HasColumnType("date")
                         .HasColumnName("forecast_start_date");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("name_en");
 
                     b.Property<Guid?>("ParentActivityId")
                         .HasColumnType("uuid")

@@ -8,11 +8,11 @@ namespace PMPlatform.Application.Features.Schedule.Contracts;
 /// days; the planned dates are calculated, never sent (the spec's DCL-SCH-03).
 /// </summary>
 public sealed record ScheduleActivityDraft(
-    Guid ProjectId, Guid? ParentActivityId, string WbsCode, NarrativeText Name, DateOnly RequestedStartDate, int PlannedDurationDays, int SortOrder);
+    Guid ProjectId, Guid? ParentActivityId, string WbsCode, NarrativeText Name, DateOnly RequestedStartDate, int PlannedDurationDays, int SortOrder, string? NameEn = null);
 
 /// <summary>An activity's editable inputs, as a whole (R-5).</summary>
 public sealed record ScheduleActivityChanges(
-    Guid? ParentActivityId, string WbsCode, NarrativeText Name, DateOnly RequestedStartDate, int PlannedDurationDays, int SortOrder);
+    Guid? ParentActivityId, string WbsCode, NarrativeText Name, DateOnly RequestedStartDate, int PlannedDurationDays, int SortOrder, string? NameEn = null);
 
 /// <summary>A leaf's Current Forecast; the finish is not before the start.</summary>
 public sealed record ScheduleForecast(DateOnly ForecastStartDate, DateOnly ForecastFinishDate);
@@ -24,10 +24,11 @@ public sealed record ScheduleDependencyDraft(Guid PredecessorActivityId, Guid Su
 /// and the activity it completes, if any.
 /// </summary>
 public sealed record ProjectMilestoneDraft(
-    Guid ProjectId, Guid? ScheduleActivityId, NarrativeText Title, Guid MilestoneCategoryItemId, DateOnly ForecastDate, int SortOrder);
+    Guid ProjectId, Guid? ScheduleActivityId, NarrativeText Title, Guid MilestoneCategoryItemId, DateOnly ForecastDate, int SortOrder, string? TitleEn = null);
 
 /// <summary>A milestone's editable inputs, as a whole (R-5).</summary>
-public sealed record ProjectMilestoneChanges(Guid? ScheduleActivityId, NarrativeText Title, Guid MilestoneCategoryItemId, DateOnly ForecastDate, int SortOrder);
+public sealed record ProjectMilestoneChanges(
+    Guid? ScheduleActivityId, NarrativeText Title, Guid MilestoneCategoryItemId, DateOnly ForecastDate, int SortOrder, string? TitleEn = null);
 
 /// <summary>Submitting a candidate; a rebaseline names the WF-08 change authorisation it implements (BR-SCH-034).</summary>
 public sealed record BaselineSubmission(Guid? ChangeAuthorizationId);

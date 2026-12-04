@@ -146,6 +146,7 @@ internal sealed class ScheduleService(
             ParentActivityId = draft.ParentActivityId,
             WbsCode = draft.WbsCode,
             Name = draft.Name,
+            NameEn = draft.NameEn,
             ActivityKind = ScheduleActivityKind.Activity,
             RequestedStartDate = draft.RequestedStartDate,
             PlannedStartDate = draft.RequestedStartDate,
@@ -212,6 +213,7 @@ internal sealed class ScheduleService(
         activity.ParentActivityId = changes.ParentActivityId;
         activity.WbsCode = changes.WbsCode;
         activity.Name = changes.Name;
+        activity.NameEn = changes.NameEn;
         activity.RequestedStartDate = changes.RequestedStartDate;
         activity.PlannedDurationDays = changes.PlannedDurationDays;
         activity.SortOrder = changes.SortOrder;

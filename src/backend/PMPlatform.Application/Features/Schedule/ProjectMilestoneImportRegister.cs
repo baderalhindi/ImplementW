@@ -5,6 +5,7 @@ using PMPlatform.Application.Features.IdentityAccess.Contracts.Administration;
 using PMPlatform.Application.Features.Project.Contracts;
 using PMPlatform.Application.Features.MasterDataConfig.Contracts;
 using PMPlatform.Application.Features.Schedule.Contracts;
+using PMPlatform.Domain.Common;
 
 namespace PMPlatform.Application.Features.Schedule;
 
@@ -22,7 +23,10 @@ internal sealed class ProjectMilestoneImportRegister(IProjectMilestoneService mi
         ["scheduleActivityId"] = ActivityColumn,
         ["milestoneCategoryItemId"] = CategoryColumn,
         ["title.text"] = TitleColumn,
+        ["titleEn"] = TitleColumn + "_en",
     };
+
+    private static readonly (ImportColumn Arabic, ImportColumn English) Title = ProjectImportScope.TextColumns(TitleColumn, true, "The milestone's title.", "عنوان المعلم.");
 
     public string Code => ImportRegisterCodes.ProjectMilestone;
 
@@ -33,7 +37,8 @@ internal sealed class ProjectMilestoneImportRegister(IProjectMilestoneService mi
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
         ProjectImportScope.Column,
-        new(TitleColumn, ImportValueKind.Text, Required: true, "The milestone's title.", "عنوان المعلم.") { MaxLength = 2000 },
+        Title.Arabic,
+        Title.English,
         ProjectImportScope.Language,
         new(CategoryColumn, ImportValueKind.Code, Required: true, "The milestone category's code.", "رمز فئة المعلم."),
         new(ForecastColumn, ImportValueKind.Date, Required: true, "The forecast date.", "التاريخ المتوقع."),
@@ -79,13 +84,15 @@ internal sealed class ProjectMilestoneImportRegister(IProjectMilestoneService mi
             return ImportRowResult.Rejected(issues);
         }
 
+        (NarrativeText? title, string? titleEn) = ProjectImportScope.Texts(record, TitleColumn, Title.English.Key);
         ProjectMilestoneDraft draft = new(
             projectId,
             activity,
-            ProjectImportScope.Narrative(record, TitleColumn)!,
+            title!,
             category!.Value,
             record.Date(ForecastColumn)!.Value,
-            record.WholeNumber(SortColumn) ?? 0);
+            record.WholeNumber(SortColumn) ?? 0,
+            titleEn);
         AdministrationResult<Versioned<ProjectMilestoneDetail>> created = await milestones.CreateAsync(context.ActorId, draft, cancellationToken).ConfigureAwait(false);
         return created.Succeeded ? ImportRowResult.Created(created.Value.Value.Id) : AdministrationImportIssues.Rejected(created.Error, ColumnOfField);
     }
