@@ -19,10 +19,9 @@ internal sealed record ResolvedRow(
     string LegacyReference,
     ProjectImportRowAction Action,
     ProjectEntity? Existing,
-    NarrativeText Title,
-    string? TitleEn,
+    ImportedText Title,
     bool? IsStrategic,
-    NarrativeText? Description,
+    ImportedText Description,
     Guid ExternalEntityId,
     Guid DepartmentId,
     Guid ClassificationItemId,
@@ -43,12 +42,12 @@ internal sealed record ResolvedRow(
     decimal? ActualPercent,
     decimal? PlannedSpendPercent,
     decimal? ActualSpendPercent,
-    NarrativeText? Obstacle,
-    NarrativeText? NextAction,
+    ImportedText Obstacle,
+    ImportedText NextAction,
     string? ActionOwner,
     DateOnly? ActionDue,
     bool? EntityCompliant,
-    NarrativeText? Note,
+    ImportedText Note,
     bool IsCanceled = false,
     string? CurrentStageCode = null,
     decimal? CurrentStagePercent = null);
@@ -128,10 +127,11 @@ internal static class ProjectImportEvaluator
             fileIssues.Add(new ProjectImportIssue(string.Empty, ProjectImportIssueCodes.TemplateOutdated, ProjectImportIssueLevel.Warning));
         }
 
+        Language language = LanguageOf(keys.Values);
         HashSet<string> known = [.. Columns.Select(c => c.Column.Key)];
         fileIssues.AddRange(keys.Values.Where(k => !known.Contains(k)).Distinct(StringComparer.Ordinal)
             .Select(k => new ProjectImportIssue(k, ProjectImportIssueCodes.ColumnIgnored, ProjectImportIssueLevel.Info)));
-        fileIssues.AddRange(Columns.Where(c => c.Column.Required && !keys.ContainsValue(c.Column.Key))
+        fileIssues.AddRange(ColumnsIn(language).Where(c => c.Column.Required && !keys.ContainsValue(c.Column.Key))
             .Select(c => new ProjectImportIssue(c.Column.Key, ProjectImportIssueCodes.ColumnMissing, ProjectImportIssueLevel.Error)));
 
         Dictionary<string, int> indexOf = [];
@@ -156,7 +156,7 @@ internal static class ProjectImportEvaluator
         List<ResolvedRow> resolved = [];
         foreach (ImportSheetRow row in rows)
         {
-            RowEvaluation evaluation = new(row, indexOf, context, unmatched);
+            RowEvaluation evaluation = new(row, indexOf, language, context, unmatched);
             ResolvedRow? result = evaluation.Run(legacyCount, skipped);
             previews.Add(evaluation.Preview);
             if (result is not null)
@@ -187,12 +187,11 @@ internal static class ProjectImportEvaluator
 
     /// <summary>A prepared but empty template row has no legacy reference and no name: it is not a project.</summary>
     private static bool HasProject(ImportSheetRow row, Dictionary<string, int> indexOf) =>
-        Cell(row, indexOf, LegacyRef) is not null || Cell(row, indexOf, NameAr) is not null;
+        Cell(row, indexOf, LegacyRef) is not null || Cell(row, indexOf, NameAr) is not null || Cell(row, indexOf, NameEn) is not null;
 
     private static string? Cell(ImportSheetRow row, Dictionary<string, int> indexOf, string key) =>
         indexOf.TryGetValue(key, out int index) && row.Cells.TryGetValue(index, out string? value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
-    /// <summary>One row's evaluation: its issues, as they are found, and the row it resolves to when it has no error.</summary>
     /// <summary>How many rows name an unmatched value, and for a Project Manager the departments of those rows.</summary>
     private sealed class UnmatchedCount
     {
@@ -210,8 +209,13 @@ internal static class ProjectImportEvaluator
         }
     }
 
+    /// <summary>One row's evaluation: its issues, as they are found, and the row it resolves to when it has no error.</summary>
     private sealed class RowEvaluation(
-        ImportSheetRow row, Dictionary<string, int> indexOf, Context context, Dictionary<(ProjectImportDimension, string), UnmatchedCount> unmatched)
+        ImportSheetRow row,
+        Dictionary<string, int> indexOf,
+        Language language,
+        Context context,
+        Dictionary<(ProjectImportDimension, string), UnmatchedCount> unmatched)
     {
         private readonly List<ProjectImportIssue> _issues = [];
         private readonly List<ProjectImportChange> _changes = [];
@@ -223,8 +227,8 @@ internal static class ProjectImportEvaluator
         public ResolvedRow? Run(Dictionary<string, int> legacyCount, HashSet<string> skipped)
         {
             string? reference = Text(LegacyRef);
-            string? title = Text(NameAr);
-            string? titleEn = Text(NameEn);
+            ImportedText name = Texts(NameAr, NameEn);
+            string? title = name.In(language);
             bool? strategic = YesNo(Strategic);
             if (reference is not null && legacyCount.GetValueOrDefault(reference) > 1)
             {
@@ -246,18 +250,18 @@ internal static class ProjectImportEvaluator
             Money? budget = Value<Money>(Budget);
             DateOnly? start = Value<DateOnly>(Start);
             DateOnly? end = Value<DateOnly>(End);
-            string? description = Text(Description);
+            ImportedText description = Texts(Description, DescriptionEn);
             decimal? planned = Percent(PlannedProgress);
             decimal? actual = Percent(ActualProgress);
             decimal? plannedSpend = Percent(PlannedSpend);
             decimal? actualSpend = Percent(ActualSpend);
-            string? obstacle = Text(Obstacle);
-            string? nextAction = Text(NextAction);
+            ImportedText obstacle = Texts(Obstacle, ObstacleEn);
+            ImportedText nextAction = Texts(NextAction, NextActionEn);
             string? actionOwner = Text(ActionOwner);
             DateOnly? actionDue = Value<DateOnly>(ActionDue);
             bool? compliant = YesNo(EntityCommits);
             FundingSource? funding = FundingOf(Text(Funding));
-            string? notes = Text(Notes);
+            ImportedText notes = Texts(Notes, NotesEn);
             (string? stageCode, decimal? stagePercent) = Stage();
 
             if (initiative is { } i && portfolio is { } p && context.References.Items.GetValueOrDefault(i)?.ParentItemId != p)
@@ -306,12 +310,12 @@ internal static class ProjectImportEvaluator
             bool failed = _issues.Any(x => x.Level == ProjectImportIssueLevel.Error);
             ResolvedRow? resolved = failed ? null : new ResolvedRow(
                 row.RowNumber, reference!, _action, _existing,
-                new NarrativeText(title!, Language.Ar), titleEn, strategic, description is null ? null : new NarrativeText(description, Language.Ar),
+                name, strategic, description,
                 entity!.Value, department!.Value, sector!.Value, portfolio!.Value, initiative, owner, manager!.Value, status!.Value, governance!.Value,
                 priority, budget!.Value, funding, start!.Value, end!.Value, region!.Value, city!.Value,
                 planned, actual, plannedSpend, actualSpend,
-                obstacle is null ? null : new NarrativeText(obstacle, Language.Ar), nextAction is null ? null : new NarrativeText(nextAction, Language.Ar),
-                actionOwner, actionDue, compliant, notes is null ? null : new NarrativeText(notes, Language.Ar),
+                obstacle, nextAction,
+                actionOwner, actionDue, compliant, notes,
                 status == ProjectLifecycleState.Closed && CanceledWords.Contains(Text(ProjectImportLayout.Status) ?? string.Empty),
                 stageCode,
                 stageCode is null ? null : stagePercent);
@@ -363,13 +367,22 @@ internal static class ProjectImportEvaluator
             ProjectImportReferences refs = context.References;
             Change("strategicPortfolioItemId", refs.LabelOf(ProjectImportDimension.Portfolio, Id(p.StrategicPortfolioItemId)), refs.LabelOf(ProjectImportDimension.Portfolio, Id(row.StrategicPortfolioItemId)));
             Change("strategicInitiativeItemId", refs.LabelOf(ProjectImportDimension.Initiative, Id(p.StrategicInitiativeItemId)), refs.LabelOf(ProjectImportDimension.Initiative, Id(row.StrategicInitiativeItemId)));
-            Change("titleEn", p.TitleEn, row.TitleEn);
+            (NarrativeText? title, string? titleEn) = ProjectImportTexts.Registered(row.Title, p.Title, p.TitleEn);
+            Change("title", p.Title.Text, title?.Text);
+            Change("titleEn", p.TitleEn, titleEn);
+            (NarrativeText? description, string? descriptionEn) = ProjectImportTexts.Registered(row.Description, p.Description, p.DescriptionEn);
+            Change("description", p.Description?.Text, description?.Text);
+            Change("descriptionEn", p.DescriptionEn, descriptionEn);
             Change("isStrategic", p.IsStrategic?.ToString(), row.IsStrategic?.ToString());
             Change("priorityItemId", refs.LabelOf(ProjectImportDimension.Priority, Id(p.PriorityItemId)), refs.LabelOf(ProjectImportDimension.Priority, Id(row.PriorityItemId)));
             Change("fundingSource", p.FundingSource?.ToString(), row.Funding?.ToString());
             Change("followUpOwnerUserId", refs.LabelOf(ProjectImportDimension.FollowUpOwner, Id(p.FollowUpOwnerUserId)), refs.LabelOf(ProjectImportDimension.FollowUpOwner, Id(row.FollowUpOwnerUserId)));
-            Change("currentObstacle", p.CurrentObstacle?.Text, row.Obstacle?.Text);
-            Change("nextAction", p.NextAction?.Text, row.NextAction?.Text);
+            (NarrativeText? obstacle, string? obstacleEn) = ProjectImportTexts.FollowUp(row.Obstacle, p.CurrentObstacle, p.CurrentObstacleEn);
+            Change("currentObstacle", p.CurrentObstacle?.Text, obstacle?.Text);
+            Change("currentObstacleEn", p.CurrentObstacleEn, obstacleEn);
+            (NarrativeText? nextAction, string? nextActionEn) = ProjectImportTexts.FollowUp(row.NextAction, p.NextAction, p.NextActionEn);
+            Change("nextAction", p.NextAction?.Text, nextAction?.Text);
+            Change("nextActionEn", p.NextActionEn, nextActionEn);
             Change("nextActionOwner", p.NextActionOwner, row.ActionOwner);
             Change("nextActionDueDate", Iso(p.NextActionDueDate), Iso(row.ActionDue));
             Change("declaredPlannedPercent", Number(p.DeclaredPlannedPercent), Number(row.PlannedPercent));
@@ -384,7 +397,7 @@ internal static class ProjectImportEvaluator
             }
 
             // Registration fields of an approved project change through a change request (WF-08), never an import.
-            Governed(NameAr, p.Title.Text != row.Title.Text);
+            Governed(NameAr, ProjectImportTexts.ArabicDiffers(row.Title, p.Title));
             Governed(Department, p.DepartmentId != row.DepartmentId);
             Governed(Entity, p.ExternalEntityId != row.ExternalEntityId);
             Governed(Sector, p.ClassificationItemId != row.ClassificationItemId);
@@ -444,7 +457,7 @@ internal static class ProjectImportEvaluator
             if (title is not null && context.ExistingNames.Contains((ImportNames.Key(title), entity))
                 && !(Text(LegacyRef) is { } reference && (context.ByLegacyReference.ContainsKey(reference) || context.ByFormalId.ContainsKey(reference))))
             {
-                Warning(NameAr, ProjectImportIssueCodes.SameNameAndEntity);
+                Warning(language == Language.En ? NameEn : NameAr, ProjectImportIssueCodes.SameNameAndEntity);
             }
         }
 
@@ -552,6 +565,10 @@ internal static class ProjectImportEvaluator
             return null;
         }
 
+        /// <summary>A text in each language, from its Arabic and its English column.</summary>
+        private ImportedText Texts(string arabicKey, string englishKey) =>
+            new(Text(arabicKey), indexOf.ContainsKey(arabicKey), Text(englishKey), indexOf.ContainsKey(englishKey));
+
         /// <summary>A cell's text, checked against its column's shape; null when blank or broken (the issue is recorded).</summary>
         private string? Text(string key) => Parsed(key) as string;
 
@@ -623,7 +640,7 @@ internal static class ProjectImportEvaluator
                 return known;
             }
 
-            object? value = ImportCellParser.Parse(ColumnOf(key), Cell(row, indexOf, key), out string? issue);
+            object? value = ImportCellParser.Parse(ColumnOf(key, language), Cell(row, indexOf, key), out string? issue);
             if (issue is not null)
             {
                 Error(key, issue);

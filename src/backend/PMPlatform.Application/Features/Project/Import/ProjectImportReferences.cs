@@ -156,7 +156,10 @@ internal sealed class ProjectImportReferences
 
         if (dimension == ProjectImportDimension.Status)
         {
-            return Statuses.TryGetValue(key, out ProjectLifecycleState state) ? StateCode(state) : null;
+            // The template's own labels, in either language, besides RPMO's words.
+            return Statuses.TryGetValue(key, out ProjectLifecycleState state)
+                ? StateCode(state)
+                : list.FirstOrDefault(c => ImportNames.Key(c.Label.Ar) == key || ImportNames.Key(c.Label.En) == key)?.Value;
         }
 
         if (dimension == ProjectImportDimension.Governance && GovernanceSynonyms.TryGetValue(key, out string? code)

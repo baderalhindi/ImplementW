@@ -28,4 +28,6 @@ public sealed record ProjectSummary(
     NarrativeText? CurrentObstacle,
     ProjectIndicators Indicators,
     Guid? EntityContactUserId = null,
-    bool IsCanceled = false);
+    bool IsCanceled = false,
+    string? TitleEn = null,
+    string? CurrentObstacleEn = null);

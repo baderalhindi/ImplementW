@@ -9755,6 +9755,11 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.Property<string>("CurrentObstacleEn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("current_obstacle_en");
+
                     b.Property<string>("CurrentStageCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -9805,6 +9810,11 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DepartmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("department_id");
+
+                    b.Property<string>("DescriptionEn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description_en");
 
                     b.Property<Guid?>("EntityContactUserId")
                         .HasColumnType("uuid")
@@ -9880,6 +9890,11 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly?>("NextActionDueDate")
                         .HasColumnType("date")
                         .HasColumnName("next_action_due_date");
+
+                    b.Property<string>("NextActionEn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("next_action_en");
 
                     b.Property<string>("NextActionOwner")
                         .HasMaxLength(200)

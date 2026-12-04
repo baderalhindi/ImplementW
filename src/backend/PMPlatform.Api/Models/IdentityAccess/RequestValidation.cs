@@ -99,6 +99,20 @@ internal static class RequestValidation
         RequireText(value.En, $"{field}.en", NameLength, TextScript.English, errors);
     }
 
+    /// <summary>
+    /// The English version of a field (4 Dec 2026): blank or absent is none, and the screens fall back to the field itself; given, it is English text.
+    /// </summary>
+    public static string? OptionalEnglish(string? value, string field, int maxLength, List<FieldError> errors)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        RequireText(value, field, maxLength, TextScript.English, errors);
+        return value.Trim();
+    }
+
     /// <summary><see cref="RequireText(string?, string, int, List{FieldError})"/>, then the text's language.</summary>
     public static void RequireText(string? value, string field, int maxLength, TextScript script, List<FieldError> errors)
     {

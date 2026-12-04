@@ -44,7 +44,7 @@ internal sealed class ProjectImportService(
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseUpper) },
     };
 
-    public async Task<AdministrationResult<byte[]>> TemplateAsync(Guid callerId, CancellationToken cancellationToken)
+    public async Task<AdministrationResult<byte[]>> TemplateAsync(Guid callerId, Language language, CancellationToken cancellationToken)
     {
         if ((await engine.GetRecordScopeAsync(callerId, PermissionCatalogue.ProjectImport, cancellationToken).ConfigureAwait(false)).IsEmpty)
         {
@@ -54,24 +54,25 @@ internal sealed class ProjectImportService(
         ProjectImportReferences references = await ReferencesAsync(ProjectImportPlan.Empty, cancellationToken).ConfigureAwait(false);
         Dictionary<string, IReadOnlyList<string>> lists = new(StringComparer.Ordinal)
         {
-            [ProjectImportLayout.Entity] = Labels(references, ProjectImportDimension.Entity),
-            [ProjectImportLayout.Department] = Labels(references, ProjectImportDimension.Department),
-            [ProjectImportLayout.Sector] = Labels(references, ProjectImportDimension.Sector),
-            [ProjectImportLayout.Portfolio] = CodedLabels(references, MasterDataCatalogueCodes.StrategicPortfolio),
-            [ProjectImportLayout.Initiative] = CodedLabels(references, MasterDataCatalogueCodes.StrategicInitiative),
-            [ProjectImportLayout.Status] = Labels(references, ProjectImportDimension.Status),
-            [ProjectImportLayout.Governance] = Labels(references, ProjectImportDimension.Governance),
-            [ProjectImportLayout.Priority] = Labels(references, ProjectImportDimension.Priority),
-            [ProjectImportLayout.Funding] = ["نعم", "جزئي", "لا"],
-            [ProjectImportLayout.Region] = Labels(references, ProjectImportDimension.Region),
-            [ProjectImportLayout.City] = Labels(references, ProjectImportDimension.City),
-            [ProjectImportLayout.EntityCommits] = ["نعم", "لا"],
+            [ProjectImportLayout.Entity] = Labels(references, ProjectImportDimension.Entity, language),
+            [ProjectImportLayout.Department] = Labels(references, ProjectImportDimension.Department, language),
+            [ProjectImportLayout.Sector] = Labels(references, ProjectImportDimension.Sector, language),
+            [ProjectImportLayout.Portfolio] = CodedLabels(references, MasterDataCatalogueCodes.StrategicPortfolio, language),
+            [ProjectImportLayout.Initiative] = CodedLabels(references, MasterDataCatalogueCodes.StrategicInitiative, language),
+            [ProjectImportLayout.Status] = Labels(references, ProjectImportDimension.Status, language),
+            [ProjectImportLayout.Governance] = Labels(references, ProjectImportDimension.Governance, language),
+            [ProjectImportLayout.Priority] = Labels(references, ProjectImportDimension.Priority, language),
+            [ProjectImportLayout.Funding] = language == Language.En ? ["Yes", "Partial", "No"] : ["نعم", "جزئي", "لا"],
+            [ProjectImportLayout.Region] = Labels(references, ProjectImportDimension.Region, language),
+            [ProjectImportLayout.City] = Labels(references, ProjectImportDimension.City, language),
+            [ProjectImportLayout.EntityCommits] = language == Language.En ? ["Yes", "No"] : ["نعم", "لا"],
         };
         return workbook.WriteTemplate(new ProjectImportTemplate(
-            [.. ProjectImportLayout.Columns.Select(c => new ProjectImportTemplateColumn(c.Column.Key, c.HeaderAr, c.Column.Required))],
+            [.. ProjectImportLayout.ColumnsIn(language).Select(c => new ProjectImportTemplateColumn(c.Column.Key, c.HeaderIn(language), c.Column.Required))],
             lists,
             ProjectImportLayout.TemplateVersion,
-            ProjectImportLayout.MaxRows));
+            ProjectImportLayout.MaxRows,
+            language));
     }
 
     public async Task<AdministrationResult<ProjectImportValidationOutcome>> ValidateAsync(
@@ -465,14 +466,20 @@ internal sealed class ProjectImportService(
     {
         bool started = row.Status != ProjectLifecycleState.ApprovedPlanned;
         bool declared = row.PlannedPercent is not null || row.ActualPercent is not null || row.PlannedSpendPercent is not null || row.ActualSpendPercent is not null;
+        (NarrativeText? title, string? titleEn) = ProjectImportTexts.FollowUp(row.Title, null, null);
+        (NarrativeText? description, string? descriptionEn) = ProjectImportTexts.FollowUp(row.Description, null, null);
+        (NarrativeText? obstacle, string? obstacleEn) = ProjectImportTexts.FollowUp(row.Obstacle, null, null);
+        (NarrativeText? nextAction, string? nextActionEn) = ProjectImportTexts.FollowUp(row.NextAction, null, null);
         ProjectEntity project = new()
         {
             Id = Guid.CreateVersion7(now),
             FormalProjectId = ProjectApprovalOutcomeHandler.FormalProjectIdOf(await projects.NextFormalProjectNumberAsync(cancellationToken).ConfigureAwait(false)),
-            Title = row.Title,
-            TitleEn = row.TitleEn,
+            // A row of no name is refused (the name of the file's language is required), so there is a title.
+            Title = title!,
+            TitleEn = titleEn,
             IsStrategic = row.IsStrategic,
-            Description = row.Description,
+            Description = description,
+            DescriptionEn = descriptionEn,
             ClassificationItemId = row.ClassificationItemId,
             DepartmentId = row.DepartmentId,
             ExternalEntityId = row.ExternalEntityId,
@@ -496,8 +503,10 @@ internal sealed class ProjectImportService(
             LegacyReference = row.LegacyReference,
             FollowUpOwnerUserId = row.FollowUpOwnerUserId,
             ProjectImportBatchId = batch.Id,
-            CurrentObstacle = row.Obstacle,
-            NextAction = row.NextAction,
+            CurrentObstacle = obstacle,
+            CurrentObstacleEn = obstacleEn,
+            NextAction = nextAction,
+            NextActionEn = nextActionEn,
             NextActionOwner = row.ActionOwner,
             NextActionDueDate = row.ActionDue,
             DeclaredPlannedPercent = row.PlannedPercent,
@@ -517,7 +526,7 @@ internal sealed class ProjectImportService(
             UpdatedBy = batch.CreatedBy,
         };
         projects.Add(project);
-        if (row.Note is { } note)
+        foreach (NarrativeText note in NotesOf(row.Note))
         {
             projects.Add(new ProjectFollowUpNote
             {
@@ -532,20 +541,36 @@ internal sealed class ProjectImportService(
         }
     }
 
+    /// <summary>A row's notes: one follow-up note for each language it gives one in.</summary>
+    private static IEnumerable<NarrativeText> NotesOf(ImportedText note)
+    {
+        if (note.Ar is { } ar)
+        {
+            yield return new NarrativeText(ar, Language.Ar);
+        }
+
+        if (note.En is { } en)
+        {
+            yield return new NarrativeText(en, Language.En);
+        }
+    }
+
     /// <summary>What an import may change on a project already registered: its strategy classification and follow-up, never a governed field.</summary>
     private void Update(ResolvedRow row, ProjectEntity project, ProjectImportBatch batch, Guid approverId, DateTimeOffset now)
     {
         ProjectDraft before = ProjectMapping.ToDraft(project);
         ProjectFollowUpDetail followUpBefore = ProjectMapping.ToFollowUp(project);
-        project.TitleEn = row.TitleEn;
+        (NarrativeText? title, project.TitleEn) = ProjectImportTexts.Registered(row.Title, project.Title, project.TitleEn);
+        project.Title = title ?? project.Title;
+        (project.Description, project.DescriptionEn) = ProjectImportTexts.Registered(row.Description, project.Description, project.DescriptionEn);
         project.IsStrategic = row.IsStrategic;
         project.StrategicPortfolioItemId = row.StrategicPortfolioItemId;
         project.StrategicInitiativeItemId = row.StrategicInitiativeItemId;
         project.PriorityItemId = row.PriorityItemId;
         project.FundingSource = row.Funding;
         project.FollowUpOwnerUserId = row.FollowUpOwnerUserId;
-        project.CurrentObstacle = row.Obstacle;
-        project.NextAction = row.NextAction;
+        (project.CurrentObstacle, project.CurrentObstacleEn) = ProjectImportTexts.FollowUp(row.Obstacle, project.CurrentObstacle, project.CurrentObstacleEn);
+        (project.NextAction, project.NextActionEn) = ProjectImportTexts.FollowUp(row.NextAction, project.NextAction, project.NextActionEn);
         project.NextActionOwner = row.ActionOwner;
         project.NextActionDueDate = row.ActionDue;
         if ((project.DeclaredPlannedPercent, project.DeclaredActualPercent, project.DeclaredPlannedSpendPercent, project.DeclaredActualSpendPercent)
@@ -623,7 +648,7 @@ internal sealed class ProjectImportService(
             (user, department) => department is { } d && managers.TryGetValue(d, out HashSet<Guid>? holding) && holding.Contains(user),
             await projects.ListByLegacyReferencesAsync(legacy, cancellationToken).ConfigureAwait(false),
             await projects.ListByFormalProjectIdsAsync(legacy, cancellationToken).ConfigureAwait(false),
-            [.. reachable.Select(p => (ImportNames.Key(p.Title.Text), p.ExternalEntityId))],
+            [.. reachable.SelectMany(p => new[] { p.Title.Text, p.TitleEn }.OfType<string>().Select(t => (ImportNames.Key(t), p.ExternalEntityId)))],
             plan,
             DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime))
         {
@@ -715,11 +740,15 @@ internal sealed class ProjectImportService(
             Attributes = [AuditAttribute.Of(ProjectAuditAttributes.BatchNo, batch.BatchNo), .. attributes],
         };
 
-    private static List<string> Labels(ProjectImportReferences references, ProjectImportDimension dimension) =>
-        [.. references.Options(dimension).Select(o => o.Label.Ar)];
+    private static List<string> Labels(ProjectImportReferences references, ProjectImportDimension dimension, Language language) =>
+        [.. references.Options(dimension).Select(o => LabelIn(o.Label, language))];
 
     /// <summary>A portfolio or initiative as RPMO writes it: "PF-02 — وجهة ثقافية".</summary>
-    private static List<string> CodedLabels(ProjectImportReferences references, string catalogueCode) =>
+    private static List<string> CodedLabels(ProjectImportReferences references, string catalogueCode, Language language) =>
         [.. references.Items.Values.Where(i => i.CatalogueCode == catalogueCode).OrderBy(i => i.SortOrder).ThenBy(i => i.Code, StringComparer.Ordinal)
-            .Select(i => $"{i.Code} — {i.Label.Ar}")];
+            .Select(i => $"{i.Code} — {LabelIn(i.Label, language)}")];
+
+    /// <summary>A label in the template's language; an English label left blank is shown in Arabic.</summary>
+    private static string LabelIn(BilingualLabel label, Language language) =>
+        language == Language.En && !string.IsNullOrWhiteSpace(label.En) ? label.En : label.Ar;
 }

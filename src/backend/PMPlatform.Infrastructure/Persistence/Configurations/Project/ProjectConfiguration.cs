@@ -18,6 +18,7 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<ProjectEnt
         builder.HasNarrative(e => e.Title, "title");
         builder.Property(e => e.TitleEn).HasMaxLength(2000);
         builder.HasNarrative(e => e.Description, "description");
+        builder.Property(e => e.DescriptionEn).HasMaxLength(2000);
         builder.Property(e => e.RevisionNo).HasDatabaseDefault(1);
         builder.Property(e => e.GovernanceProfileOverridden).HasDatabaseDefault(false);
         builder.HasNarrative(e => e.GovernanceProfileOverrideReason, "governance_profile_override_reason");
@@ -32,7 +33,9 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<ProjectEnt
         // A deleted project lets go of its register number, so importing that row again makes a new project.
         builder.HasIndex(e => e.LegacyReference).IsUnique().HasFilter("legacy_reference IS NOT NULL AND deleted_at IS NULL");
         builder.HasNarrative(e => e.CurrentObstacle, "current_obstacle");
+        builder.Property(e => e.CurrentObstacleEn).HasMaxLength(2000);
         builder.HasNarrative(e => e.NextAction, "next_action");
+        builder.Property(e => e.NextActionEn).HasMaxLength(2000);
         builder.Property(e => e.NextActionOwner).HasMaxLength(200);
         builder.Property(e => e.DeclaredPlannedPercent).HasPrecision(18, 4);
         builder.Property(e => e.DeclaredActualPercent).HasPrecision(18, 4);

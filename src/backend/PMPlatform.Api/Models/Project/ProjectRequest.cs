@@ -33,9 +33,12 @@ public sealed record ProjectRequest(
     string? FundingSource = null,
     string? LegacyReference = null,
     Guid? FollowUpOwnerUserId = null,
-    Guid? ProposedProjectManagerUserId = null)
+    Guid? ProposedProjectManagerUserId = null,
+    string? TitleEn = null,
+    string? DescriptionEn = null)
 {
     private const int LegacyReferenceLength = 100;
+    private const int EnglishLength = 2000;
 
     internal List<FieldError> Validate(out ProjectDraft? draft)
     {
@@ -47,6 +50,8 @@ public sealed record ProjectRequest(
 
         NarrativeText? title = Title?.Validate("title", errors);
         NarrativeText? description = Description?.Validate("description", errors);
+        string? titleEn = RequestValidation.OptionalEnglish(TitleEn, "titleEn", EnglishLength, errors);
+        string? descriptionEn = RequestValidation.OptionalEnglish(DescriptionEn, "descriptionEn", EnglishLength, errors);
         RequestValidation.RequireId(ClassificationItemId, "classificationItemId", errors);
         RequestValidation.RequireId(DepartmentId, "departmentId", errors);
         RequestValidation.RequireId(GovernanceProfileItemId, "governanceProfileItemId", errors);
@@ -80,7 +85,7 @@ public sealed record ProjectRequest(
                 title!, description, ClassificationItemId!.Value, DepartmentId!.Value, ExternalEntityId, mode!.Value, GovernanceProfileItemId!.Value, budget,
                 PlannedStartDate, PlannedEndDate, RegionItemId, CityItemId, Latitude, Longitude,
                 StrategicPortfolioItemId, StrategicInitiativeItemId, PriorityItemId, funding.Count == 1 ? funding.First() : null, LegacyReference?.Trim(),
-                FollowUpOwnerUserId, ProposedProjectManagerUserId)
+                FollowUpOwnerUserId, ProposedProjectManagerUserId, titleEn, descriptionEn)
             : null;
         return errors;
     }

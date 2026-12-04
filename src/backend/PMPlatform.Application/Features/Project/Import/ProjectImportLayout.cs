@@ -1,5 +1,6 @@
 using PMPlatform.Application.Common.DataImport;
 using PMPlatform.Application.Common.Validation;
+using PMPlatform.Domain.Common;
 
 namespace PMPlatform.Application.Features.Project.Import;
 
@@ -49,16 +50,20 @@ public static class ProjectImportLayout
     public const string Region = "region";
     public const string City = "city";
     public const string Description = "description";
+    public const string DescriptionEn = "description_en";
     public const string PlannedProgress = "planned_progress";
     public const string ActualProgress = "actual_progress";
     public const string PlannedSpend = "planned_spend";
     public const string ActualSpend = "actual_spend";
     public const string Obstacle = "current_obstacle";
+    public const string ObstacleEn = "current_obstacle_en";
     public const string NextAction = "next_action";
+    public const string NextActionEn = "next_action_en";
     public const string ActionOwner = "action_owner";
     public const string ActionDue = "action_due";
     public const string EntityCommits = "entity_commits";
     public const string Notes = "notes";
+    public const string NotesEn = "notes_en";
     public const string CurrentStage = "current_stage";
     public const string CurrentStagePercent = "current_stage_percent";
 
@@ -68,48 +73,81 @@ public static class ProjectImportLayout
         "entity_type", "legacy_status", "project_type", "assumed_fields", "validation_warnings",
     };
 
-    /// <summary>Each column the platform reads: its key, Arabic header, whether a row must fill it, and its cell shape.</summary>
-    public static IReadOnlyList<(ImportColumn Column, string HeaderAr)> Columns { get; } =
+    /// <summary>
+    /// Each column the platform reads: its key, its headers, whether a row must fill it, and its cell shape. A column of one language (4 Dec 2026)
+    /// is in that language's template only, and required only in a file of that language; a file of either may still carry it, as RPMO's own
+    /// file carries both names.
+    /// </summary>
+    public static IReadOnlyList<ProjectImportColumn> Columns { get; } =
     [
-        (Text(LegacyRef, true, 100), "رقم المشروع (المرجع السابق)"),
-        (Text(NameAr, true, 2000) with { Script = TextScript.Arabic }, "اسم المشروع (عربي)"),
-        (Text(NameEn, false, 2000) with { Script = TextScript.English }, "اسم المشروع (إنجليزي)"),
-        (Text(Entity, true), "الجهة المالكة/المنفذة"),
-        (Text(Department, true), "الإدارة"),
-        (Text(Sector, true), "القطاع"),
-        (Text(Portfolio, true), "المحفظة الاستراتيجية"),
-        (Text(Initiative, false), "المبادرة الاستراتيجية"),
-        (Text(FollowUpOwner, false), "مسؤول المحفظة"),
-        (Text(ProjectManager, true), "مدير المشروع"),
-        (Text(Status, false), "الحالة في المنصة"),
-        (Text(Governance, true), "مستوى الحوكمة"),
-        (Text(Strategic, false), "مشروع استراتيجي؟"),
-        (Text(Priority, false), "الأولوية"),
-        (new ImportColumn(Budget, ImportValueKind.Money, true, Budget, Budget), "قيمة المشروع (ريال)"),
-        (Text(Funding, false), "ممول من ميزانية الاستراتيجية؟"),
-        (new ImportColumn(Start, ImportValueKind.Date, true, Start, Start), "تاريخ البداية"),
-        (new ImportColumn(End, ImportValueKind.Date, true, End, End), "تاريخ النهاية المستهدف"),
-        (Text(Region, true), "المنطقة"),
-        (Text(City, true), "المدينة/المركز"),
-        (Text(Description, true, 2000), "وصف مختصر"),
-        (Number(PlannedProgress), "نسبة الإنجاز المخططة"),
-        (Number(ActualProgress), "نسبة الإنجاز الفعلية"),
-        (Number(PlannedSpend), "نسبة الصرف المخططة"),
-        (Number(ActualSpend), "نسبة الصرف الفعلية"),
-        (Text(CurrentStage, false), "المرحلة الحالية"),
-        (Number(CurrentStagePercent), "نسبة إنجاز المرحلة الحالية"),
-        (Text(Obstacle, false, 2000), "المعوق الحالي"),
-        (Text(NextAction, false, 2000), "الإجراء التالي"),
-        (Text(ActionOwner, false), "مسؤول الإجراء"),
-        (new ImportColumn(ActionDue, ImportValueKind.Date, false, ActionDue, ActionDue), "الموعد المستهدف للإجراء"),
-        (Text(EntityCommits, false), "هل الجهة ملتزمة بالتحديث الدوري"),
-        (Text(Notes, false, 2000), "ملاحظات"),
+        new(Text(LegacyRef, true, 100), "رقم المشروع (المرجع السابق)", "Project number (legacy reference)"),
+        new(Text(NameAr, true, 2000) with { Script = TextScript.Arabic }, "اسم المشروع (عربي)", "Project name (Arabic)", Language.Ar),
+        new(Text(NameEn, true, 2000) with { Script = TextScript.English }, "اسم المشروع (إنجليزي)", "Project name", Language.En),
+        new(Text(Entity, true), "الجهة المالكة/المنفذة", "Owning/delivering entity"),
+        new(Text(Department, true), "الإدارة", "Department"),
+        new(Text(Sector, true), "القطاع", "Sector"),
+        new(Text(Portfolio, true), "المحفظة الاستراتيجية", "Strategic portfolio"),
+        new(Text(Initiative, false), "المبادرة الاستراتيجية", "Strategic initiative"),
+        new(Text(FollowUpOwner, false), "مسؤول المحفظة", "Portfolio owner"),
+        new(Text(ProjectManager, true), "مدير المشروع", "Project manager"),
+        new(Text(Status, false), "الحالة في المنصة", "Platform status"),
+        new(Text(Governance, true), "مستوى الحوكمة", "Governance level"),
+        new(Text(Strategic, false), "مشروع استراتيجي؟", "Strategic project?"),
+        new(Text(Priority, false), "الأولوية", "Priority"),
+        new(new ImportColumn(Budget, ImportValueKind.Money, true, Budget, Budget), "قيمة المشروع (ريال)", "Project value (SAR)"),
+        new(Text(Funding, false), "ممول من ميزانية الاستراتيجية؟", "Funded from the strategy budget?"),
+        new(new ImportColumn(Start, ImportValueKind.Date, true, Start, Start), "تاريخ البداية", "Start date"),
+        new(new ImportColumn(End, ImportValueKind.Date, true, End, End), "تاريخ النهاية المستهدف", "Target end date"),
+        new(Text(Region, true), "المنطقة", "Region"),
+        new(Text(City, true), "المدينة/المركز", "City/centre"),
+        new(Text(Description, true, 2000), "وصف مختصر", "Short description", Language.Ar),
+        new(Text(DescriptionEn, true, 2000) with { Script = TextScript.English }, "وصف مختصر (إنجليزي)", "Short description", Language.En),
+        new(Number(PlannedProgress), "نسبة الإنجاز المخططة", "Planned progress %"),
+        new(Number(ActualProgress), "نسبة الإنجاز الفعلية", "Actual progress %"),
+        new(Number(PlannedSpend), "نسبة الصرف المخططة", "Planned spend %"),
+        new(Number(ActualSpend), "نسبة الصرف الفعلية", "Actual spend %"),
+        new(Text(CurrentStage, false), "المرحلة الحالية", "Current stage"),
+        new(Number(CurrentStagePercent), "نسبة إنجاز المرحلة الحالية", "Current stage % complete"),
+        new(Text(Obstacle, false, 2000), "المعوق الحالي", "Current obstacle", Language.Ar),
+        new(Text(ObstacleEn, false, 2000) with { Script = TextScript.English }, "المعوق الحالي (إنجليزي)", "Current obstacle", Language.En),
+        new(Text(NextAction, false, 2000), "الإجراء التالي", "Next action", Language.Ar),
+        new(Text(NextActionEn, false, 2000) with { Script = TextScript.English }, "الإجراء التالي (إنجليزي)", "Next action", Language.En),
+        new(Text(ActionOwner, false), "مسؤول الإجراء", "Action owner"),
+        new(new ImportColumn(ActionDue, ImportValueKind.Date, false, ActionDue, ActionDue), "الموعد المستهدف للإجراء", "Action due date"),
+        new(Text(EntityCommits, false), "هل الجهة ملتزمة بالتحديث الدوري", "Does the entity commit to regular updates?"),
+        new(Text(Notes, false, 2000), "ملاحظات", "Notes", Language.Ar),
+        new(Text(NotesEn, false, 2000) with { Script = TextScript.English }, "ملاحظات (إنجليزي)", "Notes", Language.En),
     ];
 
-    public static ImportColumn ColumnOf(string key) => Columns.First(c => c.Column.Key == key).Column;
+    /// <summary>
+    /// The language a file is in: English when it names the project in English and not in Arabic, as the English template does; else Arabic.
+    /// </summary>
+    public static Language LanguageOf(IEnumerable<string> keys)
+    {
+        HashSet<string> present = [.. keys];
+        return present.Contains(NameEn) && !present.Contains(NameAr) ? Language.En : Language.Ar;
+    }
+
+    /// <summary>The columns of the template in <paramref name="language"/>, in order.</summary>
+    public static IEnumerable<ProjectImportColumn> ColumnsIn(Language language) => Columns.Where(c => c.Language is null || c.Language == language);
+
+    /// <summary>A column as a file in <paramref name="language"/> reads it: one of the other language is never required.</summary>
+    public static ImportColumn ColumnOf(string key, Language language)
+    {
+        ProjectImportColumn column = Columns.First(c => c.Column.Key == key);
+        return column.Language is { } only && only != language ? column.Column with { Required = false } : column.Column;
+    }
 
     private static ImportColumn Text(string key, bool required, int maxLength = 200) =>
         new(key, ImportValueKind.Text, required, key, key) { MaxLength = maxLength };
 
     private static ImportColumn Number(string key) => new(key, ImportValueKind.Number, false, key, key);
+}
+
+/// <summary>
+/// A column of the workbook: its key and cell shape, its header in each template, and the language it belongs to, null for one in both.
+/// </summary>
+public sealed record ProjectImportColumn(ImportColumn Column, string HeaderAr, string HeaderEn, Language? Language = null)
+{
+    public string HeaderIn(Language language) => language == Domain.Common.Language.En ? HeaderEn : HeaderAr;
 }

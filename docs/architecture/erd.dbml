@@ -687,6 +687,7 @@ Table project.project {
   seed_source varchar(20) [note: 'DEMO marks demonstration data, which the reset command removes (R4-5)']
   description text [note: 'Narrative, stored as entered (ADR-012)']
   description_lang char(2) [note: 'Entry language of the field: ar | en (TASK-109)']
+  description_en varchar(2000) [note: 'English version of the field; a screen in English shows it, else the field (4 Dec 2026)']
   classification_item_id uuid [not null, ref: > master_data_config.master_data_item.id, note: 'Catalogue PROJECT_CLASSIFICATION']
   department_id uuid [not null, ref: > identity_access.department.id, note: 'Owning AHDA department']
   external_entity_id uuid [ref: > identity_access.external_entity.id, note: 'Delivering entity, when the project is entity-delivered (ADR-013)']
@@ -717,8 +718,10 @@ Table project.project {
   project_import_batch_id uuid [ref: > project.project_import_batch.id, note: 'The import batch that created the project: its Imported label (R3-4)']
   current_obstacle text [note: 'Narrative, stored as entered (ADR-012)']
   current_obstacle_lang char(2) [note: 'Entry language of the field: ar | en (TASK-109)']
+  current_obstacle_en varchar(2000) [note: 'English version of the field; a screen in English shows it, else the field (4 Dec 2026)']
   next_action text [note: 'Narrative, stored as entered (ADR-012)']
   next_action_lang char(2) [note: 'Entry language of the field: ar | en (TASK-109)']
+  next_action_en varchar(2000) [note: 'English version of the field; a screen in English shows it, else the field (4 Dec 2026)']
   next_action_owner varchar(200) [note: 'Who takes the next action, as RPMO names them']
   next_action_due_date date
   declared_planned_percent numeric(18,4) [note: 'Declared planned progress, 0-100, until a schedule computes it']

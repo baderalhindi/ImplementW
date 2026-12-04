@@ -13741,8 +13741,17 @@
         "tags": [
           "Project"
         ],
-        "summary": "The .xlsx template, its drop-downs from live master data, with a hidden version stamp.",
+        "summary": "The .xlsx template, its drop-downs from live master data, with a hidden version stamp: in Arabic, or with `language=en` in English,\nto be filled in that language (4 Dec 2026).",
         "operationId": "Project_DownloadProjectImportBatchTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -41647,6 +41656,13 @@
             "description": "The Project Manager the registration form names (review round 7, item 2); the submission proposes them.",
             "format": "uuid"
           },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English description beside NarrativeText? ProjectDetail.Description (4 Dec 2026); an English screen shows it, else the description."
+          },
           "maskedFields": {
             "type": "array",
             "items": {
@@ -41764,6 +41780,18 @@
               "null",
               "boolean"
             ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextActionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A project's follow-up as RPMO keeps it (R3-3). Every value is optional: a blank is \"not available\", never zero. The declared values hold\nas of DateOnly? ProjectFollowUpDetail.DeclaredAsOf, from DeclaredValueSource? ProjectFollowUpDetail.DeclaredSource, until the project has a schedule to calculate them from."
@@ -41861,6 +41889,24 @@
           },
           "indicators": {
             "$ref": "#/components/schemas/ProjectIndicators"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextActionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "One row of the Follow-up list (قائمة المتابعة): a project that needs following up, why, and what is next."
@@ -42072,6 +42118,18 @@
               {
                 "$ref": "#/components/schemas/NarrativeTextRequest"
               }
+            ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextActionEn": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         },
@@ -43859,6 +43917,18 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "MOD-001 Create Project and the edit of a DRAFT or RETURNED project: the whole registration (R-5). There is no\n`formalProjectId`: AHDA issues it on approval (ADR-013). The strategy classification, priority, funding source, legacy reference and\nfollow-up owner are optional (the 2 Nov 2026 review, R3-3)."
@@ -44523,6 +44593,18 @@
           "isCanceled": {
             "type": "boolean",
             "default": false
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A row of SCR-025 Project Register, with RPMO's calculated columns (R3-3)."

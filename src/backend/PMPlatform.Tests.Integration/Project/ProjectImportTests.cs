@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
@@ -189,6 +190,74 @@ public sealed class ProjectImportTests(ProjectTestHost host)
         using HttpResponseMessage refused = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+    }
+
+    /// <summary>
+    /// 4 Dec 2026: every import has an Arabic and an English template, each filled in its own language. The English template has English headers,
+    /// keys and lists; a project it creates holds its texts in English. The Arabic file of the same project then fills in its Arabic, and each
+    /// language keeps its own text.
+    /// </summary>
+    [Fact]
+    public async Task TheEnglishTemplateFillsTheEnglishTextsAndTheArabicFileFillsInTheArabic()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        Sessions sessions = await client.SignInAsync();
+        using (HttpResponseMessage template = await GetAsync(client, sessions.Reviewer, $"{Batches}/import-template/content?language=en"))
+        {
+            Assert.Equal(HttpStatusCode.OK, template.StatusCode);
+            using ZipArchive zip = new(new MemoryStream(await template.Content.ReadAsByteArrayAsync()));
+            using StreamReader sheet = new(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+            string data = await sheet.ReadToEndAsync();
+            Assert.Contains(">name_en<", data, StringComparison.Ordinal);
+            Assert.Contains(">description_en<", data, StringComparison.Ordinal);
+            Assert.Contains("Project name *", data, StringComparison.Ordinal);
+            Assert.DoesNotContain(">name_ar<", data, StringComparison.Ordinal);
+            Assert.Contains("rightToLeft=\"0\"", data, StringComparison.Ordinal);
+        }
+
+        string reference = $"AHP-{Guid.NewGuid():N}"[..20];
+        string[] englishKeys = [.. Keys.Select(k => k switch
+        {
+            "name_ar" => "name_en",
+            "description" => "description_en",
+            "current_obstacle" => "current_obstacle_en",
+            "notes" => "notes_en",
+            _ => k,
+        })];
+        string?[] english = await RowAsync(reference, status: "Active");
+        english[Array.IndexOf(englishKeys, "name_en")] = $"Project {reference}";
+        english[Array.IndexOf(englishKeys, "governance_level")] = "STANDARD";
+        english[Array.IndexOf(englishKeys, "description_en")] = "A short description";
+        english[Array.IndexOf(englishKeys, "current_obstacle_en")] = "Late delivery";
+        english[Array.IndexOf(englishKeys, "notes_en")] = "A follow-up note";
+        await ApproveAsync(client, sessions, ImportApi.Workbook(englishKeys, [english]));
+
+        JsonObject project = await ProjectAsync(reference);
+        Assert.Equal($"Project {reference}", project["title"]!.GetValue<string>());
+        Assert.Equal("en", project["title_lang"]!.GetValue<string>());
+        Assert.Equal($"Project {reference}", project["title_en"]!.GetValue<string>());
+        Assert.Equal("A short description", project["description_en"]!.GetValue<string>());
+        Assert.Equal("Late delivery", project["current_obstacle_en"]!.GetValue<string>());
+        Assert.Equal("en", Assert.Single(await host.Database.QueryAsync(
+            $"SELECT n.note_lang FROM project.project_follow_up_note n JOIN project.project p ON p.id = n.project_id WHERE p.legacy_reference = '{reference}'")));
+
+        // The Arabic file names the same project in Arabic: its name and description were held only in English, so the Arabic fills them in.
+        byte[] arabic = await WorkbookAsync([await RowAsync(reference, status: "نشط")]);
+        JsonObject preview = await ValidateAsync(client, sessions.Reviewer, arabic);
+        JsonObject row = preview["rows"]![0]!.AsObject();
+        Assert.Equal("UPDATE", row["action"]!.GetValue<string>());
+        Assert.Contains(row["changes"]!.AsArray(), c => c!["field"]!.GetValue<string>() == "title");
+        Assert.DoesNotContain(row["issues"]!.AsArray(), i => i!["column"]!.GetValue<string>() == "name_ar");
+        await ApproveAsync(client, sessions, arabic);
+
+        project = await ProjectAsync(reference);
+        Assert.Equal($"مشروع {reference}", project["title"]!.GetValue<string>());
+        Assert.Equal("ar", project["title_lang"]!.GetValue<string>());
+        Assert.Equal($"Project {reference}", project["title_en"]!.GetValue<string>());
+        Assert.Equal("وصف مختصر", project["description"]!.GetValue<string>());
+        Assert.Equal("A short description", project["description_en"]!.GetValue<string>());
+        Assert.Equal("تأخر التسليم", project["current_obstacle"]!.GetValue<string>());
+        Assert.Equal("Late delivery", project["current_obstacle_en"]!.GetValue<string>());
     }
 
     [Fact]
@@ -426,6 +495,20 @@ public sealed class ProjectImportTests(ProjectTestHost host)
         request.Content = new StringContent(json ?? "{}", System.Text.Encoding.UTF8, "application/json");
         return client.SendAsync(request);
     }
+
+    /// <summary>Submits the workbook as local.r03 and approves it as the second person.</summary>
+    private static async Task ApproveAsync(HttpClient client, Sessions sessions, byte[] workbook)
+    {
+        using HttpResponseMessage submitted = await SubmitAsync(client, sessions.Reviewer, workbook, "{\"mappings\":[],\"skippedRows\":[]}");
+        string body = await submitted.Content.ReadAsStringAsync();
+        Assert.True(submitted.StatusCode == HttpStatusCode.Created, body);
+        Guid batchId = AdministrationApi.IdOf(JsonNode.Parse(body)!.AsObject());
+        using HttpResponseMessage approved = await PostAsync(client, sessions.Approver, $"{Batches}/{batchId}/approve");
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+    }
+
+    private async Task<JsonObject> ProjectAsync(string reference) => JsonNode.Parse(Assert.Single(await host.Database.QueryAsync(
+        $"SELECT to_jsonb(p)::text FROM project.project p WHERE p.legacy_reference = '{reference}'")))!.AsObject();
 
     /// <summary>A workbook as RPMO fills it: its row of field keys, then the rows.</summary>
     internal static Task<byte[]> WorkbookAsync(string?[][] rows) => Task.FromResult(ImportApi.Workbook(Keys, rows));

@@ -18,7 +18,9 @@ public sealed record ProjectFollowUpDetail(
     decimal? DeclaredActualSpendPercent,
     DateOnly? DeclaredAsOf,
     DeclaredValueSource? DeclaredSource,
-    bool? EntityUpdateCompliant);
+    bool? EntityUpdateCompliant,
+    string? CurrentObstacleEn = null,
+    string? NextActionEn = null);
 
 /// <summary>
 /// The whole follow-up, as the follow-up command replaces it (R-5). <see cref="Note"/>, when given, is added as a dated follow-up note in
@@ -35,7 +37,9 @@ public sealed record ProjectFollowUpChanges(
     decimal? DeclaredActualSpendPercent,
     DateOnly? DeclaredAsOf,
     bool? EntityUpdateCompliant,
-    NarrativeText? Note);
+    NarrativeText? Note,
+    string? CurrentObstacleEn = null,
+    string? NextActionEn = null);
 
 /// <summary>A dated follow-up note, attributed to who wrote it.</summary>
 public sealed record ProjectFollowUpNoteDetail(Guid Id, Guid ProjectId, NarrativeText Note, DateTimeOffset RecordedAt, Guid RecordedBy);
@@ -54,4 +58,7 @@ public sealed record ProjectFollowUpItem(
     NarrativeText? NextAction,
     string? NextActionOwner,
     DateOnly? NextActionDueDate,
-    ProjectIndicators Indicators);
+    ProjectIndicators Indicators,
+    string? TitleEn = null,
+    string? CurrentObstacleEn = null,
+    string? NextActionEn = null);

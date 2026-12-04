@@ -52,6 +52,8 @@ internal sealed class ProjectFollowUpService(
                         != (changes.DeclaredPlannedPercent, changes.DeclaredActualPercent, changes.DeclaredPlannedSpendPercent, changes.DeclaredActualSpendPercent, changes.DeclaredAsOf);
         project.CurrentObstacle = changes.CurrentObstacle;
         project.NextAction = changes.NextAction;
+        project.CurrentObstacleEn = changes.CurrentObstacleEn;
+        project.NextActionEn = changes.NextActionEn;
         project.NextActionOwner = changes.NextActionOwner;
         project.NextActionDueDate = changes.NextActionDueDate;
         project.DeclaredPlannedPercent = changes.DeclaredPlannedPercent;
@@ -146,5 +148,5 @@ internal sealed class ProjectFollowUpService(
 
     private static ProjectFollowUpItem ItemOf(ProjectEntity p, ProjectIndicators indicators) => new(
         p.Id, p.FormalProjectId, p.LegacyReference, p.Title, p.LifecycleState, p.DepartmentId, p.ExternalEntityId, p.FollowUpOwnerUserId,
-        p.CurrentObstacle, p.NextAction, p.NextActionOwner, p.NextActionDueDate, indicators);
+        p.CurrentObstacle, p.NextAction, p.NextActionOwner, p.NextActionDueDate, indicators, p.TitleEn, p.CurrentObstacleEn, p.NextActionEn);
 }

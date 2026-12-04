@@ -24,15 +24,26 @@ public sealed class ProjectImportBatchesController(IProjectImportService imports
     private const string Collection = "api/v1/project-import-batches";
     private const long MaxFileBytes = 10L * 1024 * 1024;
 
-    /// <summary>The .xlsx template, its drop-downs from live master data, with a hidden version stamp.</summary>
+    /// <summary>
+    /// The .xlsx template, its drop-downs from live master data, with a hidden version stamp: in Arabic, or with <c>language=en</c> in English,
+    /// to be filled in that language (4 Dec 2026).
+    /// </summary>
     [HttpGet("import-template/content")]
     [RequirePermission(PermissionCatalogue.ProjectImport)]
     [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/octet-stream")]
     [EndpointName("Project_DownloadProjectImportBatchTemplate")]
-    public async Task<IActionResult> DownloadTemplate(CancellationToken cancellationToken)
+    public async Task<IActionResult> DownloadTemplate([FromQuery] string? language, CancellationToken cancellationToken)
     {
-        AdministrationResult<byte[]> template = await imports.TemplateAsync(CallerId, cancellationToken);
-        return template.Succeeded ? Attachment(new ProjectImportFile("project-import-template.xlsx", template.Value)) : Failure(template.Error);
+        List<FieldError> errors = [];
+        Language chosen = RequestValidation.Language(language, "language", Language.Ar, errors);
+        if (errors.Count > 0)
+        {
+            return ValidationFailed(errors);
+        }
+
+        AdministrationResult<byte[]> template = await imports.TemplateAsync(CallerId, chosen, cancellationToken);
+        string name = chosen == Language.En ? "project-import-template-en.xlsx" : "project-import-template.xlsx";
+        return template.Succeeded ? Attachment(new ProjectImportFile(name, template.Value)) : Failure(template.Error);
     }
 
     /// <summary>
