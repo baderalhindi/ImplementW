@@ -13,6 +13,7 @@ import {
   type ImportPreview,
   type ImportValidation,
   type ImportValueRequest,
+  type ImportRequestedPerson,
   type ImportValueRequestStatus,
 } from './importTypes.ts';
 import {
@@ -97,11 +98,16 @@ export const projectImportApi = {
   validation: async (validationId: string, signal?: AbortSignal) =>
     (await apiRequest<ImportValidation>(`/project-import-validations/${validationId}`, { signal }))
       .data,
-  requestValue: async (dimension: ImportDimension, sourceText: string) =>
+  requestValue: async (
+    dimension: ImportDimension,
+    sourceText: string,
+    person: ImportRequestedPerson | null = null,
+    departmentIds: readonly string[] = [],
+  ) =>
     (
       await apiRequest<ImportValueRequest>('/project-import-value-requests', {
         method: 'POST',
-        body: { dimension, sourceText },
+        body: { dimension, sourceText, person, departmentIds },
       })
     ).data,
   valueRequests: async (status: ImportValueRequestStatus | undefined, signal?: AbortSignal) =>

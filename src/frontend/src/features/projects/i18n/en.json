@@ -514,7 +514,19 @@
     "backgroundFailed": "The background validation failed ({code}). Check the file and validate again.",
     "backgroundDone": "{file} was validated in the background. To submit it, choose the same file again.",
     "askToAdd": "Ask an administrator to add it to {list}",
-    "askedToAdd": "Requested from an administrator"
+    "askedToAdd": "Requested from an administrator",
+    "person": {
+      "title": "Ask an administrator to add this person",
+      "introManager": "The workbook names this person as a project manager and the platform has no account for them. Give their details: an administrator creates the account, adds their National ID or Iqama number, and makes them Project Manager (R04) in the departments of their rows.",
+      "introFollowUp": "The workbook names this person as a follow-up officer and the platform has no account for them. Give their details: an administrator creates the account and adds their National ID or Iqama number.",
+      "nameAr": "Full name, as the workbook writes it",
+      "nameEn": "Full name in English",
+      "email": "Email",
+      "mobileNumber": "Mobile number",
+      "mobileHint": "International format, for example +966501234567.",
+      "nationalIdNote": "The administrator adds the National ID or Iqama number; it is not asked for here.",
+      "send": "Send the request"
+    }
   },
   "card": {
     "open": "Project card for printing",

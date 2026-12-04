@@ -20,13 +20,17 @@ import {
   type ImportDimension,
   type ImportMapping,
   type ImportPreview,
+  type ImportRequestedPerson,
+  type ImportUnmatchedName,
   type ImportValidation,
   type ImportValueRequest,
+  PERSON_DIMENSIONS,
 } from '../api/importTypes.ts';
 import { projectProblemMessage } from '../problems.ts';
 import { TEXT_LENGTH } from '../registration.ts';
 
 import { ImportPreviewView } from './ImportPreviewView.tsx';
+import { PersonRequestDialog } from './PersonRequestDialog.tsx';
 
 /** Projects → Import (the 2 Nov 2026 review, R3-4): the batches, and a new import for a holder of PROJECT_IMPORT. */
 export function ProjectImportPage(): ReactElement {
@@ -70,6 +74,7 @@ function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void 
   const { validationId } = useParams();
   const [background, setBackground] = useState<ImportValidation | null>(null);
   const [requested, setRequested] = useState<ImportValueRequest[]>([]);
+  const [askingFor, setAskingFor] = useState<ImportUnmatchedName | null>(null);
 
   // A background validation, polled until it is done; the notification's link opens it here (/projects/import/validations/:id).
   const backgroundId = background?.id ?? validationId ?? null;
@@ -123,6 +128,16 @@ function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void 
     if (created !== null) {
       setRequested((current) => [...current.filter((r) => r.id !== created.id), created]);
     }
+  };
+  // A person is asked for with their details, which the dialog collects; its errors stay in the dialog.
+  const askForPerson = async (name: ImportUnmatchedName, person: ImportRequestedPerson) => {
+    const created = await projectImportApi.requestValue(
+      name.dimension,
+      name.sourceText,
+      person,
+      name.departmentIds,
+    );
+    setRequested((current) => [...current.filter((r) => r.id !== created.id), created]);
   };
 
   const plan = { mappings, skippedRows: skipped };
@@ -279,7 +294,13 @@ function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void 
                       type="button"
                       className="button button--quiet"
                       disabled={busy}
-                      onClick={() => void askToAdd(name.dimension, name.sourceText)}
+                      onClick={() => {
+                        if (PERSON_DIMENSIONS.includes(name.dimension)) {
+                          setAskingFor(name);
+                        } else {
+                          void askToAdd(name.dimension, name.sourceText);
+                        }
+                      }}
                     >
                       {t('projects.import.askToAdd', {
                         list: t(`projects.import.dimensionName.${name.dimension}`),
@@ -292,6 +313,16 @@ function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void 
           <button type="button" className="button" disabled={busy} onClick={() => void validate()}>
             {t('projects.import.revalidate')}
           </button>
+          {askingFor !== null && (
+            <PersonRequestDialog
+              dimension={askingFor.dimension}
+              sourceText={askingFor.sourceText}
+              onSend={(person) => askForPerson(askingFor, person)}
+              onClose={() => {
+                setAskingFor(null);
+              }}
+            />
+          )}
         </>
       )}
 

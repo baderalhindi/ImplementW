@@ -1,8 +1,9 @@
 import { type ReactElement, type SyntheticEvent, useCallback, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { ImportAction } from '@/features/data-import/ImportAction.tsx';
 import { projectImportApi } from '@/features/projects/api/followUpApi.ts';
+import { PERSON_DIMENSIONS } from '@/features/projects/api/importTypes.ts';
 import { apiRequest } from '@/shared/api/httpClient.ts';
 import { type MasterDataItemSummary } from '@/shared/api/masterData.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
@@ -21,6 +22,7 @@ import { type Confirmation, ConfirmDialog } from '../components/ConfirmDialog.ts
 import { useCan } from '../permissions/permissions.ts';
 import { checkScript } from '../forms.ts';
 import { type DeletionOutcome, usesText } from '../deletion.ts';
+import { useOrganizationLookups } from '../lookups.ts';
 import { fieldMessage, problemMessage } from '../problems.ts';
 import { masterDataProblemMessage } from './masterDataProblems.ts';
 
@@ -579,6 +581,8 @@ function CreateItemDialog({
 function RequestedValues(): ReactElement | null {
   const { t, language, formatDateTime } = useI18n();
   const mayResolve = useCan('MASTER_DATA_MANAGE', 'ORGANIZATION_MANAGE');
+  const mayCreateUsers = useCan('USER_MANAGE');
+  const { lookups } = useOrganizationLookups(language);
   const requests = useApiResource(readOpenRequests);
   const requester = usePersonNames((requests.data ?? []).map((r) => r.requestedBy));
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -623,7 +627,35 @@ function RequestedValues(): ReactElement | null {
             <tr key={request.id}>
               <SelectRowCell id={request.id} name={request.sourceText} selection={selection} />
               <td>{t(`projects.import.dimensionName.${request.dimension}`)}</td>
-              <td dir="auto">{request.sourceText}</td>
+              <td>
+                <span dir="auto">{request.sourceText}</span>
+                {request.person !== null && (
+                  <span className="cell__aside">
+                    <span dir="ltr">{request.person.nameEn}</span>
+                    {request.person.email !== null && (
+                      <>
+                        {' · '}
+                        <span dir="ltr">{request.person.email}</span>
+                      </>
+                    )}
+                    {request.person.mobileNumber !== null && (
+                      <>
+                        {' · '}
+                        <span dir="ltr">{request.person.mobileNumber}</span>
+                      </>
+                    )}
+                  </span>
+                )}
+                {request.roleCode !== null && (
+                  <span className="cell__aside">
+                    {t('identityAccess.masterData.requested.grantsProjectManager', {
+                      departments: request.departmentIds
+                        .map((id) => lookups?.departmentName(id) ?? '…')
+                        .join('، '),
+                    })}
+                  </span>
+                )}
+              </td>
               <td>
                 {requester(request.requestedBy)}
                 <span className="cell__aside">{formatDateTime(request.requestedAt)}</span>
@@ -639,13 +671,25 @@ function RequestedValues(): ReactElement | null {
                 />
               </td>
               <td>
-                <button
-                  type="button"
-                  className="button button--quiet"
-                  onClick={() => void resolve(request.id, 'ADDED')}
-                >
-                  {t('identityAccess.masterData.requested.added')}
-                </button>
+                {/* A person is added by creating their account, which marks the request added (4 Dec 2026). */}
+                {PERSON_DIMENSIONS.includes(request.dimension) ? (
+                  mayCreateUsers && (
+                    <Link
+                      className="button button--primary"
+                      to={`/admin/users/new?valueRequest=${request.id}`}
+                    >
+                      {t('identityAccess.masterData.requested.createUser')}
+                    </Link>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    className="button button--quiet"
+                    onClick={() => void resolve(request.id, 'ADDED')}
+                  >
+                    {t('identityAccess.masterData.requested.added')}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="button button--quiet"

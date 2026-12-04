@@ -257,6 +257,13 @@
       "field": "National ID or Iqama number",
       "hint": "10 digits: a National ID starts with 1, an Iqama number with 2. Nafath verification checks it.",
       "dialogTitle": "National ID / Iqama of {name}"
+    },
+    "fromRequest": {
+      "intro": "Creating the account an importer asked for: “{name}” ({nameEn}). The full name stays as the workbook writes it, so the import finds this person. Add the National ID or Iqama number.",
+      "afterManager": "On saving, the account is made Project Manager (R04) in: {departments}, and the request is marked added; the importer is notified.",
+      "afterFollowUp": "On saving, the request is marked added; the importer is notified.",
+      "notOpen": "This request is no longer open: it was already answered. You can still create a user here.",
+      "resolutionNote": "Account created: {username}."
     }
   },
   "userStatusDialog": {
@@ -707,7 +714,9 @@
       "by": "Requested by",
       "note": "Note to the importer",
       "added": "Mark added",
-      "declined": "Decline"
+      "declined": "Decline",
+      "createUser": "Create user",
+      "grantsProjectManager": "Becomes Project Manager (R04) in: {departments}"
     },
     "delete": "Delete",
     "deleteConfirm": "Delete {code}? It is removed from the records that use it optionally and erased; this cannot be undone.",
