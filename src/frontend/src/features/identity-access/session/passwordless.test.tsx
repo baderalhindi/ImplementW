@@ -588,8 +588,13 @@ describe('the sign-in methods page', () => {
   });
 });
 
-describe('Face ID / Touch ID under the Microsoft sign-in', () => {
+describe('Face ID / Touch ID under the regular account sign-in', () => {
   const deviceButtonName = () => en(`identityAccess.signIn.deviceUnlock.${deviceUnlock()}`);
+  const openRegularAccount = async () => {
+    await userEvent.click(
+      await screen.findByRole('tab', { name: en('identityAccess.signIn.tabs.directory') }),
+    );
+  };
   const passkeyChallenge = {
     body: {
       options: { challenge: 'AQID', allowCredentials: [], extensions: null },
@@ -600,6 +605,7 @@ describe('Face ID / Touch ID under the Microsoft sign-in', () => {
   test('is not offered on a device with nothing saved from Sign-in methods', async () => {
     offerPasswordless(mockApi());
     renderApp({ path: '/sign-in' });
+    await openRegularAccount();
     await deviceChecked();
 
     expect(screen.queryByRole('button', { name: deviceButtonName() })).toBeNull();
@@ -609,6 +615,7 @@ describe('Face ID / Touch ID under the Microsoft sign-in', () => {
     await rememberDeviceUnlock(NATIONAL_ID);
     offerPasswordless(mockApi());
     renderApp({ path: '/sign-in' });
+    await openRegularAccount();
     await deviceChecked();
 
     expect(screen.queryByRole('button', { name: deviceButtonName() })).toBeNull();
@@ -622,8 +629,12 @@ describe('Face ID / Touch ID under the Microsoft sign-in', () => {
       .on('POST', /^\/sessions\/passkey$/, { status: 201, body: sessionFor(['R02']) });
     const user = userEvent.setup();
     const { router } = renderApp({ path: '/sign-in' });
+    await openRegularAccount();
+    await openRegularAccount();
 
-    const panel = await screen.findByRole('tabpanel');
+    const panel = await screen.findByRole('tabpanel', {
+      name: en('identityAccess.signIn.tabs.directory'),
+    });
     await user.click(await within(panel).findByRole('button', { name: deviceButtonName() }));
 
     await waitFor(() => {
@@ -642,6 +653,7 @@ describe('Face ID / Touch ID under the Microsoft sign-in', () => {
     rememberSavedPasskey('AQID');
     offerPasswordless(mockApi(), { passkey: false });
     renderApp({ path: '/sign-in' });
+    await openRegularAccount();
     await deviceChecked();
 
     expect(screen.queryByRole('button', { name: deviceButtonName() })).toBeNull();
@@ -655,6 +667,7 @@ describe('Face ID / Touch ID under the Microsoft sign-in', () => {
       .on('POST', /^\/sessions\/passkey$/, problem(401, 'AUTHENTICATION_REQUIRED'));
     const user = userEvent.setup();
     renderApp({ path: '/sign-in' });
+    await openRegularAccount();
 
     await user.click(await screen.findByRole('button', { name: deviceButtonName() }));
 
