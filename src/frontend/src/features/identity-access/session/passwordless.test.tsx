@@ -596,11 +596,18 @@ describe('Face ID / Touch ID under the Microsoft sign-in', () => {
       transaction: 'sealed',
     },
   };
+  /** The Regular account tab opens first; these buttons sit on the Microsoft tab. */
+  const openMicrosoftTab = async () => {
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('tab', { name: en('identityAccess.signIn.tabs.microsoft') }));
+  };
 
   test('is not offered on a device with nothing saved from Sign-in methods', async () => {
     offerPasswordless(mockApi());
     renderApp({ path: '/sign-in' });
     await deviceChecked();
+    await openMicrosoftTab();
 
     expect(screen.queryByRole('button', { name: deviceButtonName() })).toBeNull();
   });
@@ -610,6 +617,7 @@ describe('Face ID / Touch ID under the Microsoft sign-in', () => {
     offerPasswordless(mockApi());
     renderApp({ path: '/sign-in' });
     await deviceChecked();
+    await openMicrosoftTab();
 
     expect(screen.queryByRole('button', { name: deviceButtonName() })).toBeNull();
   });
@@ -622,6 +630,7 @@ describe('Face ID / Touch ID under the Microsoft sign-in', () => {
       .on('POST', /^\/sessions\/passkey$/, { status: 201, body: sessionFor(['R02']) });
     const user = userEvent.setup();
     const { router } = renderApp({ path: '/sign-in' });
+    await openMicrosoftTab();
 
     const panel = await screen.findByRole('tabpanel');
     await user.click(await within(panel).findByRole('button', { name: deviceButtonName() }));
@@ -643,6 +652,7 @@ describe('Face ID / Touch ID under the Microsoft sign-in', () => {
     offerPasswordless(mockApi(), { passkey: false });
     renderApp({ path: '/sign-in' });
     await deviceChecked();
+    await openMicrosoftTab();
 
     expect(screen.queryByRole('button', { name: deviceButtonName() })).toBeNull();
   });
@@ -655,6 +665,7 @@ describe('Face ID / Touch ID under the Microsoft sign-in', () => {
       .on('POST', /^\/sessions\/passkey$/, problem(401, 'AUTHENTICATION_REQUIRED'));
     const user = userEvent.setup();
     renderApp({ path: '/sign-in' });
+    await openMicrosoftTab();
 
     await user.click(await screen.findByRole('button', { name: deviceButtonName() }));
 
