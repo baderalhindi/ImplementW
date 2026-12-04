@@ -22,6 +22,8 @@ const PROJECT_PROBLEMS: Record<string, TranslationKey> = {
   PROJECT_STAGE_PLAN_UNDER_REVIEW: 'projects.problems.stagePlanUnderReview',
   PROJECT_STAGE_PLAN_CHANGE_REQUIRED: 'projects.problems.stagePlanChangeRequired',
   INVALID_TRANSITION: 'projects.problems.invalidTransition',
+  // Activation's ADR-009 gate, raised by Schedule (WF-03): no active baseline yet.
+  SCHEDULE_ACTIVE_BASELINE_REQUIRED: 'projects.problems.activeBaselineRequired',
   CONFIGURATION_MISSING: 'projects.problems.reviewRouteMissing',
   PERMISSION_DENIED: 'projects.problems.permissionDenied',
   NOT_FOUND: 'projects.problems.notFound',

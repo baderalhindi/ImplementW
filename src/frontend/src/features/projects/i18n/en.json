@@ -283,6 +283,7 @@
     "managerInvalid": "This person cannot be the Project Manager: they must hold the Project Manager role over this project now.",
     "notEditable": "The project can no longer be changed in its current state. Reload the page to see it.",
     "inUse": "This draft is referenced by another record and cannot be deleted.",
+    "activeBaselineRequired": "The project cannot be activated yet: it needs an active schedule baseline first. The project manager builds the schedule in Planning → Schedule and submits its baseline; under a governance profile that requires it, the baseline is approved before it becomes active.",
     "invalidTransition": "The project is no longer in a state that allows this. Reload the page to see its current state.",
     "reviewRouteMissing": "No approval route is configured for project registration yet, so the review cannot start. Ask an administrator.",
     "permissionDenied": "Your role does not allow this for this project.",
