@@ -4,6 +4,7 @@ import { usePersonNames } from '@/features/identity-access/assignments/useUserNa
 import { UserPicker } from '@/features/identity-access/components/UserPicker.tsx';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { type AssigneeValue, NONE, OTHER } from '@/features/tasks/assignee.ts';
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 
 interface PersonFieldProps {
@@ -43,7 +44,7 @@ export function PersonField({
   hint,
   error,
 }: PersonFieldProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const id = useId();
   const named = value.choice !== NONE && value.choice !== OTHER ? value.choice : null;
   const personName = usePersonNames([named]);
@@ -57,7 +58,7 @@ export function PersonField({
       value: personId,
       label:
         personId === user.id
-          ? t('externalParticipation.people.self', { name: user.displayName })
+          ? t('externalParticipation.people.self', { name: personNameIn(user, language) })
           : personName(personId),
     })),
     { value: OTHER, label: t('externalParticipation.people.other') },

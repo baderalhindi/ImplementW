@@ -4,6 +4,7 @@ import { usePersonNames } from '@/features/identity-access/assignments/useUserNa
 import { UserPicker } from '@/features/identity-access/components/UserPicker.tsx';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import { type AssigneeValue, NONE, OTHER } from '../assignee.ts';
@@ -32,7 +33,7 @@ export function AssigneeField({
   onChange,
   error,
 }: AssigneeFieldProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const id = useId();
   const personName = usePersonNames(knownUserIds);
   const people = [
@@ -47,7 +48,7 @@ export function AssigneeField({
       value: personId,
       label:
         personId === user.id
-          ? t('tasks.owner.self', { name: user.displayName })
+          ? t('tasks.owner.self', { name: personNameIn(user, language) })
           : personId === project.projectManagerUserId
             ? t('tasks.owner.manager', { name: personName(personId) })
             : personName(personId),

@@ -1,6 +1,7 @@
 import { type SyntheticEvent, type ReactElement, useCallback, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { CheckboxField, RadioGroupField, SelectField, TextField } from '@/shared/ui/FormFields.tsx';
@@ -38,6 +39,7 @@ interface UserFormValues {
   userType: CreatableUserType;
   username: string;
   displayName: string;
+  displayNameEn: string;
   email: string;
   mobileNumber: string;
   preferredLanguage: LanguageCode;
@@ -56,6 +58,7 @@ const EMPTY_VALUES: UserFormValues = {
   userType: 'INTERNAL',
   username: '',
   displayName: '',
+  displayNameEn: '',
   email: '',
   mobileNumber: '',
   preferredLanguage: 'ar',
@@ -74,6 +77,7 @@ function valuesOf(user: UserDetail): UserFormValues {
     userType: user.userType === 'EXTERNAL' ? 'EXTERNAL' : 'INTERNAL',
     username: user.username,
     displayName: user.displayName,
+    displayNameEn: user.displayNameEn ?? '',
     email: user.email,
     mobileNumber: user.mobileNumber ?? '',
     preferredLanguage: user.preferredLanguage,
@@ -146,6 +150,7 @@ function UserForm({ existing, fromRequest }: UserFormProps): ReactElement {
     const valid = save.validate({
       username: checkText(values.username, { required: true, maxLength: 100 }),
       displayName: checkText(values.displayName, { required: true }),
+      displayNameEn: checkText(values.displayNameEn, { script: 'en' }),
       email: checkText(values.email, { required: true, pattern: EMAIL_PATTERN }),
       mobileNumber: checkText(values.mobileNumber, {
         required: creating,
@@ -169,6 +174,7 @@ function UserForm({ existing, fromRequest }: UserFormProps): ReactElement {
     const common = {
       username: values.username.trim(),
       displayName: values.displayName.trim(),
+      displayNameEn: optionalText(values.displayNameEn),
       email: values.email.trim(),
       mobileNumber: optionalText(values.mobileNumber),
       preferredLanguage: values.preferredLanguage,
@@ -244,7 +250,10 @@ function UserForm({ existing, fromRequest }: UserFormProps): ReactElement {
         <p className="notice" role="status">
           {t('identityAccess.users.detail.notice.created')}
         </p>
-        <TemporaryPasswordNotice name={created.displayName} password={created.temporaryPassword} />
+        <TemporaryPasswordNotice
+          name={personNameIn(created, language)}
+          password={created.temporaryPassword}
+        />
         <div className="form__actions">
           <Link className="button button--primary" to={`/admin/users/${created.id}`}>
             {t('identityAccess.users.temporaryPassword.openUser')}
@@ -355,6 +364,17 @@ function UserForm({ existing, fromRequest }: UserFormProps): ReactElement {
         onChange={set('displayName')}
         autoComplete="off"
         error={save.fieldErrors.displayName}
+      />
+      <TextField
+        label={t('identityAccess.users.fields.displayNameEn')}
+        name="displayNameEn"
+        dir="ltr"
+        lang="en"
+        value={values.displayNameEn}
+        onChange={set('displayNameEn')}
+        autoComplete="off"
+        hint={t('identityAccess.users.form.displayNameEnHint')}
+        error={save.fieldErrors.displayNameEn}
       />
       <TextField
         label={t('identityAccess.users.fields.username')}

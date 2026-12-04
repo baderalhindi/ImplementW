@@ -1,4 +1,5 @@
 import { apiRequest } from '@/shared/api/httpClient.ts';
+import { type Language } from '@/shared/i18n/i18n.ts';
 
 import { type BilingualLabel } from '../api/types.ts';
 
@@ -8,6 +9,18 @@ import { type BilingualLabel } from '../api/types.ts';
 export interface PersonName {
   id: string;
   displayName: string;
+  displayNameEn?: string | null;
+}
+
+/**
+ * A person's name as a screen in `language` shows it (4 Dec 2026): in English their English full name when they have one, else
+ * the display name.
+ */
+export function personNameIn(
+  person: { displayName: string; displayNameEn?: string | null | undefined },
+  language: Language,
+): string {
+  return language === 'en' && person.displayNameEn ? person.displayNameEn : person.displayName;
 }
 
 export interface OrganizationUnit {

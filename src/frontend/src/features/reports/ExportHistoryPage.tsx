@@ -2,6 +2,7 @@ import { type ReactElement, useCallback, useEffect, useState } from 'react';
 
 import { usePersonNames } from '@/features/identity-access/assignments/useUserNames.ts';
 import { useSession } from '@/features/identity-access/session/useSession.ts';
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { PAGE_SIZE } from '@/shared/api/paging.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useListParams } from '@/shared/api/useListParams.ts';
@@ -67,7 +68,7 @@ export function ExportHistoryPage(): ReactElement {
   /** The requester by name: the signed-in person's own, the API's id read through the directory otherwise. */
   const generatedBy = (userId: string) =>
     userId === session?.user.id
-      ? t('reports.history.you', { name: session.user.displayName })
+      ? t('reports.history.you', { name: personNameIn(session.user, language) })
       : nameOf(userId);
 
   /** The chosen jobs on this page that may still be cancelled. */

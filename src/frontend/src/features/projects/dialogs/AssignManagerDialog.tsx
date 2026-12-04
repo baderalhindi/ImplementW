@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { type PickedUser, UserPicker } from '@/features/identity-access/components/UserPicker.tsx';
 import { useSaveAction } from '@/features/identity-access/forms.ts';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
 import { RadioGroupField } from '@/shared/ui/FormFields.tsx';
@@ -52,7 +53,7 @@ function AssignManagerBody({
   onClose,
   onSubmitted,
 }: AssignManagerDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const save = useSaveAction(projectProblemMessage);
   // The manager named before, or the one the registration form proposes (review round 7, item 2).
   const current = project.projectManagerUserId ?? project.proposedProjectManagerUserId ?? null;
@@ -81,7 +82,7 @@ function AssignManagerBody({
   };
 
   const options = [
-    { value: 'self', label: t('projects.submit.self', { name: user.displayName }) },
+    { value: 'self', label: t('projects.submit.self', { name: personNameIn(user, language) }) },
     ...(current !== null && current !== user.id
       ? [{ value: 'current', label: t('projects.submit.current') }]
       : []),

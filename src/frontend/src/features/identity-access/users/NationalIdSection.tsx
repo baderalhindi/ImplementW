@@ -1,5 +1,6 @@
 import { type ReactElement, type SyntheticEvent, useRef, useState } from 'react';
 
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
 import { TextField } from '@/shared/ui/FormFields.tsx';
@@ -24,7 +25,7 @@ export function NationalIdSection({
   etag: string | null;
   onChanged: () => void;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const mayReveal = useCan('USER_NATIONAL_ID_VIEW');
   const mayManage = useCan('USER_MANAGE');
   const [revealed, setRevealed] = useState<string | null>(null);
@@ -81,7 +82,9 @@ export function NationalIdSection({
       )}
       <Dialog
         open={editing}
-        title={t('identityAccess.users.nationalId.dialogTitle', { name: user.displayName })}
+        title={t('identityAccess.users.nationalId.dialogTitle', {
+          name: personNameIn(user, language),
+        })}
         onClose={() => {
           setEditing(false);
         }}

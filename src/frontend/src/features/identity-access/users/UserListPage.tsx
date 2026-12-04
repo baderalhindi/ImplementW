@@ -2,6 +2,7 @@ import { type ReactElement, useCallback, useState } from 'react';
 import { Link } from 'react-router';
 
 import { ImportAction } from '@/features/data-import/ImportAction.tsx';
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useListParams } from '@/shared/api/useListParams.ts';
 import { type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
@@ -344,9 +345,13 @@ export function UserListPage(): ReactElement {
               <tbody>
                 {users.data.items.map((user) => (
                   <tr key={user.id}>
-                    <SelectRowCell id={user.id} name={user.displayName} selection={selection} />
+                    <SelectRowCell
+                      id={user.id}
+                      name={personNameIn(user, language)}
+                      selection={selection}
+                    />
                     <td>
-                      <Link to={`/admin/users/${user.id}`}>{user.displayName}</Link>
+                      <Link to={`/admin/users/${user.id}`}>{personNameIn(user, language)}</Link>
                     </td>
                     <td dir="ltr" className="cell--ltr">
                       {user.username}
@@ -379,11 +384,13 @@ export function UserListPage(): ReactElement {
                           </span>
                         ) : (
                           <RowActionGroup
-                            label={user.displayName}
+                            label={personNameIn(user, language)}
                             primary={
                               <Link className="button" to={`/admin/users/${user.id}/edit`}>
                                 {t('common.actions.edit')}{' '}
-                                <span className="visually-hidden">{user.displayName}</span>
+                                <span className="visually-hidden">
+                                  {personNameIn(user, language)}
+                                </span>
                               </Link>
                             }
                             items={[
@@ -395,7 +402,7 @@ export function UserListPage(): ReactElement {
                                   setConfirmation({
                                     title: t('identityAccess.users.delete.title'),
                                     body: t('identityAccess.users.delete.body', {
-                                      name: user.displayName,
+                                      name: personNameIn(user, language),
                                     }),
                                     confirmLabel: t('identityAccess.users.delete.confirm'),
                                     destructive: true,
@@ -444,9 +451,10 @@ function UserBulkActions({
   onConfirm: (confirmation: Confirmation) => void;
   onDone: () => void;
 }): ReactElement | null {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const active = users.filter((user) => user.status === 'ACTIVE');
-  const names = (chosen: UserSummary[]) => chosen.map((user) => user.displayName).join('، ');
+  const names = (chosen: UserSummary[]) =>
+    chosen.map((user) => personNameIn(user, language)).join('، ');
   return (
     <>
       {active.length > 0 && (

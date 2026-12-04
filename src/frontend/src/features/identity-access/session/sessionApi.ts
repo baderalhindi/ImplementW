@@ -20,6 +20,8 @@ export interface SessionUser {
   userType: UserType;
   username: string;
   displayName: string;
+  /** The English full name (4 Dec 2026): a screen in English shows it, else the display name. */
+  displayNameEn?: string | null;
   preferredLanguage: LanguageCode;
   authenticationMethod: AuthenticationMethod;
   multiFactorAuthenticated: boolean;

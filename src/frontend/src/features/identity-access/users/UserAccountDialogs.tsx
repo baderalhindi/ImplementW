@@ -1,5 +1,6 @@
 import { type ReactElement, type SyntheticEvent, useRef, useState } from 'react';
 
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { type ApiResponse } from '@/shared/api/httpClient.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
@@ -47,11 +48,11 @@ interface AccountDialogProps {
 
 /** Resets a local account's password; the new temporary one comes back in this response only. */
 export function ResetPasswordDialog({ open, user, ...rest }: AccountDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   return (
     <Dialog
       open={open}
-      title={t('identityAccess.users.account.resetTitle', { name: user.displayName })}
+      title={t('identityAccess.users.account.resetTitle', { name: personNameIn(user, language) })}
       onClose={rest.onClose}
     >
       <ResetPasswordForm user={user} {...rest} />
@@ -121,11 +122,13 @@ function ResetPasswordForm({
 
 /** The account's last usable day, for either account type; empty makes it open-ended. */
 export function SetEndDateDialog({ open, user, ...rest }: AccountDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   return (
     <Dialog
       open={open}
-      title={t('identityAccess.users.account.setEndDateTitle', { name: user.displayName })}
+      title={t('identityAccess.users.account.setEndDateTitle', {
+        name: personNameIn(user, language),
+      })}
       onClose={rest.onClose}
     >
       <SetEndDateForm user={user} {...rest} />

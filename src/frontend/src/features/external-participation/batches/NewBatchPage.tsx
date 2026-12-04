@@ -15,6 +15,7 @@ import { useProjectFilterValues } from '@/features/projects/register/projectFilt
 import { type ProjectLookups, useProjectLookups } from '@/features/projects/useProjectLookups.ts';
 import { type AssigneeValue, assigneeOf, assigneeValue, OTHER } from '@/features/tasks/assignee.ts';
 import { todayUtc } from '@/features/tasks/taskRules.ts';
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { PAGE_SIZE } from '@/shared/api/paging.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useListParams } from '@/shared/api/useListParams.ts';
@@ -660,7 +661,7 @@ function SetRequest({
                         suggestions={[
                           ...(entityPeople[project.externalEntityId ?? ''] ?? []).map((person) => ({
                             id: person.userId,
-                            label: person.displayName,
+                            label: personNameIn(person, language),
                           })),
                           ...(project.projectManagerUserId === null
                             ? []

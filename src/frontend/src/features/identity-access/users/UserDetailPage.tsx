@@ -1,6 +1,7 @@
 import { type ReactElement, type ReactNode, useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { PageHeader } from '@/shared/ui/Layout.tsx';
@@ -100,7 +101,7 @@ export function UserDetailPage(): ReactElement {
   return (
     <>
       <PageHeader
-        title={detail.displayName}
+        title={personNameIn(detail, language)}
         description={t('identityAccess.users.detail.description')}
         actions={
           administrable ? (
@@ -126,7 +127,9 @@ export function UserDetailPage(): ReactElement {
                   onClick={() => {
                     setDeletion({
                       title: t('identityAccess.users.delete.title'),
-                      body: t('identityAccess.users.delete.body', { name: detail.displayName }),
+                      body: t('identityAccess.users.delete.body', {
+                        name: personNameIn(detail, language),
+                      }),
                       confirmLabel: t('identityAccess.users.delete.confirm'),
                       destructive: true,
                       action: () => usersApi.remove(detail.id, etag),
@@ -154,7 +157,7 @@ export function UserDetailPage(): ReactElement {
                   onClick={() => {
                     setUnlock({
                       title: t('identityAccess.users.account.unlockTitle', {
-                        name: detail.displayName,
+                        name: personNameIn(detail, language),
                       }),
                       body: t('identityAccess.users.account.unlockBody'),
                       confirmLabel: t('identityAccess.users.account.unlock'),
@@ -189,7 +192,7 @@ export function UserDetailPage(): ReactElement {
 
       {temporaryPassword !== null && (
         <TemporaryPasswordNotice
-          name={detail.displayName}
+          name={personNameIn(detail, language)}
           password={temporaryPassword}
           onDismiss={() => {
             setTemporaryPassword(null);
@@ -239,7 +242,7 @@ export function UserDetailPage(): ReactElement {
           ) : (
             <AssignmentsTable
               caption={t('identityAccess.users.detail.assignmentsCaption', {
-                name: detail.displayName,
+                name: personNameIn(detail, language),
               })}
               assignments={assignments.data.items}
               lookups={lookups}
@@ -254,7 +257,7 @@ export function UserDetailPage(): ReactElement {
       </section>
 
       {administrable && (
-        <UserPermissionsSection userId={detail.id} displayName={detail.displayName} />
+        <UserPermissionsSection userId={detail.id} displayName={personNameIn(detail, language)} />
       )}
 
       <ConfirmDialog

@@ -104,6 +104,7 @@ describe('ADM-004 Create User', () => {
       userType: 'INTERNAL',
       username: 'sara.internal',
       displayName: 'Sara Internal',
+      displayNameEn: null,
       email: 'sara.internal@example.test',
       mobileNumber: MOBILE,
       preferredLanguage: 'ar',

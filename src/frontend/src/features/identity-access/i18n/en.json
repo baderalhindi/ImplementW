@@ -126,7 +126,8 @@
       "accountSource": "Account type",
       "mustChangePassword": "Must change password at next sign-in",
       "lockedUntil": "Locked until",
-      "accountEndsOn": "Account end date"
+      "accountEndsOn": "Account end date",
+      "displayNameEn": "English full name"
     },
     "list": {
       "title": "Users",
@@ -165,7 +166,8 @@
       "passwordMode": "Temporary password",
       "passwordGenerated": "Generate one for me",
       "passwordTyped": "Type one",
-      "temporaryPassword": "Temporary password"
+      "temporaryPassword": "Temporary password",
+      "displayNameEnHint": "Optional. Screens in English show it; without it they show the display name."
     },
     "detail": {
       "description": "Profile, status and role assignments.",

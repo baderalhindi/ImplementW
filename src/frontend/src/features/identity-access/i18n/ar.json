@@ -126,7 +126,8 @@
       "accountSource": "نوع الحساب",
       "mustChangePassword": "يغيّر كلمة المرور عند أول دخول",
       "lockedUntil": "مقفل حتى",
-      "accountEndsOn": "تاريخ انتهاء الحساب"
+      "accountEndsOn": "تاريخ انتهاء الحساب",
+      "displayNameEn": "الاسم الكامل بالإنجليزية"
     },
     "list": {
       "title": "المستخدمون",
@@ -165,7 +166,8 @@
       "passwordMode": "كلمة المرور المؤقتة",
       "passwordGenerated": "إنشاؤها تلقائيًا",
       "passwordTyped": "كتابتها يدويًا",
-      "temporaryPassword": "كلمة المرور المؤقتة"
+      "temporaryPassword": "كلمة المرور المؤقتة",
+      "displayNameEnHint": "اختياري. تعرضه الشاشات بالإنجليزية، وإن لم يُملأ تعرض الاسم الظاهر."
     },
     "detail": {
       "description": "الملف الشخصي والحالة وإسنادات الأدوار.",
