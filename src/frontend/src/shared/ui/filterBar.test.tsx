@@ -308,6 +308,10 @@ describe('FilterBar', () => {
     await user.click(screen.getByRole('button', { name: en('common.filters.more') }));
     // Pressed, "More filters" gives way to the row it opened, which a × at its end folds again (2 Dec 2026).
     expect(screen.queryByRole('button', { name: en('common.filters.more') })).toBeNull();
+    // The focus moves into the row it opened rather than falling to the page (4 Dec 2026 QA, DQ-15b).
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Status' }));
+    });
     await user.selectOptions(screen.getByRole('combobox', { name: 'Status' }), 'ACTIVE');
 
     await user.click(screen.getByRole('button', { name: en('common.filters.less') }));
