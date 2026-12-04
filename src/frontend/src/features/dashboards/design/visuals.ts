@@ -798,6 +798,26 @@ export function drillPath(
   }
 }
 
+/**
+ * The register with several groups at once, as a pie's "others" opens its groups together (4 Dec 2026): the register takes a set of values in
+ * each grouping filter, so the link keeps the projects of any of them. None where the list cannot hold such a set: the Follow-up list's filters
+ * take one value, the on-plan filter one label, and a group of projects naming no item (no city, no priority) is no value a filter can name.
+ */
+export function drillSetPath(
+  measure: Measure,
+  groupBy: GroupBy,
+  keys: readonly (string | null)[],
+  filters: PortfolioFilters,
+): string | undefined {
+  if (groupBy === 'NONE' || groupBy === 'ON_PLAN' || countsFollowUp(measure) || keys.length === 0) {
+    return undefined;
+  }
+  const values = keys.map((key) => key ?? (groupBy === 'STAGE' ? NO_STAGE : null));
+  return values.every((value) => value !== null)
+    ? drillPath(measure, groupBy, values.join(','), filters)
+    : undefined;
+}
+
 /** A box kept inside the grid: one to twelve columns starting within it, one to twenty-four rows from the top, each to a tenth. */
 export function clamped(box: Box): Box {
   const width = Math.min(COLUMNS, Math.max(1, tenth(box.layoutWidth)));

@@ -9913,6 +9913,14 @@ tr[data-flagged='true'] {
   color: var(--color-text-muted);
 }
 
+/* What a mark puts together, one per line: the groups of a pie's "others" (4 Dec 2026). */
+.chart-tip__list {
+  display: grid;
+  gap: 1px;
+  padding-block: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
 /*
  * A card inside a container reads as the On-plan indicator's boxes do (20 Nov 2026, dashboard-designer-box-sections.md): its title the box's
  * label (small, muted, wrapping), its figure the box's count under it. In the designer its move handle and pencil sit over the title's end

@@ -457,6 +457,7 @@
       "FORMAL_PROJECT_ID": "Formal Project ID"
     },
     "other": "{count} others",
+    "otherMember": "{name}: {figure}",
     "editVisual": "Edit {title}",
     "measuresOne": "Choose one.",
     "galleryHint": "Choose a type to place it on the dashboard.",

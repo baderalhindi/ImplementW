@@ -30,6 +30,24 @@ describe('the hover tooltip', () => {
     expect(document.querySelector('.chart-tip')).toBeNull();
   });
 
+  test('a list shows one line each, under the name (a pie\'s "others", 4 Dec 2026)', () => {
+    render(
+      <>
+        <HoverTipLayer />
+        <span
+          data-testid="mark"
+          {...hoverTip({ name: '2 others', list: ['Salwa: 8', 'Yabrin: 3'] })}
+        />
+      </>,
+    );
+
+    fireEvent.pointerMove(screen.getByTestId('mark'), { clientX: 10, clientY: 10 });
+    const lines = [...document.querySelectorAll('.chart-tip__list > span')].map(
+      (line) => line.textContent,
+    );
+    expect(lines).toEqual(['Salwa: 8', 'Yabrin: 3']);
+  });
+
   test('a hint alone is a one-line tooltip, and no hint gives none', () => {
     expect(hintTip('3 projects')).toEqual({ 'data-tip': '3 projects' });
     expect(hintTip(undefined)).toEqual({});

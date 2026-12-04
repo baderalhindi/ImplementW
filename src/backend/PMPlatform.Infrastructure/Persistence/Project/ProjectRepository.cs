@@ -56,44 +56,52 @@ internal sealed class ProjectRepository(PMPlatformDbContext context) : IProjectR
             rows = rows.Where(p => statuses.Contains(p.LifecycleState));
         }
 
-        if (query.DepartmentId is { } departmentId)
+        if (query.DepartmentIds.Count > 0)
         {
-            rows = rows.Where(p => p.DepartmentId == departmentId);
+            List<Guid> departmentIds = [.. query.DepartmentIds];
+            rows = rows.Where(p => departmentIds.Contains(p.DepartmentId));
         }
 
-        if (query.ExternalEntityId is { } externalEntityId)
+        if (query.ExternalEntityIds.Count > 0)
         {
-            rows = rows.Where(p => p.ExternalEntityId == externalEntityId);
+            List<Guid> externalEntityIds = [.. query.ExternalEntityIds];
+            rows = rows.Where(p => p.ExternalEntityId != null && externalEntityIds.Contains(p.ExternalEntityId.Value));
         }
 
-        if (query.ClassificationItemId is { } classification)
+        if (query.ClassificationItemIds.Count > 0)
         {
-            rows = rows.Where(p => p.ClassificationItemId == classification);
+            List<Guid> classifications = [.. query.ClassificationItemIds];
+            rows = rows.Where(p => classifications.Contains(p.ClassificationItemId));
         }
 
-        if (query.StrategicPortfolioItemId is { } portfolio)
+        if (query.StrategicPortfolioItemIds.Count > 0)
         {
-            rows = rows.Where(p => p.StrategicPortfolioItemId == portfolio);
+            List<Guid> portfolios = [.. query.StrategicPortfolioItemIds];
+            rows = rows.Where(p => p.StrategicPortfolioItemId != null && portfolios.Contains(p.StrategicPortfolioItemId.Value));
         }
 
-        if (query.StrategicInitiativeItemId is { } initiative)
+        if (query.StrategicInitiativeItemIds.Count > 0)
         {
-            rows = rows.Where(p => p.StrategicInitiativeItemId == initiative);
+            List<Guid> initiatives = [.. query.StrategicInitiativeItemIds];
+            rows = rows.Where(p => p.StrategicInitiativeItemId != null && initiatives.Contains(p.StrategicInitiativeItemId.Value));
         }
 
-        if (query.PriorityItemId is { } priority)
+        if (query.PriorityItemIds.Count > 0)
         {
-            rows = rows.Where(p => p.PriorityItemId == priority);
+            List<Guid> priorities = [.. query.PriorityItemIds];
+            rows = rows.Where(p => p.PriorityItemId != null && priorities.Contains(p.PriorityItemId.Value));
         }
 
-        if (query.RegionItemId is { } region)
+        if (query.RegionItemIds.Count > 0)
         {
-            rows = rows.Where(p => p.RegionItemId == region);
+            List<Guid> regions = [.. query.RegionItemIds];
+            rows = rows.Where(p => p.RegionItemId != null && regions.Contains(p.RegionItemId.Value));
         }
 
-        if (query.CityItemId is { } city)
+        if (query.CityItemIds.Count > 0)
         {
-            rows = rows.Where(p => p.CityItemId == city);
+            List<Guid> cities = [.. query.CityItemIds];
+            rows = rows.Where(p => p.CityItemId != null && cities.Contains(p.CityItemId.Value));
         }
 
         if (query.PeriodYear is { } year)
@@ -112,12 +120,13 @@ internal sealed class ProjectRepository(PMPlatformDbContext context) : IProjectR
             rows = rows.Where(p => !registering.Contains(p.LifecycleState));
         }
 
-        if (query.CurrentStage is { } stage)
+        if (query.CurrentStages.Count > 0)
         {
             List<string> known = [.. query.KnownStageCodes];
-            rows = stage == ProjectQuery.NoStage
-                ? rows.Where(p => p.CurrentStageCode == null || !known.Contains(p.CurrentStageCode))
-                : rows.Where(p => p.CurrentStageCode == stage);
+            List<string> stages = [.. query.CurrentStages.Where(code => code != ProjectQuery.NoStage)];
+            rows = query.CurrentStages.Contains(ProjectQuery.NoStage)
+                ? rows.Where(p => p.CurrentStageCode == null || !known.Contains(p.CurrentStageCode) || stages.Contains(p.CurrentStageCode))
+                : rows.Where(p => p.CurrentStageCode != null && stages.Contains(p.CurrentStageCode));
         }
 
         if (query.ProjectManagerUserId is { } projectManagerUserId)

@@ -126,7 +126,7 @@ export function FilterBar({
   pageKey,
   forceOpen = false,
 }: FilterBarProps): ReactElement | null {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { session } = useSession();
   const moreId = useId();
   const panelId = useId();
@@ -161,8 +161,15 @@ export function FilterBar({
     }
   };
 
-  const labelOf = (field: FilterBarField, value: string) =>
+  const nameOf = (field: FilterBarField, value: string) =>
     field.options.find((option) => option.value === value)?.label ?? value;
+  // A set of values (a pie's "others" opens its groups together, 4 Dec 2026) reads as their names, "A, B or C".
+  const labelOf = (field: FilterBarField, value: string) =>
+    value.includes(',')
+      ? new Intl.ListFormat(language, { type: 'disjunction' }).format(
+          value.split(',').map((one) => nameOf(field, one)),
+        )
+      : nameOf(field, value);
 
   const control = (field: FilterBarField) => {
     const value = values[field.name] ?? '';
@@ -181,7 +188,9 @@ export function FilterBar({
           {t('common.filters.inline', { label: field.label, value: field.all })}
         </option>
         {value !== '' && !field.options.some((option) => option.value === value) && (
-          <option value={value}>{t('common.filters.inline', { label: field.label, value })}</option>
+          <option value={value}>
+            {t('common.filters.inline', { label: field.label, value: labelOf(field, value) })}
+          </option>
         )}
         {field.options.map((option) => (
           <option key={option.value} value={option.value}>

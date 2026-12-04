@@ -324,6 +324,31 @@ public sealed class ProjectImportTests(ProjectTestHost host)
 
         using HttpResponseMessage refused = await GetAsync(client, sessions.Approver, "/api/v1/projects?onPlan=SOMETIMES");
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        // A pie's "others" opens its groups together (4 Dec 2026): a set of values keeps the projects of any of them, so its total is theirs added up.
+        List<string> cities = [.. (await ReadJsonAsync("/api/v1/projects?registered=true&pageSize=200"))["items"]!.AsArray()
+            .Select(i => i!["cityItemId"]?.GetValue<string>()).OfType<string>().Distinct(StringComparer.Ordinal).Take(2)];
+        if (cities.Count == 2)
+        {
+            int each = 0;
+            foreach (string city in cities)
+            {
+                each += await TotalAsync($"/api/v1/projects?registered=true&cityItemId={city}&pageSize=1");
+            }
+
+            Assert.Equal(each, await TotalAsync($"/api/v1/projects?registered=true&cityItemId={string.Join(',', cities)}&pageSize=1"));
+        }
+
+        if (insights["byCurrentStage"] is JsonArray stageCounts && stageCounts.FirstOrDefault(s => s!["stageCode"] is not null) is { } staged)
+        {
+            string code = staged["stageCode"]!.GetValue<string>();
+            Assert.Equal(
+                await TotalAsync("/api/v1/projects?registered=true&stage=NONE&pageSize=1") + await TotalAsync($"/api/v1/projects?registered=true&stage={code}&pageSize=1"),
+                await TotalAsync($"/api/v1/projects?registered=true&stage=NONE,{code}&pageSize=1"));
+        }
+
+        using HttpResponseMessage malformed = await GetAsync(client, sessions.Approver, $"/api/v1/projects?cityItemId={Guid.NewGuid()},not-an-id");
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
     }
 
     internal static Task<HttpResponseMessage> GetAsync(HttpClient client, string token, string path)
