@@ -5,7 +5,7 @@ import { usePersonNames } from '@/features/identity-access/assignments/useUserNa
 import { useCan } from '@/features/identity-access/permissions/permissions.ts';
 import { saveFile } from '@/shared/api/saveFile.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
-import { useI18n } from '@/shared/i18n/i18n.ts';
+import { type Language, useI18n } from '@/shared/i18n/i18n.ts';
 import { FileField, SelectField, TextAreaField } from '@/shared/ui/FormFields.tsx';
 import { PageHeader, TableContainer } from '@/shared/ui/Layout.tsx';
 import { SelectAllHeader, SelectRowCell } from '@/shared/ui/rowSelection.tsx';
@@ -60,6 +60,9 @@ export function ProjectImportPage(): ReactElement {
     </>
   );
 }
+
+/** The two templates (4 Dec 2026), each filled in its own language. */
+const TEMPLATE_LANGUAGES: readonly Language[] = ['ar', 'en'];
 
 /** Download the template, upload, validate, map the names, check each row, then submit the batch with a note. */
 function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void }): ReactElement {
@@ -190,18 +193,33 @@ function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void 
     <section className="section section--steps" aria-labelledby="new-import-heading">
       <h2 id="new-import-heading">{t('projects.import.steps.template')}</h2>
       <p>{t('projects.import.templateHint')}</p>
-      <button
-        type="button"
-        className="button"
-        disabled={busy}
-        onClick={() => {
-          void attempt(async () => {
-            saveFile(await projectImportApi.template(), 'project-import-template.xlsx');
-          });
-        }}
-      >
-        {t('projects.import.download')}
-      </button>
+      <p>{t('projects.import.templateLanguageHint')}</p>
+      <div className="section__actions">
+        {TEMPLATE_LANGUAGES.map((templateLanguage) => (
+          <button
+            key={templateLanguage}
+            type="button"
+            className="button"
+            disabled={busy}
+            onClick={() => {
+              void attempt(async () => {
+                saveFile(
+                  await projectImportApi.template(templateLanguage),
+                  templateLanguage === 'en'
+                    ? 'project-import-template-en.xlsx'
+                    : 'project-import-template.xlsx',
+                );
+              });
+            }}
+          >
+            {t(
+              templateLanguage === 'en'
+                ? 'projects.import.downloadEnglish'
+                : 'projects.import.downloadArabic',
+            )}
+          </button>
+        ))}
+      </div>
 
       <h2>{t('projects.import.steps.upload')}</h2>
       <form className="form" noValidate onSubmit={(event) => void validate(event)}>

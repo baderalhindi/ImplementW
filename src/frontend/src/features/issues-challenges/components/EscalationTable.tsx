@@ -13,6 +13,7 @@ import { concernPath, escalationPath } from '../paths.ts';
 import { escalatedToRole } from '../presentation.ts';
 
 import { EscalationStatusBadge, SeverityBadge } from './ConcernBadges.tsx';
+import { projectTitle, projectTitleLanguage } from '@/features/projects/projectText.ts';
 
 interface EscalationTableProps {
   caption: string;
@@ -115,9 +116,11 @@ export function EscalationTable({
                   </td>
                   <td
                     dir="auto"
-                    lang={project === undefined ? undefined : languageTag(project.title.language)}
+                    lang={
+                      project === undefined ? undefined : projectTitleLanguage(project, language)
+                    }
                   >
-                    {project?.title.text}
+                    {project ? projectTitle(project, language) : undefined}
                   </td>
                   <td>
                     {concern !== undefined && (

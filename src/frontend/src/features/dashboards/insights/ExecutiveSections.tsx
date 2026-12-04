@@ -23,6 +23,7 @@ import { registerPath } from '../drillLinks.ts';
 import { Card } from './Card.tsx';
 import { ON_PLAN_TONES } from './onPlanTones.ts';
 import { Coverage, Percent } from './figures.tsx';
+import { projectTitle, projectTitleLanguage } from '@/features/projects/projectText.ts';
 
 /** Review round 8, point 14: how many top risks and decisions the Executive's dashboard lists before its charts. */
 const ATTENTION_SIZE = 5;
@@ -198,8 +199,12 @@ function ExecutiveAttention({ data }: { data: ExecutiveData }): ReactElement {
                 >
                   {risk.title.text}
                 </Link>
-                <span className="home__aside" lang={languageTag(project.title.language)} dir="auto">
-                  {project.title.text}
+                <span
+                  className="home__aside"
+                  lang={projectTitleLanguage(project, language)}
+                  dir="auto"
+                >
+                  {projectTitle(project, language)}
                 </span>
                 {risk.currentAssessment === null ? (
                   <span className="value--unavailable">

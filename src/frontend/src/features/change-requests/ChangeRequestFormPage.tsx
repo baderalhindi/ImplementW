@@ -43,6 +43,7 @@ import { MaterialityPanel } from './components/MaterialityPanel.tsx';
 import { changeRequestPath, projectChangeRequestsPath } from './paths.ts';
 import { changeRequestFieldMessage, changeRequestProblemMessage, isForbidden } from './problems.ts';
 import { useChangeRequestRecord, useOptionalProject } from './useChangeRequestData.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 /**
  * SCR-106 for a new request of the project named by `?projectId=`. The project is read for its title and profile; a
@@ -305,7 +306,7 @@ function ChangeRequestForm({ project, projectId, existing }: ChangeRequestFormPr
         description={
           project === null
             ? t('changeRequests.detail.projectUnreadable')
-            : t('changeRequests.form.forProject', { project: project.title.text })
+            : t('changeRequests.form.forProject', { project: projectTitle(project, language) })
         }
       />
       <p>

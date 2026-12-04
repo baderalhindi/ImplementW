@@ -22,6 +22,7 @@ import {
 import { ADD_ACTION_PARAM } from '../riskLinks.ts';
 
 import { RatingBadge, RiskStatusBadge, UnratedBadge } from './RiskBadges.tsx';
+import { projectTitle, projectTitleLanguage } from '@/features/projects/projectText.ts';
 
 interface RiskTableProps {
   caption: string;
@@ -130,7 +131,7 @@ export function RiskTable({
   categoryLabel,
   personName,
 }: RiskTableProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { session } = useSession();
   const permissions = usePermissions();
   const selection = useRowSelection();
@@ -187,10 +188,10 @@ export function RiskTable({
                   <td>
                     <Link
                       to={`/projects/${project.id}/risks`}
-                      lang={languageTag(project.title.language)}
+                      lang={projectTitleLanguage(project, language)}
                       dir="auto"
                     >
-                      {project.title.text}
+                      {projectTitle(project, language)}
                     </Link>
                   </td>
                 )}

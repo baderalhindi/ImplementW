@@ -10,6 +10,7 @@ import { SelectField } from '@/shared/ui/FormFields.tsx';
 import { LoadingState } from '@/shared/ui/States.tsx';
 
 import { type QuickAction } from './quickActions.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 type ProjectTab = Extract<QuickAction['target'], { projectTab: string }>['projectTab'];
 
@@ -46,7 +47,7 @@ function ProjectChoice({
   user: SessionUser;
   onClose: () => void;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const navigate = useNavigate();
   const projects = useApiResource(
     useCallback(
@@ -105,8 +106,8 @@ function ProjectChoice({
           value: project.id,
           label:
             project.formalProjectId === null
-              ? project.title.text
-              : `${project.formalProjectId} — ${project.title.text}`,
+              ? projectTitle(project, language)
+              : `${project.formalProjectId} — ${projectTitle(project, language)}`,
         }))}
         required
         error={attempted && projectId === '' ? t('home.quickActions.projectRequired') : undefined}

@@ -4,7 +4,6 @@ import { Link, useParams } from 'react-router';
 import { GapValue, OnPlanBadge } from '@/features/projects/components/FollowUpBadges.tsx';
 import { Detail } from '@/features/projects/components/Detail.tsx';
 import { ProjectStatusBadge } from '@/features/projects/components/ProjectStatusBadge.tsx';
-import { languageTag } from '@/features/projects/presentation.ts';
 import { useProjectLookups } from '@/features/projects/useProjectLookups.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -21,6 +20,7 @@ import { dashboardProblemMessage } from '../problems.ts';
 import { Coverage, Percent } from './figures.tsx';
 import { sarWhole } from '@/shared/format/money.ts';
 import { SarAmount } from '@/shared/format/SarAmount.tsx';
+import { projectTitle, projectTitleLanguage, textIn } from '@/features/projects/projectText.ts';
 
 const DIMENSIONS: Record<string, PortfolioCardDimension> = {
   portfolio: 'PORTFOLIO',
@@ -66,7 +66,7 @@ export function PortfolioCardPage(): ReactElement {
 }
 
 function CardView({ card }: { card: PortfolioCard }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const lookups = useProjectLookups();
   const selection = useRowSelection();
   const { summary, projects } = card;
@@ -155,7 +155,7 @@ function CardView({ card }: { card: PortfolioCard }): ReactElement {
               <tr key={project.projectId}>
                 <SelectRowCell
                   id={project.projectId}
-                  name={project.title.text}
+                  name={projectTitle(project, language)}
                   selection={selection}
                 />
                 <td dir="ltr" className="cell--ltr">
@@ -164,10 +164,10 @@ function CardView({ card }: { card: PortfolioCard }): ReactElement {
                 <td>
                   <Link
                     to={`/projects/${project.projectId}`}
-                    lang={languageTag(project.title.language)}
+                    lang={projectTitleLanguage(project, language)}
                     dir="auto"
                   >
-                    {project.title.text}
+                    {projectTitle(project, language)}
                   </Link>
                 </td>
                 <td>
@@ -197,9 +197,14 @@ function CardView({ card }: { card: PortfolioCard }): ReactElement {
                 <td>
                   <OnPlanBadge status={project.onPlan} />
                 </td>
-                <td dir="auto">{project.currentObstacle?.text ?? notAvailable}</td>
+                <td dir="auto">
+                  {textIn(language, project.currentObstacle, project.currentObstacleEn) ??
+                    notAvailable}
+                </td>
                 <td>
-                  <span dir="auto">{project.nextAction?.text ?? notAvailable}</span>
+                  <span dir="auto">
+                    {textIn(language, project.nextAction, project.nextActionEn) ?? notAvailable}
+                  </span>
                   {project.nextActionOwner !== null && (
                     <span className="cell__aside" dir="auto">
                       {project.nextActionOwner}

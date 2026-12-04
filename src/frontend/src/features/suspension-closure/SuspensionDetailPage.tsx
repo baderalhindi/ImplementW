@@ -45,6 +45,7 @@ import {
   SUSPENSION_WITHDRAWABLE,
 } from './suspensionRules.ts';
 import { useReview, useSiblingRequests, useSuspensionRecord } from './useSuspensionClosureData.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 /** The notices SCR-109 hands over when it lands here. */
 const ARRIVAL_NOTICES: Record<string, TranslationKey> = {
@@ -94,7 +95,7 @@ type OpenDialog =
  * a suspension in effect, the resumption is a sub-flow of this page: its request is linked, or requested from here.
  */
 export function SuspensionDetailPage(): ReactElement | null {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   const { session } = useSession();
   const permissions = usePermissions();
   const { suspensionRequestId = '' } = useParams();
@@ -226,7 +227,7 @@ export function SuspensionDetailPage(): ReactElement | null {
               description:
                 project === null
                   ? t('suspensionClosure.projectUnreadable')
-                  : t('suspensionClosure.ofProject', { project: project.title.text }),
+                  : t('suspensionClosure.ofProject', { project: projectTitle(project, language) }),
             })}
       />
       <p>

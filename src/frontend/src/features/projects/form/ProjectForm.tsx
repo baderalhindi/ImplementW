@@ -309,6 +309,16 @@ export function ProjectForm({
           onChange={setter('title')}
           error={errorOf('title')}
         />
+        <TextField
+          label={t('projects.fields.titleEn')}
+          name="titleEn"
+          dir="ltr"
+          lang="en"
+          value={values.titleEn}
+          onChange={setter('titleEn')}
+          hint={t('projects.form.englishHint')}
+          error={errorOf('titleEn')}
+        />
         <TextAreaField
           label={t('projects.fields.description')}
           name="description"
@@ -317,6 +327,16 @@ export function ProjectForm({
           onChange={setter('description')}
           hint={needed('description')}
           error={errorOf('description')}
+        />
+        <TextAreaField
+          label={t('projects.fields.descriptionEn')}
+          name="descriptionEn"
+          dir="ltr"
+          lang="en"
+          maxLength={TEXT_LENGTH}
+          value={values.descriptionEn}
+          onChange={setter('descriptionEn')}
+          error={errorOf('descriptionEn')}
         />
         <div className="form__pair">
           <SelectField

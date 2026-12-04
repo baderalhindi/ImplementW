@@ -41,6 +41,7 @@ import {
 import { activityName, type ProjectBoard, type TaskLookups } from '../useTaskData.ts';
 
 import { type TaskDialog } from './taskDialog.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 interface TaskDetailDialogProps {
   taskId: string;
@@ -116,7 +117,7 @@ function TaskDetailBody({
   task: ApiResponse<ProjectTaskDetail>;
   reload: () => void;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const save = useSaveAction(taskProblemMessage);
   const [pending, setPending] = useState<InlineCommand | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -197,7 +198,7 @@ function TaskDetailBody({
 
       <dl className="details">
         <Detail term={t('tasks.table.project')}>
-          <span dir="auto">{project.title.text}</span>
+          <span dir="auto">{projectTitle(project, language)}</span>
         </Detail>
         {parentId !== null && (
           <Detail term={t('tasks.detail.parent')}>

@@ -1,7 +1,7 @@
 import { type ReactElement, type SyntheticEvent, useState } from 'react';
 
 import { useSaveAction } from '@/features/identity-access/forms.ts';
-import { useI18n } from '@/shared/i18n/i18n.ts';
+import { type Language, useI18n } from '@/shared/i18n/i18n.ts';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
 import { TextField } from '@/shared/ui/FormFields.tsx';
 import { FormAlert } from '@/shared/ui/States.tsx';
@@ -9,6 +9,7 @@ import { FormAlert } from '@/shared/ui/States.tsx';
 import { projectsApi } from '../api/projectsApi.ts';
 import { type ProjectDetail } from '../api/types.ts';
 import { projectProblemMessage } from '../problems.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 interface DeleteProjectDialogProps {
   open: boolean;
@@ -21,8 +22,8 @@ interface DeleteProjectDialogProps {
 }
 
 /** What the person types to confirm: the project's number, else (a draft has none) its title. */
-function confirmationText(project: ProjectDetail): string {
-  return project.formalProjectId ?? project.legacyReference ?? project.title.text;
+function confirmationText(project: ProjectDetail, language: Language): string {
+  return project.formalProjectId ?? project.legacyReference ?? projectTitle(project, language);
 }
 
 /**
@@ -50,10 +51,10 @@ function DeleteProjectBody({
   onDeleted,
   anyState,
 }: DeleteProjectDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const save = useSaveAction(projectProblemMessage);
   const [typed, setTyped] = useState('');
-  const expected = confirmationText(project);
+  const expected = confirmationText(project, language);
   const matches = typed.trim() === expected;
 
   const submit = async (event: SyntheticEvent) => {
@@ -70,7 +71,7 @@ function DeleteProjectBody({
   return (
     <form className="form" noValidate onSubmit={(event) => void submit(event)}>
       <p>
-        <strong dir="auto">{project.title.text}</strong>
+        <strong dir="auto">{projectTitle(project, language)}</strong>
         {(project.formalProjectId ?? project.legacyReference) != null && (
           <span className="details__aside" dir="ltr">
             {project.formalProjectId ?? project.legacyReference}
@@ -79,7 +80,7 @@ function DeleteProjectBody({
       </p>
       <p>
         {t(anyState ? 'projects.delete.anyBody' : 'projects.delete.body', {
-          title: project.title.text,
+          title: projectTitle(project, language),
         })}
       </p>
       <FormAlert message={save.formError} />

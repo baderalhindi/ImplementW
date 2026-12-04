@@ -19,6 +19,7 @@ import { type TaskAction, type TaskActionTarget } from '../dialogs/taskActions.t
 import { isOverdue } from '../presentation.ts';
 import { approvalProblemMessage } from '../problems.ts';
 import { useApprovalNames } from '../useApprovalNames.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 const DECISIONS: ApprovalDecision[] = ['approve', 'reject', 'return'];
 
@@ -28,7 +29,7 @@ const DECISIONS: ApprovalDecision[] = ['approve', 'reject', 'return'];
  * filtered or added here, so what an approver sees is what their scope allows.
  */
 export function ApprovalInboxPage(): ReactElement {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   const [params, setParams] = useSearchParams();
   const page = pageFrom(params);
   const load = useCallback(
@@ -108,7 +109,7 @@ export function ApprovalInboxPage(): ReactElement {
                   const project =
                     item.project == null
                       ? ''
-                      : ` ${[item.project.formalProjectId, item.project.title.text].filter((part) => part !== null).join(' ')}`;
+                      : ` ${[item.project.formalProjectId, projectTitle(item.project, language)].filter((part) => part !== null).join(' ')}`;
                   return (
                     <tr key={item.taskId}>
                       <SelectRowCell

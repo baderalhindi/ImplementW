@@ -54,6 +54,7 @@ import {
 import { editCloseoutCasePath, projectCloseoutPath } from './paths.ts';
 import { isForbidden, isStale, suspensionClosureProblemMessage } from './problems.ts';
 import { useCloseoutRecord, useProjectCloseout, useReview } from './useSuspensionClosureData.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 const ARRIVAL_NOTICES: Record<string, TranslationKey> = {
   saved: 'suspensionClosure.done.saved',
@@ -123,7 +124,7 @@ function CloseoutDetail({
   stage: CloseoutStage;
   caseId: string;
 }): ReactElement | null {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   const { session } = useSession();
   const permissions = usePermissions();
   const location = useLocation();
@@ -268,7 +269,7 @@ function CloseoutDetail({
               description:
                 project === null
                   ? t('suspensionClosure.projectUnreadable')
-                  : t('suspensionClosure.ofProject', { project: project.title.text }),
+                  : t('suspensionClosure.ofProject', { project: projectTitle(project, language) }),
             })}
       />
       <p>

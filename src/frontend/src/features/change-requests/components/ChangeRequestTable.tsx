@@ -14,6 +14,7 @@ import { type ChangeRequestEntry } from '../useChangeRequestData.ts';
 
 import { BandBadge, ChangeRequestStatusBadge } from './ChangeRequestBadges.tsx';
 import { sarWhole } from '@/shared/format/money.ts';
+import { projectTitle, projectTitleLanguage } from '@/features/projects/projectText.ts';
 
 /** The impacts a request states, in a line: "+12 days · SAR 60,000 · scope". */
 function ImpactSummary({ request }: { request: ChangeRequestDetail }): ReactElement {
@@ -50,7 +51,7 @@ export function ChangeRequestTable({
   showProject,
   caption,
 }: ChangeRequestTableProps): ReactElement {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   const selection = useRowSelection();
   return (
     <>
@@ -94,8 +95,8 @@ export function ChangeRequestTable({
               </td>
               {showProject && (
                 <td>
-                  <span lang={languageTag(project.title.language)} dir="auto">
-                    {project.title.text}
+                  <span lang={projectTitleLanguage(project, language)} dir="auto">
+                    {projectTitle(project, language)}
                   </span>
                 </td>
               )}

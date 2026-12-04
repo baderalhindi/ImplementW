@@ -12,6 +12,7 @@ import { type ConcernEntry, isOverdue, isReturned, isReviewDue } from '../concer
 import { concernPath } from '../paths.ts';
 
 import { ConcernStatusBadge, DueFlag, EscalatedFlag, SeverityBadge } from './ConcernBadges.tsx';
+import { projectTitle, projectTitleLanguage } from '@/features/projects/projectText.ts';
 
 interface ConcernTableProps {
   caption: string;
@@ -39,7 +40,7 @@ export function ConcernTable({
   itemLabel,
   personName,
 }: ConcernTableProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const selection = useRowSelection();
   return (
     <>
@@ -94,10 +95,10 @@ export function ConcernTable({
                   <td>
                     <Link
                       to={`/projects/${project.id}/issues-challenges`}
-                      lang={languageTag(project.title.language)}
+                      lang={projectTitleLanguage(project, language)}
                       dir="auto"
                     >
-                      {project.title.text}
+                      {projectTitle(project, language)}
                     </Link>
                   </td>
                 )}

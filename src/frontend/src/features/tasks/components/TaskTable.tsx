@@ -13,6 +13,7 @@ import { type ProjectTaskDetail } from '../api/types.ts';
 import { overdueDays, type TaskEntry } from '../taskRules.ts';
 
 import { OverdueFlag, PercentFigure, TaskStatusBadge } from './TaskBadges.tsx';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 interface TaskTableProps {
   caption: string;
@@ -46,7 +47,7 @@ export function TaskTable({
   aside,
   onOpen,
 }: TaskTableProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const personName = usePersonNames(entries.map((entry) => entry.task.assigneeUserId));
   const selection = useRowSelection();
 
@@ -121,7 +122,7 @@ export function TaskTable({
                 {showProject && (
                   <td>
                     <Link to={`/projects/${project.id}/tasks`} dir="auto">
-                      {project.title.text}
+                      {projectTitle(project, language)}
                     </Link>
                   </td>
                 )}

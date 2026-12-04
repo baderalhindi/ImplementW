@@ -18,6 +18,7 @@ import { readinessTone } from '../presentation.ts';
 import { type CloseoutEntry } from '../useSuspensionClosureData.ts';
 
 import { GovernedStatusBadge } from './GovernedState.tsx';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 const READINESS_STATUSES: ReadinessStatus[] = [
   'READY',
@@ -40,7 +41,7 @@ export function CloseoutRegisterView({
   showProject: boolean;
   caption: string;
 }): ReactElement {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   const [stage, setStage] = useState<CloseoutStage | ''>('');
   const [readiness, setReadiness] = useState<ReadinessStatus | ''>('');
   const selection = useRowSelection();
@@ -132,7 +133,7 @@ export function CloseoutRegisterView({
                 <tr key={closeoutCase.id} data-stage={entry.stage}>
                   <SelectRowCell
                     id={closeoutCase.id}
-                    name={`${stageName} — ${project.title.text}`}
+                    name={`${stageName} — ${projectTitle(project, language)}`}
                     selection={selection}
                   />
                   <td>
@@ -154,7 +155,7 @@ export function CloseoutRegisterView({
                   </td>
                   {showProject && (
                     <td>
-                      <span dir="auto">{project.title.text}</span>
+                      <span dir="auto">{projectTitle(project, language)}</span>
                     </td>
                   )}
                   {showProject && (

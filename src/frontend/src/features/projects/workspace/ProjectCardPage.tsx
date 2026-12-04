@@ -14,11 +14,11 @@ import { type ProjectDetail } from '../api/types.ts';
 import { Detail } from '../components/Detail.tsx';
 import { GapValue, OnPlanBadge } from '../components/FollowUpBadges.tsx';
 import { ProjectStatusBadge } from '../components/ProjectStatusBadge.tsx';
-import { languageTag } from '../presentation.ts';
 import { budgetWithheld } from '../registration.ts';
 import { projectProblemMessage } from '../problems.ts';
 import { useProjectLookups } from '../useProjectLookups.ts';
 import { sarWhole } from '@/shared/format/money.ts';
+import { projectTitle, projectTitleLanguage, textIn } from '@/features/projects/projectText.ts';
 
 /** One printable page of a project (the 5 Nov 2026 review §3 row 11), for whoever can read it; the budget restricted without FINANCIAL_VIEW_SENSITIVE. */
 export function ProjectCardPage(): ReactElement {
@@ -47,7 +47,7 @@ export function ProjectCardPage(): ReactElement {
 }
 
 function CardView({ project }: { project: ProjectDetail }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const lookups = useProjectLookups();
   const managerName = usePersonNames([project.projectManagerUserId]);
   const notAvailable = t('projects.followUp.notAvailable');
@@ -58,8 +58,8 @@ function CardView({ project }: { project: ProjectDetail }): ReactElement {
   return (
     <div className="print-card">
       <PageHeader
-        title={project.title.text}
-        titleLanguage={languageTag(project.title.language)}
+        title={projectTitle(project, language)}
+        titleLanguage={projectTitleLanguage(project, language)}
         description={project.formalProjectId ?? project.legacyReference ?? undefined}
         actions={
           <button
@@ -140,10 +140,14 @@ function CardView({ project }: { project: ProjectDetail }): ReactElement {
             : t('projects.followUp.daysValue', { days: indicators.daysRemaining })}
         </Detail>
         <Detail term={t('projects.followUp.obstacle')}>
-          <span dir="auto">{named(followUp?.currentObstacle?.text)}</span>
+          <span dir="auto">
+            {named(textIn(language, followUp?.currentObstacle, followUp?.currentObstacleEn))}
+          </span>
         </Detail>
         <Detail term={t('projects.followUp.actionDue')}>
-          <span dir="auto">{named(followUp?.nextAction?.text)}</span>
+          <span dir="auto">
+            {named(textIn(language, followUp?.nextAction, followUp?.nextActionEn))}
+          </span>
           {followUp?.nextActionOwner != null && (
             <span className="details__aside" dir="auto">
               {followUp.nextActionOwner}

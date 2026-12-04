@@ -37,6 +37,7 @@ import {
   toSuspensionRequest,
 } from './suspensionRules.ts';
 import { useSuspensionRecord } from './useSuspensionClosureData.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 /**
  * SCR-109 for a new request of the project named by `?projectId=`, of the type named by `?type=` (a suspension by
@@ -265,7 +266,7 @@ function SuspensionForm({ project, projectId, type, existing }: SuspensionFormPr
         description={
           project === null
             ? t('suspensionClosure.projectUnreadable')
-            : t('suspensionClosure.forProject', { project: project.title.text })
+            : t('suspensionClosure.forProject', { project: projectTitle(project, language) })
         }
       />
       <p>

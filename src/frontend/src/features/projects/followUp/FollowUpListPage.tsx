@@ -19,6 +19,7 @@ import { ProjectStatusBadge } from '../components/ProjectStatusBadge.tsx';
 import { projectProblemMessage } from '../problems.ts';
 import { useCarriedFilters } from '../register/carriedFilters.ts';
 import { useProjectLookups } from '../useProjectLookups.ts';
+import { projectTitle, textIn } from '@/features/projects/projectText.ts';
 
 function isReason(value: string | null): value is FollowUpReason {
   return FOLLOW_UP_REASONS.includes(value as FollowUpReason);
@@ -30,7 +31,7 @@ function isReason(value: string | null): value is FollowUpReason {
  * obstacle. The order and the reasons are the API's.
  */
 export function FollowUpListPage(): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { params, page, setFilter, setFilters, goToPage } = useListParams();
   const lookups = useProjectLookups();
   const reasonParam = params.get('reason');
@@ -160,12 +161,12 @@ export function FollowUpListPage(): ReactElement {
                   <tr key={item.projectId}>
                     <SelectRowCell
                       id={item.projectId}
-                      name={item.title.text}
+                      name={projectTitle(item, language)}
                       selection={selection}
                     />
                     <td>
                       <Link to={`/projects/${item.projectId}`} dir="auto">
-                        {item.title.text}
+                        {projectTitle(item, language)}
                       </Link>
                       <span className="cell__aside" dir="ltr">
                         {item.formalProjectId ?? item.legacyReference ?? ''}
@@ -190,8 +191,14 @@ export function FollowUpListPage(): ReactElement {
                     <td>
                       <GapValue points={item.indicators.gapPoints} />
                     </td>
-                    <td dir="auto">{item.currentObstacle?.text ?? t('common.values.none')}</td>
-                    <td dir="auto">{item.nextAction?.text ?? t('common.values.none')}</td>
+                    <td dir="auto">
+                      {textIn(language, item.currentObstacle, item.currentObstacleEn) ??
+                        t('common.values.none')}
+                    </td>
+                    <td dir="auto">
+                      {textIn(language, item.nextAction, item.nextActionEn) ??
+                        t('common.values.none')}
+                    </td>
                     <td dir="auto">{item.nextActionOwner ?? t('common.values.none')}</td>
                     <td>
                       {item.nextActionDueDate === null ? (

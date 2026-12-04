@@ -19,6 +19,7 @@ import {
 import { type SuspensionEntry } from '../useSuspensionClosureData.ts';
 
 import { GovernedStatusBadge } from './GovernedState.tsx';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 /**
  * SCR-108's views and table (WF-09 §13: Open requests, Approved pending activation, Active suspensions, Historical) with
@@ -33,7 +34,7 @@ export function SuspensionRegisterView({
   showProject: boolean;
   caption: string;
 }): ReactElement {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   const [view, setView] = useState<SuspensionView | ''>('');
   const [type, setType] = useState<SuspensionRequestType | ''>('');
   const selection = useRowSelection();
@@ -113,7 +114,7 @@ export function SuspensionRegisterView({
                 <tr key={request.id}>
                   <SelectRowCell
                     id={request.id}
-                    name={`${typeName} — ${project.title.text}`}
+                    name={`${typeName} — ${projectTitle(project, language)}`}
                     selection={selection}
                   />
                   <td>
@@ -126,7 +127,7 @@ export function SuspensionRegisterView({
                   </td>
                   {showProject && (
                     <td>
-                      <span dir="auto">{project.title.text}</span>
+                      <span dir="auto">{projectTitle(project, language)}</span>
                     </td>
                   )}
                   <td>

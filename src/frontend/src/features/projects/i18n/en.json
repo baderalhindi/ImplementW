@@ -67,8 +67,9 @@
     "fundingSource": "Funded from the strategy budget",
     "legacyReference": "Legacy reference",
     "followUpOwner": "Follow-up owner",
-    "titleEn": "English title",
-    "isStrategic": "Strategic project"
+    "titleEn": "Project name in English",
+    "isStrategic": "Strategic project",
+    "descriptionEn": "Description in English"
   },
   "filters": {
     "q": "Title or Formal Project ID",
@@ -150,7 +151,8 @@
     "projectManagerHint": "The R04 holder who will manage the project. Submitting the registration proposes them; AHDA can change the manager later.",
     "viaChangeRequest": "Approved: changes only through a change request.",
     "editReason": "Reason for the change",
-    "editReasonHint": "Recorded with the change, beside each field’s old and new value."
+    "editReasonHint": "Recorded with the change, beside each field’s old and new value.",
+    "englishHint": "Optional. Screens in English show it; without it they show the name above."
   },
   "workspace": {
     "revision": "Revision {revision}",
@@ -362,7 +364,9 @@
     "complianceNoRequests": "No update request is due yet",
     "complianceCounted": "{onTime} of {counted} update requests answered on time ({percent}%)",
     "complianceOverridden": "recorded by RPMO, overriding the calculation",
-    "complianceHint": "Leave blank to use the calculation from the entity’s on-time answers to update requests."
+    "complianceHint": "Leave blank to use the calculation from the entity’s on-time answers to update requests.",
+    "obstacleEn": "Current obstacle in English",
+    "nextActionEn": "Next action in English"
   },
   "followUpList": {
     "nav": "Follow-up list",
@@ -394,7 +398,6 @@
       "rows": "4. Check each row",
       "submit": "5. Submit the batch"
     },
-    "download": "Download template",
     "templateHint": "Its lists come from the platform's master data. Required columns are marked *.",
     "file": "Workbook (.xlsx, up to 10 MB and 1,500 rows)",
     "validate": "Validate",
@@ -526,7 +529,10 @@
       "mobileHint": "International format, for example +966501234567.",
       "nationalIdNote": "The administrator adds the National ID or Iqama number; it is not asked for here.",
       "send": "Send the request"
-    }
+    },
+    "downloadArabic": "Download the Arabic template",
+    "downloadEnglish": "Download the English template",
+    "templateLanguageHint": "Fill the Arabic template in Arabic and the English template in English. A project in both files gets both versions; screens show the one in the interface language, else the Arabic."
   },
   "card": {
     "open": "Project card for printing",

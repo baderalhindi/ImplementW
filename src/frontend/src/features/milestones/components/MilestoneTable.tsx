@@ -13,6 +13,7 @@ import { achievementState, type MilestoneEntry, overdueDays } from '../milestone
 
 import { AchievementBadge, MilestoneStatusBadge } from './MilestoneBadges.tsx';
 import { ReturnedReasonLine } from './ReturnedReason.tsx';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 interface MilestoneTableProps {
   caption: string;
@@ -40,7 +41,7 @@ export function MilestoneTable({
   categoryLabel,
   onOpen,
 }: MilestoneTableProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const selection = useRowSelection();
   const ids = entries.map(({ milestone }) => milestone.id);
   return (
@@ -102,7 +103,7 @@ export function MilestoneTable({
                 {showProject && (
                   <td>
                     <Link to={`/projects/${project.id}/milestones`} dir="auto">
-                      {project.title.text}
+                      {projectTitle(project, language)}
                     </Link>
                   </td>
                 )}

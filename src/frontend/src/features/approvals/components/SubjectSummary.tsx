@@ -2,11 +2,11 @@ import { type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { changeRequestPath } from '@/features/change-requests/paths.ts';
-import { languageTag } from '@/features/projects/presentation.ts';
 import { closeoutCasePath, suspensionRequestPath } from '@/features/suspension-closure/paths.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import { type ApprovalProjectName, type ApprovalSubject } from '../api/types.ts';
+import { projectTitle, projectTitleLanguage } from '@/features/projects/projectText.ts';
 
 /**
  * The source screen a subject opens, where its module has one readable without the project: WF-08's SCR-107, WF-09's
@@ -59,7 +59,7 @@ export function SubjectSummary({
   routingKey: string;
   project?: ApprovalProjectName | null | undefined;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const path = subjectPath(subject);
   // A kind of request the catalogue below does not name yet still reads, as its code rather than as nothing.
   const name = isRoutingKey(routingKey) ? t(`approvals.routing.${routingKey}`) : routingKey;
@@ -71,7 +71,9 @@ export function SubjectSummary({
           {project.formalProjectId !== null && (
             <span className="subject__formal-id">{project.formalProjectId}</span>
           )}
-          <span lang={languageTag(project.title.language)}>{project.title.text}</span>
+          <span lang={projectTitleLanguage(project, language)}>
+            {projectTitle(project, language)}
+          </span>
         </span>
       )}
       <span className="subject__meta">

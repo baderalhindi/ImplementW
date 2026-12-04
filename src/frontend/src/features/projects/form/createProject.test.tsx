@@ -151,9 +151,37 @@ describe('SCR-033 Create Project', () => {
       legacyReference: null,
       followUpOwnerUserId: null,
       proposedProjectManagerUserId: null,
+      titleEn: null,
+      descriptionEn: null,
     });
     // No Formal Project ID is ever sent: AHDA issues it (ADR-013).
     expect(request?.body).not.toHaveProperty('formalProjectId');
+  });
+
+  test('the English name and description are sent beside the name; Arabic letters in them are flagged (4 Dec 2026)', async () => {
+    const user = userEvent.setup();
+    const api = openCreate();
+    await fillRequired(user);
+    const englishName = screen.getByLabelText(en('projects.fields.titleEn'));
+    await user.type(englishName, 'طريق');
+    await user.click(createButton());
+    expect(englishName.getAttribute('aria-invalid')).toBe('true');
+    expect(api.requestsTo('POST', /^\/projects$/)).toHaveLength(0);
+
+    await user.clear(englishName);
+    await user.type(englishName, 'Coastal road');
+    await user.type(
+      screen.getByLabelText(en('projects.fields.descriptionEn')),
+      'Widening the coastal road',
+    );
+    await user.click(createButton());
+
+    expect(await screen.findByText(en('projects.done.created'))).toBeTruthy();
+    const [request] = api.requestsTo('POST', /^\/projects$/);
+    expect(request?.body).toMatchObject({
+      titleEn: 'Coastal road',
+      descriptionEn: 'Widening the coastal road',
+    });
   });
 
   test('a city is offered only within the chosen region, and a region change clears one outside it', async () => {

@@ -14,6 +14,7 @@ import { FollowUpDialog } from '../dialogs/FollowUpDialog.tsx';
 import { formatPoints } from '../presentation.ts';
 
 import { useWorkspace } from './workspaceContext.ts';
+import { textIn } from '@/features/projects/projectText.ts';
 
 /** The states from which RPMO keeps a project's follow-up: once it is approved, until it is closed. */
 const FOLLOWED_UP: ProjectDetail['status'][] = [
@@ -29,7 +30,7 @@ const FOLLOWED_UP: ProjectDetail['status'][] = [
  * updates it (PROJECT_FOLLOW_UP); everyone who sees the project reads it.
  */
 export function FollowUpPanel(): ReactElement | null {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   const { project, etag, access, user, lookups, reload, notify } = useWorkspace();
   const [editing, setEditing] = useState(false);
   const load = useCallback(
@@ -98,12 +99,12 @@ export function FollowUpPanel(): ReactElement | null {
           {percent(followUp?.declaredActualSpendPercent)}
         </Detail>
         <Detail term={t('projects.followUp.obstacle')}>
-          {followUp?.currentObstacle?.text ?? (
+          {textIn(language, followUp?.currentObstacle, followUp?.currentObstacleEn) ?? (
             <span className="value--unavailable">{t('common.values.none')}</span>
           )}
         </Detail>
         <Detail term={t('projects.followUp.nextAction')}>
-          {followUp?.nextAction?.text ?? (
+          {textIn(language, followUp?.nextAction, followUp?.nextActionEn) ?? (
             <span className="value--unavailable">{t('common.values.none')}</span>
           )}
           {followUp?.nextActionOwner !== null && followUp?.nextActionOwner !== undefined && (

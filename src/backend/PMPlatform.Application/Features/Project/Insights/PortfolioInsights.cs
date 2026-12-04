@@ -68,7 +68,7 @@ public sealed record PortfolioFollowUpReasons(int Stalled, int Suspended, int La
 
 public sealed record PortfolioTopProject(
     Guid ProjectId, string? FormalProjectId, string? LegacyReference, NarrativeText Title, Guid? PortfolioItemId, FollowUpReason Reason, NarrativeText? CurrentObstacle, NarrativeText? NextAction,
-    string? NextActionOwner, DateOnly? NextActionDueDate);
+    string? NextActionOwner, DateOnly? NextActionDueDate, string? TitleEn = null, string? CurrentObstacleEn = null, string? NextActionEn = null);
 
 /// <summary>
 /// What the Excel's dashboard answers (the 5 Nov 2026 review §3). A section is null when the caller holds no permission for it: permissions decide, never a role code. Averages are simple
@@ -89,7 +89,7 @@ public enum PortfolioCardDimension
 public sealed record PortfolioCardProject(
     Guid ProjectId, string? FormalProjectId, string? LegacyReference, NarrativeText Title, ProjectLifecycleState Status, Guid DepartmentId, Guid? ExternalEntityId, string? ValueSar,
     DateOnly? PlannedStartDate, DateOnly? PlannedEndDate, decimal? PlannedPercent, decimal? ActualPercent, decimal? GapPoints, OnPlanStatus? OnPlan, NarrativeText? CurrentObstacle, NarrativeText? NextAction,
-    string? NextActionOwner, DateOnly? NextActionDueDate);
+    string? NextActionOwner, DateOnly? NextActionDueDate, string? TitleEn = null, string? CurrentObstacleEn = null, string? NextActionEn = null);
 
 /// <summary>A printable portfolio, initiative or sector card (§3 row 11): a summary, then every project.</summary>
 public sealed record PortfolioCard(PortfolioCardDimension Dimension, Guid ItemId, PortfolioBreakdownRow Summary, IReadOnlyList<PortfolioCardProject> Projects);
@@ -141,7 +141,7 @@ internal sealed class PortfolioInsightsService(
                 .Take(TopCount)
                 .Select(r => new PortfolioTopProject(
                     r.Project.Id, r.Project.FormalProjectId, r.Project.LegacyReference, r.Project.Title, r.Project.StrategicPortfolioItemId, r.Indicators.FollowUpReasons[0], r.Project.CurrentObstacle,
-                    r.Project.NextAction, r.Project.NextActionOwner, r.Project.NextActionDueDate))],
+                    r.Project.NextAction, r.Project.NextActionOwner, r.Project.NextActionDueDate, r.Project.TitleEn, r.Project.CurrentObstacleEn, r.Project.NextActionEn))],
             status is null || stages is null ? null : ByCurrentStage(status, stages, amounts));
     }
 
@@ -168,7 +168,8 @@ internal sealed class PortfolioInsightsService(
             .Select(r => new PortfolioCardProject(
                 r.Project.Id, r.Project.FormalProjectId, r.Project.LegacyReference, r.Project.Title, r.Project.LifecycleState, r.Project.DepartmentId, r.Project.ExternalEntityId,
                 amounts ? Sar(r.Project.RegistrationBudgetSar) : null, r.Project.PlannedStartDate, r.Project.PlannedEndDate, r.Indicators.Progress?.PlannedPercent, r.Indicators.Progress?.ActualPercent,
-                r.Indicators.GapPoints, r.Indicators.OnPlan, r.Project.CurrentObstacle, r.Project.NextAction, r.Project.NextActionOwner, r.Project.NextActionDueDate))]);
+                r.Indicators.GapPoints, r.Indicators.OnPlan, r.Project.CurrentObstacle, r.Project.NextAction, r.Project.NextActionOwner, r.Project.NextActionDueDate,
+                r.Project.TitleEn, r.Project.CurrentObstacleEn, r.Project.NextActionEn))]);
     }
 
     private Task<IReadOnlyList<PortfolioProjectRow>> RowsAsync(RecordScope scope, PortfolioInsightFilters filters, CancellationToken cancellationToken) =>

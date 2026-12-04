@@ -31,6 +31,7 @@ import { type MilestoneLookups, useScheduleActivities } from '../useMilestoneDat
 
 import { type ClaimChanged, ClaimSummary, NewClaim, OpenRevision } from './ClaimSection.tsx';
 import { type MilestoneDialog } from './milestoneDialog.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 interface AchievementDialogProps {
   milestoneId: string;
@@ -110,7 +111,7 @@ function AchievementBody({
   onClose,
   onChanged,
 }: AchievementDialogProps & { record: MilestoneRecord; reload: () => void }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const activities = useScheduleActivities(project.id);
   const cancel = useSaveAction(milestoneProblemMessage);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -154,7 +155,7 @@ function AchievementBody({
 
       <dl className="details">
         <Detail term={t('milestones.table.project')}>
-          <span dir="auto">{project.title.text}</span>
+          <span dir="auto">{projectTitle(project, language)}</span>
         </Detail>
         <Detail term={t('milestones.fields.category')}>
           {lookups.itemLabel(milestone.milestoneCategoryItemId)}

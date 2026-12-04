@@ -93,6 +93,10 @@ export interface PortfolioTopProject {
   nextAction: NarrativeText | null;
   nextActionOwner: string | null;
   nextActionDueDate: string | null;
+  /** The English versions (4 Dec 2026); a screen in English shows them, else the texts. */
+  titleEn?: string | null;
+  currentObstacleEn?: string | null;
+  nextActionEn?: string | null;
 }
 
 export interface PortfolioInsights {
@@ -128,6 +132,10 @@ export interface PortfolioCardProject {
   nextAction: NarrativeText | null;
   nextActionOwner: string | null;
   nextActionDueDate: string | null;
+  /** The English versions (4 Dec 2026); a screen in English shows them, else the texts. */
+  titleEn?: string | null;
+  currentObstacleEn?: string | null;
+  nextActionEn?: string | null;
 }
 
 export interface PortfolioCard {

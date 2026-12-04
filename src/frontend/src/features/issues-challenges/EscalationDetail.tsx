@@ -25,6 +25,7 @@ import { concernPath } from './paths.ts';
 import { escalatedToRole } from './presentation.ts';
 import { concernProblemMessage } from './problems.ts';
 import { useConcernLookups, useEscalationRecord } from './useConcernData.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 /**
  * SCR-088 Escalation Detail: the escalation (number, status, addressee, reason, who raised it and when, how it ended
@@ -180,7 +181,7 @@ export function EscalationDetail(): ReactElement | null {
               {project === null ? (
                 t('issuesChallenges.escalationDetail.projectUnreadable')
               ) : (
-                <span dir="auto">{project.title.text}</span>
+                <span dir="auto">{projectTitle(project, language)}</span>
               )}
             </Detail>
             <Detail term={t('issuesChallenges.table.status')}>

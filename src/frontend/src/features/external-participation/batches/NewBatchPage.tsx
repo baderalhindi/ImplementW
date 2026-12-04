@@ -10,7 +10,6 @@ import { projectsApi } from '@/features/projects/api/projectsApi.ts';
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
 import { Detail } from '@/features/projects/components/Detail.tsx';
 import { ProjectStatusBadge } from '@/features/projects/components/ProjectStatusBadge.tsx';
-import { languageTag } from '@/features/projects/presentation.ts';
 import { ProjectFilters } from '@/features/projects/register/ProjectFilters.tsx';
 import { useProjectFilterValues } from '@/features/projects/register/projectFilterValues.ts';
 import { type ProjectLookups, useProjectLookups } from '@/features/projects/useProjectLookups.ts';
@@ -46,6 +45,7 @@ import {
   type RowIssue,
   rowIssueMessage,
 } from './batchRules.ts';
+import { projectTitle, projectTitleLanguage } from '@/features/projects/projectText.ts';
 
 /** `UpdateRequestBatchRequest.MaxInstructions`. */
 const INSTRUCTIONS_LENGTH = 4000;
@@ -240,10 +240,11 @@ export function NewBatchPage(): ReactElement | null {
 }
 
 function ProjectName({ project }: { project: ProjectSummary }): ReactElement {
+  const { language } = useI18n();
   return (
     <>
-      <span lang={languageTag(project.title.language)} dir="auto">
-        {project.title.text}
+      <span lang={projectTitleLanguage(project, language)} dir="auto">
+        {projectTitle(project, language)}
       </span>
       <span className="cell__aside" dir="ltr">
         {project.formalProjectId ?? project.legacyReference}
@@ -276,7 +277,7 @@ function ChooseProjects({
   onChange: (selected: ReadonlyMap<string, ProjectSummary>) => void;
   onNext: () => void;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { page, setFilter, setFilters, goToPage } = useListParams();
   const { q, status, departmentId, externalEntityId, itemFilters, itemKey } =
     useProjectFilterValues();
@@ -407,7 +408,7 @@ function ChooseProjects({
                       <td>
                         <input
                           type="checkbox"
-                          aria-label={project.title.text}
+                          aria-label={projectTitle(project, language)}
                           checked={selected.has(project.id)}
                           disabled={refused !== null}
                           onChange={(event) => {
@@ -492,7 +493,7 @@ function SetRequest({
   onBack: () => void;
   onNext: () => void;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const personName = usePersonNames(
     projects.flatMap((project) => [
       project.entityContactUserId ?? null,
@@ -650,7 +651,7 @@ function SetRequest({
                       )}
                       <PersonField
                         label={t('externalParticipation.batch.step2.responderFor', {
-                          project: project.title.text,
+                          project: projectTitle(project, language),
                         })}
                         name="responsibleUserId"
                         userType="ANY"
@@ -711,7 +712,7 @@ function SetRequest({
                   <button
                     type="button"
                     className="button button--quiet"
-                    aria-label={`${t('externalParticipation.batch.step2.remove')}: ${project.title.text}`}
+                    aria-label={`${t('externalParticipation.batch.step2.remove')}: ${projectTitle(project, language)}`}
                     onClick={() => {
                       onRemove(project.id);
                     }}
