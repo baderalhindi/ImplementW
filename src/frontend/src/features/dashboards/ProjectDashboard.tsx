@@ -4,6 +4,7 @@ import { isInternal } from '@/features/projects/access.ts';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
+import { RefreshIcon } from '@/shared/ui/ActionIcons.tsx';
 import { ErrorState, LoadingState } from '@/shared/ui/States.tsx';
 
 import { dashboardsApi } from './api/dashboardsApi.ts';
@@ -36,8 +37,14 @@ export function ProjectDashboard({
       <div className="section__header">
         <h2 id={headingId}>{view.data?.name[language] ?? t('dashboards.project.title')}</h2>
         {view.data !== undefined && (
-          <button type="button" className="button button--quiet" onClick={view.reload}>
-            {t('dashboards.actions.refresh')}
+          <button
+            type="button"
+            className="button button--icon"
+            aria-label={t('dashboards.actions.refresh')}
+            title={t('dashboards.actions.refresh')}
+            onClick={view.reload}
+          >
+            <RefreshIcon />
           </button>
         )}
       </div>

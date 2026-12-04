@@ -35,13 +35,19 @@ export interface CarriedFilters {
 
 /** The carried filters in the page's URL, with a chip naming each one in words. */
 export function useCarriedFilters(): CarriedFilters {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { params, setFilter } = useListParams();
   const lookups = useProjectLookups();
   const values = Object.fromEntries(
     CARRIED_FILTERS.map((name) => [name, params.get(name) ?? undefined]),
   ) as Record<CarriedFilter, string | undefined>;
-  const text = (name: CarriedFilter, value: string): string => {
+  const text = (name: CarriedFilter, value: string): string =>
+    value.includes(',')
+      ? new Intl.ListFormat(language, { type: 'disjunction' }).format(
+          value.split(',').map((one) => textOfOne(name, one)),
+        )
+      : textOfOne(name, value);
+  const textOfOne = (name: CarriedFilter, value: string): string => {
     switch (name) {
       case 'externalEntityId':
         return lookups.entityName(value) ?? value;

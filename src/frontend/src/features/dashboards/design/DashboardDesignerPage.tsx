@@ -11,10 +11,6 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
-import {
-  ConfirmDialog,
-  type Confirmation,
-} from '@/features/identity-access/components/ConfirmDialog.tsx';
 import { fieldMessage } from '@/features/identity-access/problems.ts';
 import { ApiError, type FieldIssue } from '@/shared/api/httpClient.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
@@ -49,17 +45,28 @@ import {
 } from './containers.ts';
 import {
   designApi,
+  type DesignPage,
+  type DesignView,
   type FieldDescriptor,
   type Visual,
   type VisualResult,
   type VisualType,
 } from './designApi.ts';
+import { MAX_PAGES, onPage, pageLabel, pageOf, pagesOf, withoutPage, withPage } from './pages.ts';
+import { PageTabs } from './PageTabs.tsx';
 import { sourceOf } from './recordSources.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
+import {
+  ConfirmDialog,
+  type Confirmation,
+} from '@/features/identity-access/components/ConfirmDialog.tsx';
+
+import { DonutSizesProvider } from '../components/DonutSizes.tsx';
+import { useDesignMode } from './useDesignMode.ts';
 import { lineStart, normalized } from './fields.ts';
 import { hiddenColumnsOf } from './sectionColumns.ts';
 import { SectionBody } from './SectionBody.tsx';
-import { sectionShown, type SectionSources } from './sections.ts';
+import { drawsDonutWidget, sectionShown, type SectionSources } from './sections.ts';
 import {
   frameOf,
   isTextBox,
@@ -92,14 +99,19 @@ import {
   rowsOf,
   settled,
   shiftedTogether,
+  shownTitle,
   tenth,
   VISUAL_TYPES,
+  visualName,
 } from './visuals.ts';
 
 const NO_FILTERS: PortfolioFilters = {};
 
 /** The gallery's tiles before Container: the chart types, then a new map (each time) and a text box. */
 const GALLERY_TYPES: readonly VisualType[] = [...VISUAL_TYPES, 'MAP', 'TEXT'];
+
+/** The canvas, which the page tabs show a page of. */
+const PAGE_PANEL_ID = 'designer-page';
 
 /** Rows of empty grid under the lowest visual, so a visual can be dragged below the others. */
 const SPARE_ROWS = 4;
@@ -163,6 +175,8 @@ function withoutFigures(visual: VisualResult): Visual {
   return normalized({
     title: visual.title,
     visualType: visual.visualType,
+    // The page a top-level visual is on (1 Dec 2026 pages); a child has none.
+    ...(visual.page === undefined || visual.page === null ? {} : { page: visual.page }),
     source: visual.source,
     measures: visual.measures,
     groupBy: visual.groupBy,
@@ -182,6 +196,7 @@ function withoutFigures(visual: VisualResult): Visual {
     hiddenColumns: visual.hiddenColumns,
     columns: visual.columns,
     showTotals: visual.showTotals,
+    showLegend: visual.showLegend,
     text: visual.text,
     map: visual.map,
     ...(visual.children === undefined || visual.children === null
@@ -268,8 +283,27 @@ function withoutVisuals(all: Draft[], keys: readonly string[], keepVisuals: bool
 export function DashboardDesignerPage(): ReactElement {
   const { t, language } = useI18n();
   const [saved, setSaved] = useState<Visual[] | null>(null);
-  const [visuals, setVisuals] = useState<Draft[]>([]);
+  // The whole design, every page's visuals (1 Dec 2026 pages); the canvas shows and changes the current page's (`visuals`, `setVisuals`).
+  const [design, setDesign] = useState<Draft[]>([]);
+  const [pages, setPages] = useState<DesignPage[]>(pagesOf({}));
+  const [savedPages, setSavedPages] = useState<DesignPage[]>(pagesOf({}));
+  /** The page on the canvas, from 1. */
+  const [page, setPage] = useState(1);
+  /** The page the dialog asks about deleting; null when none. */
+  const [deletingPage, setDeletingPage] = useState<number | null>(null);
+  const visuals = onPage(design, page);
+  /** Changes the current page's visuals (as the canvas did the whole design before pages), the other pages' kept as they are. */
+  const setVisuals = (next: Draft[] | ((all: Draft[]) => Draft[])) => {
+    setDesign((all) =>
+      withPage(all, page, typeof next === 'function' ? next(onPage(all, page)) : next),
+    );
+  };
   const [isStandard, setIsStandard] = useState(true);
+  // A design per user (2 Dec 2026): who may only design for themselves saves their own, and may go back to the shared one.
+  const own = useDesignMode() === 'own';
+  const [isPersonal, setIsPersonal] = useState(false);
+  /** The "Use the shared design" confirmation, while it is asked. */
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [figures, setFigures] = useState<ReadonlyMap<string, VisualResult>>(new Map());
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -295,7 +329,6 @@ export function DashboardDesignerPage(): ReactElement {
   const [guides, setGuides] = useState<Guide[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [placeProblem, setPlaceProblem] = useState<string | null>(null);
   /** The visuals being removed while the dialog asks whether the visuals in the containers among them go too, or stay; empty when none. */
   const [removingKeys, setRemovingKeys] = useState<readonly string[]>([]);
@@ -315,7 +348,7 @@ export function DashboardDesignerPage(): ReactElement {
   // The risk fields (record sources, 20 Nov 2026) are read once a visual counts risks or the Source select is opened, and the risk matrix that
   // names their ratings and levels with them.
   const [risksAsked, setRisksAsked] = useState(false);
-  const risksWanted = risksAsked || countsRisks(visuals);
+  const risksWanted = risksAsked || countsRisks(design);
   const riskFields = useApiResource(
     useCallback(
       (signal: AbortSignal) =>
@@ -337,21 +370,28 @@ export function DashboardDesignerPage(): ReactElement {
     showsCompletion,
   };
 
-  /** Puts a loaded design in the designer, each visual where it was placed. */
-  const adopt = useCallback((loaded: VisualResult[]) => {
-    // Keyed in the order read, so each key takes its own figures, then in reading order.
-    const read = loaded.map((visual) => keyed(withoutFigures(visual)));
-    const drafts = nestedReadingOrder(read);
-    setVisuals(drafts);
+  /** Puts a loaded design in the designer, each visual where it was placed, on its page. */
+  const adopt = useCallback((loaded: DesignView) => {
+    // Keyed in the order read, so each key takes its own figures, then in reading order, page by page.
+    const read = loaded.visuals.map((visual) => keyed(withoutFigures(visual)));
+    const drafts = nestedReadingOrder(read)
+      .map((draft) => ({ ...draft, page: pageOf(draft) }))
+      .sort((a, b) => pageOf(a) - pageOf(b));
+    const readPages = pagesOf(loaded);
+    setDesign(drafts);
     setSaved(plain(drafts));
-    setFigures(figuresByKey(read, loaded));
+    setPages(readPages);
+    setSavedPages(readPages);
+    setPage((shown) => Math.min(shown, readPages.length));
+    setFigures(figuresByKey(read, loaded.visuals));
   }, []);
 
   const load = useCallback(() => {
     designApi.get({}).then(
       (design) => {
-        adopt(design.visuals);
+        adopt(design);
         setIsStandard(design.isStandard);
+        setIsPersonal(design.isPersonal === true);
         setSelectedKey(null);
         setLoadError(null);
       },
@@ -366,13 +406,13 @@ export function DashboardDesignerPage(): ReactElement {
   // The figures follow the design: a short while after the last change, the API calculates the design as it stands, unsaved.
   // A text box whose words would be refused is left out (it has no figures), so the rest is still calculated.
   useEffect(() => {
-    const sent = withoutRefusedText(visuals);
+    const sent = withoutRefusedText(design);
     if (saved === null || sent.length === 0) {
       return undefined;
     }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      designApi.preview(plain(sent), controller.signal).then(
+      designApi.preview({ pages, visuals: plain(sent) }, controller.signal).then(
         (design) => {
           setFigures(figuresByKey(sent, design.visuals));
           setPreviewError(null);
@@ -390,7 +430,7 @@ export function DashboardDesignerPage(): ReactElement {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [visuals, saved, t]);
+  }, [design, pages, saved, t]);
 
   // A design with all the widgets in one section (the standard one, or one saved before 19 Nov 2026) becomes one visual per widget once the
   // dashboard's view says which widgets there are: an unsaved change, as any other, until it is saved. A discard goes back to the design as
@@ -456,7 +496,8 @@ export function DashboardDesignerPage(): ReactElement {
     return <LoadingState />;
   }
 
-  const dirty = !sameDesign(plain(visuals), saved);
+  const dirty =
+    !sameDesign(plain(design), saved) || JSON.stringify(pages) !== JSON.stringify(savedPages);
   const pathOf = (all: Draft[], key: string | null): VisualPath | null =>
     key === null ? null : pathWhere(all, (visual) => visual.key === key);
   const selected = pathOf(visuals, selectedKey);
@@ -468,6 +509,37 @@ export function DashboardDesignerPage(): ReactElement {
     removingKeys.length === 1
       ? visuals.find((visual) => visual.key === removingKeys[0])
       : undefined;
+
+  /** Shows page `number` on the canvas, nothing selected on it. */
+  const showPage = (number: number) => {
+    if (number !== page) {
+      setPage(number);
+      setSelectedKeys([]);
+      setPlaceProblem(null);
+    }
+  };
+  /** A new unnamed page after the others, shown empty (at most `MAX_PAGES`). */
+  const addPage = (name: DesignPage['name']) => {
+    if (pages.length >= MAX_PAGES) {
+      return;
+    }
+    setPages((all) => [...all, { name }]);
+    setPage(pages.length + 1);
+    setSelectedKeys([]);
+    setPlaceProblem(null);
+  };
+  const renamePage = (number: number, name: DesignPage['name']) => {
+    setPages((all) => all.map((one, index) => (index === number - 1 ? { name } : one)));
+  };
+  /** Deletes the page the dialog asked about, its visuals with it; the pages after it move up one. */
+  const deletePage = (number: number) => {
+    setDesign((all) => withoutPage(all, number));
+    setPages((all) => all.filter((_, index) => index !== number - 1));
+    setPage(Math.max(1, Math.min(number, pages.length - 1)));
+    setSelectedKeys([]);
+    setDeletingPage(null);
+  };
+  const deleting = deletingPage === null ? undefined : pages[deletingPage - 1];
 
   /**
    * Adds the visual `key` to the selection, or takes it out (Ctrl, ⌘ or Shift on its bar). Only visuals on the dashboard are selected together;
@@ -522,7 +594,7 @@ export function DashboardDesignerPage(): ReactElement {
    * selected; what it now covers moves down. Refused when the design would hold more visuals than it may.
    */
   const replace = (key: string, next: Visual) => {
-    if (visualCount(visuals) - 1 + visualCount([next]) > MAX_VISUALS) {
+    if (visualCount(design) - 1 + visualCount([next]) > MAX_VISUALS) {
       setPlaceProblem(t('dashboards.designer.noRoom'));
       return;
     }
@@ -538,7 +610,7 @@ export function DashboardDesignerPage(): ReactElement {
   };
 
   const append = (visual: Visual | null) => {
-    if (visual === null || visualCount(visuals) >= MAX_VISUALS) {
+    if (visual === null || visualCount(design) >= MAX_VISUALS) {
       setPlaceProblem(t('dashboards.designer.noRoom'));
       return;
     }
@@ -553,7 +625,7 @@ export function DashboardDesignerPage(): ReactElement {
   };
 
   // The view's widgets no visual draws: each can be placed again from the gallery.
-  const unplaced = view.data === undefined ? [] : unplacedWidgets(visuals, view.data.widgets);
+  const unplaced = view.data === undefined ? [] : unplacedWidgets(design, view.data.widgets);
 
   /** Removes the visuals the dialog asked about, the visuals in their containers with them or kept on the dashboard. */
   const removeAsked = (keepVisuals: boolean) => {
@@ -1016,13 +1088,18 @@ export function DashboardDesignerPage(): ReactElement {
     setBusy(true);
     setNotice(null);
     try {
-      const design = await designApi.save(plain(visuals));
-      adopt(design.visuals);
+      const input = { pages, visuals: plain(design) };
+      const written = own ? await designApi.saveMine(input) : await designApi.save(input);
+      adopt(written);
       setIsStandard(false);
-      setNotice({ tone: 'success', message: t('dashboards.designer.saved') });
+      setIsPersonal(own);
+      setNotice({
+        tone: 'success',
+        message: t(own ? 'dashboards.designer.savedOwn' : 'dashboards.designer.saved'),
+      });
     } catch (error) {
       setPreviewError(dashboardProblemMessage(error, t));
-      setRefusal(error instanceof ApiError ? { sent: visuals, issues: error.fieldIssues } : null);
+      setRefusal(error instanceof ApiError ? { sent: design, issues: error.fieldIssues } : null);
     } finally {
       setBusy(false);
     }
@@ -1044,7 +1121,8 @@ export function DashboardDesignerPage(): ReactElement {
 
   /** A visual's bar: the whole bar drags it, as its handle does; the keyboard moves it on the handle. Its pencil opens its settings. */
   const renderBar = (visual: Draft, className: string, titleClass: string) => {
-    const title = visual.title[language];
+    const title = visualName(visual, language);
+    const shown = shownTitle(visual, language);
     const isSelected = visual.key === selectedKey;
     return (
       <div
@@ -1074,7 +1152,10 @@ export function DashboardDesignerPage(): ReactElement {
         >
           <span aria-hidden="true">⠿</span>
         </button>
-        <h3 className={titleClass}>{title}</h3>
+        {/* A visual with no title says so in the designer only, muted; the dashboard draws no title for it. */}
+        <h3 className={shown === '' ? `${titleClass} designer__untitled` : titleClass}>
+          {shown === '' ? t('dashboards.designer.untitled') : shown}
+        </h3>
         <button
           type="button"
           className="designer__handle designer__edit"
@@ -1094,7 +1175,7 @@ export function DashboardDesignerPage(): ReactElement {
   };
 
   const renderResizeHandle = (visual: Draft) => {
-    const title = visual.title[language];
+    const title = visualName(visual, language);
     return (
       <button
         type="button"
@@ -1145,7 +1226,7 @@ export function DashboardDesignerPage(): ReactElement {
         key={visual.key}
         className={`${classOf('widget visual designer__visual', visual)}${frame.className}`}
         style={{ ...place, ...frame.style }}
-        aria-label={visual.title[language]}
+        aria-label={visualName(visual, language)}
         data-visual-key={visual.key}
         aria-current={visual.key === selectedKey ? 'true' : undefined}
         data-visual={visual.visualType}
@@ -1156,7 +1237,8 @@ export function DashboardDesignerPage(): ReactElement {
         {renderBar(visual, 'designer__visual-bar', 'widget__title')}
         <VisualBodyBox
           visual={visual}
-          label={visual.title[language]}
+          label={visualName(visual, language)}
+          {...(drawsDonutWidget(visual, sources.view) ? { fitted: false } : {})}
           className={
             isTextBox(visual)
               ? 'visual__body visual__body--text'
@@ -1180,6 +1262,7 @@ export function DashboardDesignerPage(): ReactElement {
               section={visual.section}
               widgetCode={visual.widgetCode}
               hidden={hiddenColumnsOf(visual)}
+              legend={visual.showLegend !== false}
               sources={sources}
             />
           ) : (
@@ -1204,7 +1287,7 @@ export function DashboardDesignerPage(): ReactElement {
             : ''
         }`}
         style={gridPlace(container)}
-        aria-label={container.title[language]}
+        aria-label={visualName(container, language)}
         data-visual-key={container.key}
         aria-current={container.key === selectedKey ? 'true' : undefined}
         data-visual="CONTAINER"
@@ -1260,323 +1343,387 @@ export function DashboardDesignerPage(): ReactElement {
 
   return (
     <RiskMatrixContext value={riskMatrix}>
-      <div className="designer">
-        {ghost !== null && (
-          <div
-            className="designer__ghost"
-            aria-hidden="true"
-            style={{ left: ghost.x, top: ghost.y }}
-          >
-            {ghost.label}
-          </div>
-        )}
-        <PageHeader
-          title={t('dashboards.designer.title')}
-          description={t('dashboards.designer.intro')}
-          actions={
-            <>
-              <Link className="button button--quiet" to={PORTFOLIO_DASHBOARD_PATH}>
-                {t('dashboards.designer.viewDashboard')}
-              </Link>
-              <button
-                type="button"
-                className="button"
-                disabled={busy || isStandard}
-                onClick={() => {
-                  setConfirmation({
-                    title: t('dashboards.designer.reset'),
-                    body: t('dashboards.designer.resetConfirm'),
-                    confirmLabel: t('dashboards.designer.reset'),
-                    destructive: true,
-                    action: designApi.reset,
-                    describeProblem: dashboardProblemMessage,
-                  });
-                }}
-              >
-                {t('dashboards.designer.reset')}
-              </button>
-              <button
-                type="button"
-                className="button"
-                disabled={busy || !dirty}
-                onClick={() => {
-                  relayout(() => saved.map(keyed));
-                  setSelectedKey(null);
-                  setPlaceProblem(null);
-                }}
-              >
-                {t('dashboards.designer.discard')}
-              </button>
-              <button
-                type="button"
-                className="button button--primary"
-                disabled={busy || !dirty || visuals.length === 0}
-                onClick={() => {
-                  void save();
-                }}
-              >
-                {t('dashboards.designer.save')}
-              </button>
-            </>
-          }
-        />
-        <PageNotice notice={notice} />
-        <p className="designer__status" role="status">
-          {dirty
-            ? t('dashboards.designer.unsaved')
-            : isStandard
-              ? t('dashboards.designer.standard')
-              : t('dashboards.designer.savedState')}
-        </p>
-        <FormAlert message={previewError ?? placeProblem} />
-        <div className="designer__workspace">
-          <div className="designer__canvas-frame">
-            <h2 className="visually-hidden">{t('dashboards.designer.canvasLabel')}</h2>
-            {visuals.length === 0 ? (
-              <p className="state">{t('dashboards.designer.empty')}</p>
-            ) : null}
+      <DonutSizesProvider>
+        <div className="designer">
+          {ghost !== null && (
             <div
-              ref={canvas}
-              className="visual-grid designer__canvas"
-              style={gridRows(Math.ceil(rowsOf(visuals)) + SPARE_ROWS)}
-              onPointerDown={startBoxSelection}
+              className="designer__ghost"
+              aria-hidden="true"
+              style={{ left: ghost.x, top: ghost.y }}
             >
-              {visuals.map((visual) =>
-                isContainer(visual)
-                  ? renderContainer(visual)
-                  : renderVisual(visual, gridPlace(visual)),
-              )}
-              {draggingKey !== null &&
-                guides.map((guide) => (
+              {ghost.label}
+            </div>
+          )}
+          <PageHeader
+            title={t('dashboards.designer.title')}
+            description={t(own ? 'dashboards.designer.introOwn' : 'dashboards.designer.intro')}
+            actions={
+              <>
+                <Link className="button button--quiet" to={PORTFOLIO_DASHBOARD_PATH}>
+                  {t('dashboards.designer.viewDashboard')}
+                </Link>
+                {own && isPersonal && (
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmation({
+                        title: t('dashboards.designer.useShared'),
+                        body: t('dashboards.designer.useSharedConfirm'),
+                        confirmLabel: t('dashboards.designer.useShared'),
+                        destructive: true,
+                        action: designApi.removeMine,
+                        describeProblem: dashboardProblemMessage,
+                      });
+                    }}
+                  >
+                    {t('dashboards.designer.useShared')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy || !dirty}
+                  onClick={() => {
+                    setDesign(saved.map(keyed));
+                    setPages(savedPages);
+                    setPage((shown) => Math.min(shown, savedPages.length));
+                    setSelectedKey(null);
+                    setPlaceProblem(null);
+                  }}
+                >
+                  {t('dashboards.designer.discard')}
+                </button>
+                <button
+                  type="button"
+                  className="button button--primary"
+                  disabled={busy || !dirty || design.length === 0}
+                  onClick={() => {
+                    void save();
+                  }}
+                >
+                  {t(own ? 'dashboards.designer.saveOwn' : 'dashboards.designer.save')}
+                </button>
+              </>
+            }
+          />
+          <PageNotice notice={notice} />
+          <p className="designer__status" role="status">
+            {dirty
+              ? t('dashboards.designer.unsaved')
+              : own
+                ? t(isPersonal ? 'dashboards.designer.ownState' : 'dashboards.designer.sharedState')
+                : isStandard
+                  ? t('dashboards.designer.standard')
+                  : t('dashboards.designer.savedState')}
+          </p>
+          <FormAlert message={previewError ?? placeProblem} />
+          <PageTabs
+            pages={pages}
+            current={page}
+            onSelect={showPage}
+            panelId={PAGE_PANEL_ID}
+            editing={{ onAdd: addPage, onRename: renamePage, onDelete: setDeletingPage }}
+          />
+          <div className="designer__workspace">
+            <div
+              className="designer__canvas-frame"
+              id={PAGE_PANEL_ID}
+              role="tabpanel"
+              aria-labelledby={`${PAGE_PANEL_ID}-tab-${String(page)}`}
+            >
+              <h2 className="visually-hidden">{t('dashboards.designer.canvasLabel')}</h2>
+              {visuals.length === 0 ? (
+                <p className="state">{t('dashboards.designer.empty')}</p>
+              ) : null}
+              <div
+                ref={canvas}
+                className="visual-grid designer__canvas"
+                style={gridRows(Math.ceil(rowsOf(visuals)) + SPARE_ROWS)}
+                onPointerDown={startBoxSelection}
+              >
+                {visuals.map((visual) =>
+                  isContainer(visual)
+                    ? renderContainer(visual)
+                    : renderVisual(visual, gridPlace(visual)),
+                )}
+                {draggingKey !== null &&
+                  guides.map((guide) => (
+                    <span
+                      key={`${guide.axis}-${String(guide.at)}`}
+                      className={`designer__guide designer__guide--${guide.axis} designer__guide--${guide.line}`}
+                      style={{ '--guide-at': String(guide.at) } as CSSProperties}
+                      aria-hidden="true"
+                    />
+                  ))}
+                {marquee !== null && (
                   <span
-                    key={`${guide.axis}-${String(guide.at)}`}
-                    className={`designer__guide designer__guide--${guide.axis} designer__guide--${guide.line}`}
-                    style={{ '--guide-at': String(guide.at) } as CSSProperties}
+                    className="designer__marquee"
+                    style={{
+                      left: marquee.left,
+                      top: marquee.top,
+                      width: marquee.width,
+                      height: marquee.height,
+                    }}
                     aria-hidden="true"
                   />
-                ))}
-              {marquee !== null && (
-                <span
-                  className="designer__marquee"
-                  style={{
-                    left: marquee.left,
-                    top: marquee.top,
-                    width: marquee.width,
-                    height: marquee.height,
-                  }}
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-          </div>
-          <aside className="designer__pane">
-            <section className="designer__gallery" aria-labelledby="designer-gallery">
-              <div className="designer__heading-row">
-                <h2 id="designer-gallery" className="designer__heading">
-                  {t('dashboards.designer.gallery')}
-                </h2>
-                <HelpTip label={t('dashboards.designer.gallery')} align="end">
-                  {t('dashboards.designer.keyboardHint')}
-                </HelpTip>
+                )}
               </div>
-              <p className="designer__hint">{t('dashboards.designer.galleryHint')}</p>
-              <ul className="designer__types">
-                {GALLERY_TYPES.map((type) => (
-                  <li key={type}>
+            </div>
+            <aside className="designer__pane">
+              <section className="designer__gallery" aria-labelledby="designer-gallery">
+                <div className="designer__heading-row">
+                  <h2 id="designer-gallery" className="designer__heading">
+                    {t('dashboards.designer.gallery')}
+                  </h2>
+                  <HelpTip label={t('dashboards.designer.gallery')} align="end">
+                    {t('dashboards.designer.keyboardHint')}
+                  </HelpTip>
+                </div>
+                <p className="designer__hint">{t('dashboards.designer.galleryHint')}</p>
+                <ul className="designer__types">
+                  {GALLERY_TYPES.map((type) => (
+                    <li key={type}>
+                      <button
+                        type="button"
+                        className="designer__type"
+                        // A line draws fields only: it waits for the catalogue to give it one.
+                        disabled={type === 'LINE' && lineStart(fields.data ?? []) === null}
+                        onPointerDown={(event) => {
+                          startGalleryDrag(event, t(`dashboards.designer.type.${type}`), () =>
+                            newVisual(type, visuals, fields.data ?? []),
+                          );
+                        }}
+                        onClick={() => {
+                          clickedTile(() => {
+                            add(type);
+                          });
+                        }}
+                      >
+                        <VisualIcon type={type} />
+                        <span className="designer__type-name">
+                          {t(`dashboards.designer.type.${type}`)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                  <li>
                     <button
                       type="button"
                       className="designer__type"
-                      // A line draws fields only: it waits for the catalogue to give it one.
-                      disabled={type === 'LINE' && lineStart(fields.data ?? []) === null}
                       onPointerDown={(event) => {
-                        startGalleryDrag(event, t(`dashboards.designer.type.${type}`), () =>
-                          newVisual(type, visuals, fields.data ?? []),
+                        startGalleryDrag(event, t('dashboards.designer.type.CONTAINER'), () =>
+                          newContainer(visuals),
                         );
                       }}
                       onClick={() => {
                         clickedTile(() => {
-                          add(type);
+                          append(newContainer(visuals));
                         });
                       }}
                     >
-                      <VisualIcon type={type} />
+                      <VisualIcon type="CONTAINER" />
                       <span className="designer__type-name">
-                        {t(`dashboards.designer.type.${type}`)}
+                        {t('dashboards.designer.type.CONTAINER')}
                       </span>
                     </button>
                   </li>
-                ))}
-                <li>
-                  <button
-                    type="button"
-                    className="designer__type"
-                    onPointerDown={(event) => {
-                      startGalleryDrag(event, t('dashboards.designer.type.CONTAINER'), () =>
-                        newContainer(visuals),
-                      );
+                </ul>
+                {unplaced.length > 0 && (
+                  <section className="designer__widgets" aria-labelledby="designer-widgets">
+                    <h3 id="designer-widgets" className="designer__subheading">
+                      {t('dashboards.designer.widgets')}
+                    </h3>
+                    <ul className="designer__widget-list">
+                      {unplaced.map((widget) => (
+                        <li key={widget.code}>
+                          <button
+                            type="button"
+                            className="designer__widget-tile"
+                            aria-label={t('dashboards.designer.addWidget', {
+                              title: widget.title[language],
+                            })}
+                            onPointerDown={(event) => {
+                              startGalleryDrag(event, widget.title[language], () =>
+                                newWidgetVisual(widget, visuals),
+                              );
+                            }}
+                            onClick={() => {
+                              clickedTile(() => {
+                                append(newWidgetVisual(widget, visuals));
+                              });
+                            }}
+                          >
+                            <span className="designer__widget-name">{widget.title[language]}</span>
+                            <span className="designer__widget-add" aria-hidden="true">
+                              {t('dashboards.designer.add')}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+              </section>
+              <section className="designer__settings" aria-labelledby="designer-settings">
+                <h2 id="designer-settings" className="designer__heading">
+                  {t('dashboards.designer.properties')}
+                </h2>
+                {selectedKeys.length > 1 ? (
+                  <>
+                    <p className="designer__hint" role="status">
+                      {t('dashboards.designer.severalSelected', { count: selectedKeys.length })}
+                    </p>
+                    <button
+                      type="button"
+                      className="button button--danger"
+                      onClick={() => {
+                        removeVisuals(selectedKeys);
+                      }}
+                    >
+                      {t('dashboards.designer.removeSelected', { count: selectedKeys.length })}
+                    </button>
+                  </>
+                ) : current === undefined ? (
+                  <p className="designer__hint">{t('dashboards.designer.selectHint')}</p>
+                ) : (
+                  <VisualSettings
+                    key={current.key}
+                    visual={current}
+                    fields={fieldsOf(current)}
+                    projectFields={fields.data ?? []}
+                    onSourceOpen={askForRisks}
+                    bounds={boundsOf(current)}
+                    textRefused={textRefusedOf(current.key)}
+                    drawsDonut={drawsDonutWidget(current, sources.view)}
+                    onChange={(next) => {
+                      place(current.key, next);
                     }}
-                    onClick={() => {
-                      clickedTile(() => {
-                        append(newContainer(visuals));
-                      });
+                    onReplace={
+                      visuals.some((visual) => visual.key === current.key)
+                        ? (next) => {
+                            replace(current.key, next);
+                          }
+                        : undefined
+                    }
+                    onDuplicate={() => {
+                      duplicate(current);
                     }}
-                  >
-                    <VisualIcon type="CONTAINER" />
-                    <span className="designer__type-name">
-                      {t('dashboards.designer.type.CONTAINER')}
-                    </span>
-                  </button>
-                </li>
-              </ul>
-              {unplaced.length > 0 && (
-                <section className="designer__widgets" aria-labelledby="designer-widgets">
-                  <h3 id="designer-widgets" className="designer__subheading">
-                    {t('dashboards.designer.widgets')}
-                  </h3>
-                  <ul className="designer__widget-list">
-                    {unplaced.map((widget) => (
-                      <li key={widget.code}>
-                        <button
-                          type="button"
-                          className="designer__widget-tile"
-                          aria-label={t('dashboards.designer.addWidget', {
-                            title: widget.title[language],
-                          })}
-                          onPointerDown={(event) => {
-                            startGalleryDrag(event, widget.title[language], () =>
-                              newWidgetVisual(widget, visuals),
-                            );
-                          }}
-                          onClick={() => {
-                            clickedTile(() => {
-                              append(newWidgetVisual(widget, visuals));
-                            });
-                          }}
-                        >
-                          <span className="designer__widget-name">{widget.title[language]}</span>
-                          <span className="designer__widget-add" aria-hidden="true">
-                            {t('dashboards.designer.add')}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </section>
-            <section className="designer__settings" aria-labelledby="designer-settings">
-              <h2 id="designer-settings" className="designer__heading">
-                {t('dashboards.designer.properties')}
-              </h2>
-              {selectedKeys.length > 1 ? (
-                <>
-                  <p className="designer__hint" role="status">
-                    {t('dashboards.designer.severalSelected', { count: selectedKeys.length })}
-                  </p>
-                  <button
-                    type="button"
-                    className="button button--danger"
-                    onClick={() => {
-                      removeVisuals(selectedKeys);
+                    onRemove={() => {
+                      removeVisuals([current.key]);
                     }}
-                  >
-                    {t('dashboards.designer.removeSelected', { count: selectedKeys.length })}
-                  </button>
-                </>
-              ) : current === undefined ? (
-                <p className="designer__hint">{t('dashboards.designer.selectHint')}</p>
-              ) : (
-                <VisualSettings
-                  key={current.key}
-                  visual={current}
-                  fields={fieldsOf(current)}
-                  projectFields={fields.data ?? []}
-                  onSourceOpen={askForRisks}
-                  bounds={boundsOf(current)}
-                  textRefused={textRefusedOf(current.key)}
-                  onChange={(next) => {
-                    place(current.key, next);
-                  }}
-                  onReplace={
-                    visuals.some((visual) => visual.key === current.key)
-                      ? (next) => {
-                          replace(current.key, next);
-                        }
-                      : undefined
-                  }
-                  onDuplicate={() => {
-                    duplicate(current);
-                  }}
-                  onRemove={() => {
-                    removeVisuals([current.key]);
-                  }}
-                />
-              )}
-            </section>
-          </aside>
-        </div>
-        <Dialog
-          open={removingKeys.length > 0}
-          title={
-            removing === undefined
-              ? t('dashboards.designer.removeSelected', { count: removingKeys.length })
-              : t('dashboards.designer.removeContainer')
-          }
-          onClose={() => {
-            setRemovingKeys([]);
-          }}
-        >
-          <p>
-            {removing === undefined
-              ? t('dashboards.designer.removeSelectedBody', { count: removingKeys.length })
-              : t('dashboards.designer.removeContainerBody', { title: removing.title[language] })}
-          </p>
-          <div className="form__actions">
-            <button
-              type="button"
-              className="button button--danger"
-              onClick={() => {
-                removeAsked(false);
-              }}
-            >
-              {removing === undefined
-                ? t('dashboards.designer.removeSelectedWithVisuals')
-                : t('dashboards.designer.removeWithVisuals')}
-            </button>
-            <button
-              type="button"
-              className="button button--primary"
-              onClick={() => {
-                removeAsked(true);
-              }}
-            >
-              {removing === undefined
-                ? t('dashboards.designer.keepContainersVisuals')
-                : t('dashboards.designer.keepVisuals')}
-            </button>
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                setRemovingKeys([]);
-              }}
-            >
-              {t('dashboards.designer.cancel')}
-            </button>
+                  />
+                )}
+              </section>
+            </aside>
           </div>
-        </Dialog>
-        <ConfirmDialog
-          confirmation={confirmation}
-          onClose={() => {
-            setConfirmation(null);
-          }}
-          onDone={() => {
-            setConfirmation(null);
-            setNotice({ tone: 'success', message: t('dashboards.designer.wasReset') });
-            load();
-          }}
-        />
-      </div>
+          <Dialog
+            open={removingKeys.length > 0}
+            title={
+              removing === undefined
+                ? t('dashboards.designer.removeSelected', { count: removingKeys.length })
+                : t('dashboards.designer.removeContainer')
+            }
+            onClose={() => {
+              setRemovingKeys([]);
+            }}
+          >
+            <p>
+              {removing === undefined
+                ? t('dashboards.designer.removeSelectedBody', { count: removingKeys.length })
+                : t('dashboards.designer.removeContainerBody', {
+                    title: visualName(removing, language),
+                  })}
+            </p>
+            <div className="form__actions">
+              <button
+                type="button"
+                className="button button--danger"
+                onClick={() => {
+                  removeAsked(false);
+                }}
+              >
+                {removing === undefined
+                  ? t('dashboards.designer.removeSelectedWithVisuals')
+                  : t('dashboards.designer.removeWithVisuals')}
+              </button>
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() => {
+                  removeAsked(true);
+                }}
+              >
+                {removing === undefined
+                  ? t('dashboards.designer.keepContainersVisuals')
+                  : t('dashboards.designer.keepVisuals')}
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setRemovingKeys([]);
+                }}
+              >
+                {t('dashboards.designer.cancel')}
+              </button>
+            </div>
+          </Dialog>
+          <Dialog
+            open={deleting !== undefined}
+            title={
+              deleting === undefined || deletingPage === null
+                ? ''
+                : t('dashboards.designer.pages.deleteTitle', {
+                    name: pageLabel(deleting, deletingPage, t, language),
+                  })
+            }
+            onClose={() => {
+              setDeletingPage(null);
+            }}
+          >
+            <p>
+              {t('dashboards.designer.pages.deleteBody', {
+                count: deletingPage === null ? 0 : visualCount(onPage(design, deletingPage)),
+              })}
+            </p>
+            <div className="form__actions">
+              <button
+                type="button"
+                className="button button--danger"
+                onClick={() => {
+                  if (deletingPage !== null) {
+                    deletePage(deletingPage);
+                  }
+                }}
+              >
+                {t('dashboards.designer.pages.delete')}
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setDeletingPage(null);
+                }}
+              >
+                {t('dashboards.designer.cancel')}
+              </button>
+            </div>
+          </Dialog>
+          <ConfirmDialog
+            confirmation={confirmation}
+            onClose={() => {
+              setConfirmation(null);
+            }}
+            onDone={() => {
+              setConfirmation(null);
+              setNotice({ tone: 'success', message: t('dashboards.designer.wasShared') });
+              load();
+            }}
+          />
+        </div>
+      </DonutSizesProvider>
     </RiskMatrixContext>
   );
 }

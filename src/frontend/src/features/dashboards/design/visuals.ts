@@ -405,6 +405,25 @@ export function autoTitle(
   return title.replace(/[\u2068\u2069]/g, '');
 }
 
+/** A visual's own title in `language`, trimmed: empty when it has none (1 Dec 2026: "the naming of the visual is optional"). */
+export function shownTitle(
+  visual: { title: { ar: string; en: string } },
+  language: Language,
+): string {
+  return visual.title[language].trim();
+}
+
+/** What a visual is called where it must be named (a region, a handle, a table's caption): its title, or its type's name when it has none. */
+export function visualName(
+  visual: { title: { ar: string; en: string }; visualType: string },
+  language: Language,
+): string {
+  return (
+    shownTitle(visual, language) ||
+    translate(language, `dashboards.designer.type.${visual.visualType}` as TranslationKey)
+  );
+}
+
 /** Both titles of a visual follow its measures and grouping while they are still the automatic ones. */
 export function retitled(before: Visual, after: Visual): Visual {
   const follows = (language: Language) => before.title[language] === autoTitle(before, language);
@@ -777,6 +796,26 @@ export function drillPath(
     case 'PROJECTS':
       return registerPath(filters, group);
   }
+}
+
+/**
+ * The register with several groups at once, as a pie's "others" opens its groups together (4 Dec 2026): the register takes a set of values in
+ * each grouping filter, so the link keeps the projects of any of them. None where the list cannot hold such a set: the Follow-up list's filters
+ * take one value, the on-plan filter one label, and a group of projects naming no item (no city, no priority) is no value a filter can name.
+ */
+export function drillSetPath(
+  measure: Measure,
+  groupBy: GroupBy,
+  keys: readonly (string | null)[],
+  filters: PortfolioFilters,
+): string | undefined {
+  if (groupBy === 'NONE' || groupBy === 'ON_PLAN' || countsFollowUp(measure) || keys.length === 0) {
+    return undefined;
+  }
+  const values = keys.map((key) => key ?? (groupBy === 'STAGE' ? NO_STAGE : null));
+  return values.every((value) => value !== null)
+    ? drillPath(measure, groupBy, values.join(','), filters)
+    : undefined;
 }
 
 /** A box kept inside the grid: one to twelve columns starting within it, one to twenty-four rows from the top, each to a tenth. */

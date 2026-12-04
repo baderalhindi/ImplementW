@@ -32,6 +32,11 @@ export function followUpPath(filters: PortfolioFilters, extra: Extra = {}): stri
   return withQuery('/projects/follow-up', filters, extra);
 }
 
+/** The risk register with the dashboard's filters: the risks of the projects they keep, as a card counting every risk counts them. */
+export function riskRegisterPath(filters: PortfolioFilters): string {
+  return withQuery('/risks', filters, {});
+}
+
 /** The risk register's open risks of one rating, across the projects the dashboard's filters keep, or in one project. */
 export function riskRatingPath(
   filters: PortfolioFilters,

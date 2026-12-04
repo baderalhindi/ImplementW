@@ -818,6 +818,17 @@ JOIN identity_access.role r ON r.code = v.role_code
 WHERE NOT EXISTS (SELECT 1 FROM dashboards.dashboard_audience_role a WHERE a.dashboard_definition_id = d.id)
 ON CONFLICT (dashboard_definition_id, role_id) DO NOTHING;
 
+-- 2 Dec 2026 (the user): the Project Manager (R04) is given the Portfolio Dashboard too — its menu, and the designer for a design of their own
+-- — reversing the 24 Oct 2026 review's finding 1b; R04 still lands on Governance. Added to the seeded version 1 where it is missing, as only the
+-- seed writes a PUBLISHED version's content; a database seeded before reads it on its next seed.
+INSERT INTO dashboards.dashboard_audience_role (id, dashboard_definition_id, role_id, is_default_landing, created_at, created_by, updated_at, updated_by)
+SELECT md5('dashboard_audience_role:PORTFOLIO:1:R04')::uuid, d.id, r.id, false,
+       now(), '00000000-0000-4000-8000-0000000000ff', now(), '00000000-0000-4000-8000-0000000000ff'
+FROM dashboards.dashboard_definition d
+JOIN identity_access.role r ON r.code = 'R04'
+WHERE d.code = 'PORTFOLIO' AND d.version_no = 1 AND d.created_by = '00000000-0000-4000-8000-0000000000ff'
+ON CONFLICT (dashboard_definition_id, role_id) DO NOTHING;
+
 -- The widgets of version 1, likewise. Each names a registered projection; its layout is a twelve-column grid, one row high.
 INSERT INTO dashboards.dashboard_widget (id, dashboard_definition_id, code, title_ar, title_en, widget_type, source_projection_code, is_optional_visibility,
                                          layout_row, layout_column, layout_span, created_at, created_by, updated_at, updated_by)

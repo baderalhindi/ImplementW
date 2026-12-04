@@ -2,7 +2,10 @@ using Microsoft.AspNetCore.Mvc;
 using PMPlatform.Api.Authorization;
 using PMPlatform.Api.Models.Project;
 using PMPlatform.Application.Common.Authorization;
+using PMPlatform.Application.Features.Dashboards.Contracts;
+using PMPlatform.Application.Features.IdentityAccess.Contracts.Administration;
 using PMPlatform.Application.Features.Project.Insights;
+using PMPlatform.Domain.Dashboards;
 using PMPlatform.Domain.Project;
 
 namespace PMPlatform.Api.Controllers;
@@ -10,7 +13,8 @@ namespace PMPlatform.Api.Controllers;
 /// <summary>The figures of RPMO's Excel for the Portfolio dashboard and its printable cards (the 5 Nov 2026 review §3).</summary>
 [Route("api/v1/portfolio-insights")]
 [Tags("Project")]
-public sealed class PortfolioInsightsController(IPortfolioInsightsService insights, IPortfolioDesignService design) : AdministrationControllerBase
+public sealed class PortfolioInsightsController(
+    IPortfolioInsightsService insights, IPortfolioDesignService design, IDashboardService dashboards, IAuthorizationEngine engine) : AdministrationControllerBase
 {
     /// <summary>Each section answers only for a caller holding its permission, at that permission's scope; the others are null.</summary>
     [HttpGet]
@@ -62,25 +66,31 @@ public sealed class PortfolioInsightsController(IPortfolioInsightsService insigh
     /// <summary>
     /// The data catalogue a visual may draw, group by and filter on (the 18 Nov 2026 data fields): every project-grain field of the projection register of
     /// a type a visual calculates with, and the aggregations its type allows. A value is still read under its own projection's permission. With
-    /// <c>source=RISKS</c> (the 20 Nov 2026 record sources), the risk fields instead, each read under <c>RISK_VIEW</c>.
+    /// <c>source=RISKS</c> (the 20 Nov 2026 record sources), the risk fields instead, each read under <c>RISK_VIEW</c>. The designer's: the Portfolio Manager's
+    /// (<c>DASHBOARD_DESIGN</c>) or anyone's the Portfolio dashboard is offered to, for their own design (2 Dec 2026).
     /// </summary>
     [HttpGet("design/fields")]
-    [RequirePermission(PermissionCatalogue.DashboardDesign)]
+    [AllowAnyAuthenticatedUser]
     [ProducesResponseType<PortfolioDesignFields>(StatusCodes.Status200OK, "application/json")]
     [EndpointName("Project_GetPortfolioDesignFields")]
     public async Task<IActionResult> GetDesignFields([FromQuery] PortfolioRecordSource? source, CancellationToken cancellationToken) =>
-        Ok(await design.GetFieldsAsync(source, cancellationToken));
+        await MayDesignAsync(cancellationToken)
+            ? Ok(await design.GetFieldsAsync(source, cancellationToken))
+            : Refused();
 
-    /// <summary>A design being edited, with the caller's figures, not saved.</summary>
+    /// <summary>
+    /// A design being edited, with the caller's figures, not saved: the shared one under <c>DASHBOARD_DESIGN</c>, or the caller's own as one the Portfolio dashboard
+    /// is offered to (2 Dec 2026).
+    /// </summary>
     [HttpPost("design/preview")]
-    [RequirePermission(PermissionCatalogue.DashboardDesign)]
+    [AllowAnyAuthenticatedUser]
     [ProducesResponseType<PortfolioDesignView>(StatusCodes.Status200OK, "application/json")]
     [EndpointName("Project_PreviewPortfolioDesign")]
     public async Task<IActionResult> PreviewDesign([FromQuery] PortfolioInsightFilters filters, PortfolioDesignRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return request.Validate(out PortfolioDesignInput? input) is { Count: > 0 } errors
-            ? ValidationFailed(errors)
+        return !await MayDesignAsync(cancellationToken) ? Refused()
+            : request.Validate(out PortfolioDesignInput? input) is { Count: > 0 } errors ? ValidationFailed(errors)
             : Respond(await design.PreviewAsync(CallerId, input!, filters, cancellationToken));
     }
 
@@ -95,7 +105,41 @@ public sealed class PortfolioInsightsController(IPortfolioInsightsService insigh
         ArgumentNullException.ThrowIfNull(request);
         return request.Validate(out PortfolioDesignInput? input) is { Count: > 0 } errors
             ? ValidationFailed(errors)
-            : Respond(await design.SaveAsync(CallerId, input!, cancellationToken));
+            : Respond(await design.SaveAsync(CallerId, input!, own: false, cancellationToken));
+    }
+
+    /// <summary>
+    /// Saves the caller's own design (2 Dec 2026, a design per user): only they see it, in place of the shared one, until they delete it. For anyone the Portfolio
+    /// dashboard is offered to.
+    /// </summary>
+    [HttpPut("design/mine")]
+    [AllowAnyAuthenticatedUser]
+    [SensitiveWrite]
+    [ProducesResponseType<PortfolioDesignView>(StatusCodes.Status200OK, "application/json")]
+    [EndpointName("Project_SaveOwnPortfolioDesign")]
+    public async Task<IActionResult> SaveOwnDesign(PortfolioDesignRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return !await OpensPortfolioAsync(cancellationToken) ? Refused()
+            : request.Validate(out PortfolioDesignInput? input) is { Count: > 0 } errors ? ValidationFailed(errors)
+            : Respond(await design.SaveAsync(CallerId, input!, own: true, cancellationToken));
+    }
+
+    /// <summary>Deletes the caller's own design, so they see the shared one again (2 Dec 2026). One that is not there is not an error.</summary>
+    // A DELETE is idempotent (deleting it twice leaves the same): it needs no Idempotency-Key.
+    [HttpDelete("design/mine")]
+    [AllowAnyAuthenticatedUser]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [EndpointName("Project_DeleteOwnPortfolioDesign")]
+    public async Task<IActionResult> DeleteOwnDesign(CancellationToken cancellationToken)
+    {
+        if (!await OpensPortfolioAsync(cancellationToken))
+        {
+            return Refused();
+        }
+
+        await design.DeleteOwnAsync(CallerId, cancellationToken);
+        return NoContent();
     }
 
     /// <summary>Back to the standard design.</summary>
@@ -109,4 +153,15 @@ public sealed class PortfolioInsightsController(IPortfolioInsightsService insigh
         await design.ResetAsync(cancellationToken);
         return NoContent();
     }
+
+    /// <summary>The refusal of a caller who may not design: 403, as a missing permission is.</summary>
+    private IActionResult Refused() => Respond((AdministrationResult<PortfolioDesignView>)AdministrationError.Forbidden);
+
+    /// <summary>Whether the Portfolio dashboard is offered to the caller: its catalogue lists it, as the dashboards page reads it.</summary>
+    private async Task<bool> OpensPortfolioAsync(CancellationToken cancellationToken) =>
+        (await dashboards.ListAsync(CallerId, new PageRequest(1, 100), cancellationToken)).Items.Any(entry => entry.Code == DashboardCode.Portfolio);
+
+    /// <summary>Whether the caller may use the designer: the shared design under <c>DASHBOARD_DESIGN</c>, or their own (<see cref="OpensPortfolioAsync"/>).</summary>
+    private async Task<bool> MayDesignAsync(CancellationToken cancellationToken) =>
+        !(await engine.GetRecordScopeAsync(CallerId, PermissionCatalogue.DashboardDesign, cancellationToken)).IsEmpty || await OpensPortfolioAsync(cancellationToken);
 }

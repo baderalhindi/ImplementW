@@ -1,6 +1,7 @@
 import { type PortfolioFilters } from '../api/dashboardsApi.ts';
 import { type PortfolioInsights } from '../api/insightTypes.ts';
 import { type DashboardView, type DashboardWidgetResult } from '../api/types.ts';
+import { chartForm } from '../charts.ts';
 import { insightBlockShown } from '../insights/insightSections.ts';
 import { visibleWidgets } from '../layout.ts';
 import { hasNoData } from '../presentation.ts';
@@ -22,6 +23,29 @@ export interface SectionSources {
         onFilterCity: (city: string | undefined) => void;
       }
     | undefined;
+}
+
+/**
+ * Whether a DASHBOARD_WIDGET visual's widget draws a donut (a distribution of few values): it then sizes its ring to its room and takes the
+ * legend switch, as a designed donut does (2 Dec 2026).
+ */
+export function drawsDonutWidget(
+  visual: { section?: string | null | undefined; widgetCode?: string | null | undefined },
+  view: DashboardView | undefined,
+): boolean {
+  if (visual.section !== 'DASHBOARD_WIDGET') {
+    return false;
+  }
+  const widget = widgetOf(visual.widgetCode, view);
+  return (
+    widget?.data !== null &&
+    widget?.data !== undefined &&
+    (widget.widgetType === 'STATUS_DISTRIBUTION' ||
+      widget.widgetType === 'BAR_COLUMN' ||
+      widget.widgetType === 'DONUT_PIE') &&
+    widget.data.distribution.length > 0 &&
+    chartForm(widget.widgetType, widget.data.distribution.length) === 'donut'
+  );
 }
 
 /** The widget a DASHBOARD_WIDGET visual draws: none when the caller may not see it, has hidden it, or the view no longer has it. */

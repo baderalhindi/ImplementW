@@ -19,6 +19,8 @@ public sealed class LocalAccountTests(IdentityTestHost host)
     private static object LocalUser(string username, string? password = null) => new
     {
         userType = "INTERNAL",
+        mobileNumber = AdministrationApi.NewUserMobile,
+        nationalId = AdministrationApi.NewNationalId(),
         username,
         displayName = "Local account",
         email = $"{username}@test.local",
@@ -72,6 +74,8 @@ public sealed class LocalAccountTests(IdentityTestHost host)
             new
             {
                 userType = "INTERNAL",
+                mobileNumber = AdministrationApi.NewUserMobile,
+                nationalId = AdministrationApi.NewNationalId(),
                 username,
                 displayName = "Local account",
                 email = $"{username}@test.local",
@@ -100,6 +104,8 @@ public sealed class LocalAccountTests(IdentityTestHost host)
             new
             {
                 userType = "INTERNAL",
+                mobileNumber = AdministrationApi.NewUserMobile,
+                nationalId = AdministrationApi.NewNationalId(),
                 username,
                 displayName = "Local account",
                 email = $"{username}@test.local",

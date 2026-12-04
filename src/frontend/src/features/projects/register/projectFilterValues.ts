@@ -36,8 +36,9 @@ export interface ProjectFilterValues {
   itemKey: string;
 }
 
-function statusOf(param: string) {
-  return isProjectStatus(param) ? param : undefined;
+/** One status or a comma-separated set of them (a pie's "others", 4 Dec 2026); anything else filters nothing. */
+function statusOf(param: string): string | undefined {
+  return param !== '' && param.split(',').every(isProjectStatus) ? param : undefined;
 }
 
 /** The register's filters as the address holds them; `mine` keeps only the search and the status. */

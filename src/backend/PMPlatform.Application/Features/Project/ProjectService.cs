@@ -44,7 +44,7 @@ internal sealed class ProjectService(
             return new ProjectPage([], query.Page.Page, query.Page.PageSize, 0);
         }
 
-        if (query.CurrentStage == ProjectQuery.NoStage)
+        if (query.CurrentStages.Contains(ProjectQuery.NoStage))
         {
             ProjectStageSet? stages = await resolver.ResolveStagesAsync(timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false);
             query = query with { KnownStageCodes = [.. stages?.Stages.Select(s => s.Code) ?? []] };

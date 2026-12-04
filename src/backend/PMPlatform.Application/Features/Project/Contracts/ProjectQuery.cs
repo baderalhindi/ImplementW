@@ -7,22 +7,24 @@ namespace PMPlatform.Application.Features.Project.Contracts;
 /// SCR-025 Project Register: the projects the caller may see, most recently changed first (indexing-strategy I-01 to
 /// I-05). <see cref="Q"/> matches the title, the Formal Project ID or the legacy reference. The sector (classification), strategic portfolio and
 /// initiative, priority, region and city filters are the dashboards' filter bar on the register (the 2 Nov 2026 review, R3-1). <see cref="ProjectManagerUserId"/> serves SCR-026 My
-/// Projects (I-04); like every filter it narrows the caller's scope and never widens it.
+/// Projects (I-04); like every filter it narrows the caller's scope and never widens it. Each grouping filter is a set, as <see cref="Statuses"/> is:
+/// a project matches any of its values, and an empty set filters nothing (a pie's "others" opens its groups together, 4 Dec 2026).
 /// </summary>
 public sealed record ProjectQuery(
-    IReadOnlyCollection<ProjectLifecycleState> Statuses, Guid? DepartmentId, Guid? ExternalEntityId, Guid? ProjectManagerUserId, string? Q, PageRequest Page)
+    IReadOnlyCollection<ProjectLifecycleState> Statuses, IReadOnlyCollection<Guid> DepartmentIds, IReadOnlyCollection<Guid> ExternalEntityIds, Guid? ProjectManagerUserId,
+    string? Q, PageRequest Page)
 {
-    public Guid? ClassificationItemId { get; init; }
+    public IReadOnlyCollection<Guid> ClassificationItemIds { get; init; } = [];
 
-    public Guid? StrategicPortfolioItemId { get; init; }
+    public IReadOnlyCollection<Guid> StrategicPortfolioItemIds { get; init; } = [];
 
-    public Guid? StrategicInitiativeItemId { get; init; }
+    public IReadOnlyCollection<Guid> StrategicInitiativeItemIds { get; init; } = [];
 
-    public Guid? PriorityItemId { get; init; }
+    public IReadOnlyCollection<Guid> PriorityItemIds { get; init; } = [];
 
-    public Guid? RegionItemId { get; init; }
+    public IReadOnlyCollection<Guid> RegionItemIds { get; init; } = [];
 
-    public Guid? CityItemId { get; init; }
+    public IReadOnlyCollection<Guid> CityItemIds { get; init; } = [];
 
     /// <summary>A year: the projects whose planned period touches it (the review's Period filter).</summary>
     public int? PeriodYear { get; init; }
@@ -33,8 +35,8 @@ public sealed record ProjectQuery(
     /// <summary>Only projects past registration: the projects the portfolio dashboard counts (review round 8, point 01).</summary>
     public bool Registered { get; init; }
 
-    /// <summary>A current stage's code, or <see cref="NoStage"/> for the projects the dashboard counts under "no stage yet".</summary>
-    public string? CurrentStage { get; init; }
+    /// <summary>Current stages' codes, <see cref="NoStage"/> among them for the projects the dashboard counts under "no stage yet".</summary>
+    public IReadOnlyCollection<string> CurrentStages { get; init; } = [];
 
     /// <summary>The codes of the stage version in force, which <see cref="NoStage"/> needs: a code outside it counts as no stage, as on the dashboard.</summary>
     public IReadOnlyCollection<string> KnownStageCodes { get; init; } = [];

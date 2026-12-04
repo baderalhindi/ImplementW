@@ -54,6 +54,53 @@ internal static class QueryParameters
         return values;
     }
 
+    /// <summary>R-31 for identifiers: a comma-separated set of ids, e.g. <c>cityItemId=…,…</c>. Absent: the empty set, no filter.</summary>
+    public static IReadOnlyCollection<Guid> GuidSet(string? value, string field, List<FieldError> errors)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return [];
+        }
+
+        HashSet<Guid> values = [];
+        foreach (string id in value.Split(','))
+        {
+            if (!Guid.TryParse(id, out Guid parsed))
+            {
+                errors.Add(new FieldError(field, FieldError.Malformed));
+                return [];
+            }
+
+            values.Add(parsed);
+        }
+
+        return values;
+    }
+
+    /// <summary>R-31 for codes: a comma-separated set of codes, each one R-19 shape, e.g. <c>stage=DESIGN,NONE</c>. Absent: the empty set.</summary>
+    public static IReadOnlyCollection<string> CodeSet(string? value, string field, List<FieldError> errors)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return [];
+        }
+
+        HashSet<string> values = new(StringComparer.Ordinal);
+        foreach (string code in value.Split(','))
+        {
+            int before = errors.Count;
+            RequestValidation.Code(code, field, errors);
+            if (errors.Count > before)
+            {
+                return [];
+            }
+
+            values.Add(code);
+        }
+
+        return values;
+    }
+
     /// <summary>One R-19 value, e.g. <c>onPlan=LATE</c>; absent, null. A set is malformed here.</summary>
     public static TEnum? OneEnum<TEnum>(string? value, string field, List<FieldError> errors)
         where TEnum : struct, Enum

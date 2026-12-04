@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using PMPlatform.Application.Features.Approval.Contracts;
 using PMPlatform.Tests.Integration.Identity;
@@ -22,7 +23,9 @@ namespace PMPlatform.Tests.Integration.Project;
 /// filters, one in a container with its options set, preview, save and read back with their groups per city — an approved project in the test city among
 /// them — each a bar's by city with the same filters, and none for local.r06, who lacks the city grouping's permission; map options on a card, a map grouped by sector or drawing an average are refused and save nothing.
 /// Visuals of risks (the 20 Nov 2026 record sources) over two risks of an approved project — the number of risks, a bar by status and a table of their titles —
-/// preview, save and read back, local.r02 holding RISK_VIEW at ALL; the risk fields are listed; a gauge of risks is refused and saves nothing.
+/// preview, save and read back, local.r02 holding RISK_VIEW at ALL; the risk fields are listed; a gauge of risks is refused and saves nothing. A design's
+/// named pages (the 1 Dec 2026 pages) are saved with their visuals, each visual on its page, a child on its container's, and read back in order; a visual on a
+/// page the design does not have is refused; a reset leaves one unnamed page.
 /// </summary>
 [Collection(ProjectSuite.Name)]
 public sealed class PortfolioDesignTests(ProjectTestHost host)
@@ -108,21 +111,28 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         Assert.Equal(["0"], await host.Database.QueryAsync("SELECT count(*)::text FROM project.portfolio_visual"));
     }
 
+    /// <summary>
+    /// Without <c>DASHBOARD_DESIGN</c> the shared design is refused; one the Portfolio dashboard is offered to (local.r06) still designs their own (2 Dec 2026), and
+    /// one it is not (local.r08) has no designer at all.
+    /// </summary>
     [Fact]
-    public async Task ARoleWithoutDashboardDesignIsRefusedEveryDesignWrite()
+    public async Task ARoleWithoutDashboardDesignIsRefusedTheSharedDesignsWrites()
     {
         using HttpClient client = host.Api.CreateClient();
         string viewer = (await client.SignInOrFailAsync(6)).AccessToken;
+        string entityUser = (await client.SignInOrFailAsync(8)).AccessToken;
         object design = DesignOf(Visual("Projects", "CARD", 0, 0, 3, 2, measures: ["PROJECTS"]));
 
         using HttpResponseMessage fields = await client.GetAsync($"{Design}/fields", viewer);
         using HttpResponseMessage preview = await client.PostAsync($"{Design}/preview", viewer, design);
         using HttpResponseMessage save = await client.PutAsync(Design, viewer, design, ifMatch: null);
         using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", viewer);
+        using HttpResponseMessage outsideFields = await client.GetAsync($"{Design}/fields", entityUser);
+        using HttpResponseMessage outsidePreview = await client.PostAsync($"{Design}/preview", entityUser, design);
 
         Assert.Equal(
-            [HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden],
-            new[] { fields.StatusCode, preview.StatusCode, save.StatusCode, reset.StatusCode });
+            [HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden],
+            new[] { fields.StatusCode, preview.StatusCode, save.StatusCode, reset.StatusCode, outsideFields.StatusCode, outsidePreview.StatusCode });
         Assert.Equal(["0"], await host.Database.QueryAsync("SELECT count(*)::text FROM project.portfolio_visual"));
     }
 
@@ -224,6 +234,172 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
 
             Assert.All(children, c => Assert.Null(c!["children"]));
         }
+    }
+
+    /// <summary>
+    /// A design per user (2 Dec 2026): anyone the Portfolio dashboard is offered to saves their own, which only they see in place of the shared one until they
+    /// delete it; the shared one stays the Portfolio Manager's.
+    /// </summary>
+    [Fact]
+    public async Task AUserSavesTheirOwnDesignWhichOnlyTheySee()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInOrFailAsync(2)).AccessToken;
+        string viewer = (await client.SignInOrFailAsync(6)).AccessToken;
+        string entityUser = (await client.SignInOrFailAsync(8)).AccessToken;
+        object shared = DesignOf(Visual("Shared", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]));
+        object mine = DesignOf(Visual("Mine", "CARD", 0, 0, 6, 3, measures: ["IN_PROGRESS"]));
+
+        using (HttpResponseMessage saved = await client.PutAsync(Design, manager, shared, ifMatch: null))
+        {
+            Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        }
+
+        Assert.Equal(("Shared", false), await TitleAsync(viewer));
+        using (HttpResponseMessage own = await client.PutAsync($"{Design}/mine", viewer, mine, ifMatch: null))
+        {
+            Assert.Equal(HttpStatusCode.OK, own.StatusCode);
+            Assert.True((await own.ReadObjectAsync())["isPersonal"]!.GetValue<bool>());
+        }
+
+        Assert.Equal(("Mine", true), await TitleAsync(viewer));
+        Assert.Equal(("Shared", false), await TitleAsync(manager));
+        Assert.Equal([$"1:Shared:", "1:Mine:own"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || title_en || ':' || CASE WHEN owner_user_id IS NULL THEN '' ELSE 'own' END FROM project.portfolio_visual "
+            + "ORDER BY owner_user_id NULLS FIRST, sort_order"));
+
+        // The shared design is the Portfolio Manager's; one the Portfolio dashboard is not offered to has no design of their own.
+        using (HttpResponseMessage refused = await client.PutAsync(Design, viewer, mine, ifMatch: null))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        using (HttpResponseMessage refused = await client.PutAsync($"{Design}/mine", entityUser, mine, ifMatch: null))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        using (HttpResponseMessage preview = await client.PostAsync($"{Design}/preview", viewer, mine))
+        {
+            Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        }
+
+        using (HttpResponseMessage deleted = await client.SendAsync(HttpMethod.Delete, $"{Design}/mine", viewer))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        }
+
+        Assert.Equal(("Shared", false), await TitleAsync(viewer));
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+
+        async Task<(string Title, bool Personal)> TitleAsync(string token)
+        {
+            using HttpResponseMessage read = await client.GetAsync(Design, token);
+            JsonObject view = await read.ReadObjectAsync();
+            return (view["visuals"]![0]!["title"]!["en"]!.GetValue<string>(), view["isPersonal"]!.GetValue<bool>());
+        }
+    }
+
+    [Fact]
+    public async Task ADesignsPagesAreSavedWithTheirVisualsAndReadBackInOrder()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInOrFailAsync(2)).AccessToken;
+
+        // Two visuals at the same place on two pages, and a container with a child on the second page (1 Dec 2026 pages).
+        object design = new
+        {
+            pages = new object[] { new { name = new { ar = " نظرة عامة", en = "  Overview " } }, new { name = (object?)null } },
+            visuals = new[]
+            {
+                OnPage(Visual("Projects", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]), 1),
+                OnPage(Visual("Active", "CARD", 0, 0, 4, 2, measures: ["IN_PROGRESS"]), 2),
+                OnPage(Visual("Box", "CONTAINER", 0, 2, 6, 4, children: [Visual("Inside", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"])]), 2),
+            },
+        };
+
+        using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        AssertPages(await saved.ReadObjectAsync());
+        using HttpResponseMessage read = await client.GetAsync(Design, manager);
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        AssertPages(await read.ReadObjectAsync());
+
+        // A child row stores its container's page.
+        Assert.Equal(["1:1", "2:2", "3:2", "4:2"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || page_no FROM project.portfolio_visual ORDER BY sort_order"));
+        Assert.Equal(["1:نظرة عامة:Overview", "2::"], await host.Database.QueryAsync(
+            "SELECT page_no || ':' || coalesce(name_ar, '') || ':' || coalesce(name_en, '') FROM project.portfolio_page ORDER BY page_no"));
+
+        // A page named in one language alone is refused (2 Dec 2026): both or neither.
+        using (HttpResponseMessage half = await client.PutAsync(
+            Design, manager, new { pages = new object[] { new { name = new { ar = "المخاطر", en = " " } } }, visuals = new[] { OnPage(Visual("Projects", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]), 1) } },
+            ifMatch: null))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, half.StatusCode);
+            JsonNode missing = (await half.ReadObjectAsync())["errors"]![0]!;
+            Assert.Equal(("pages[0].name.en", "REQUIRED"), (missing["field"]!.GetValue<string>(), missing["code"]!.GetValue<string>()));
+        }
+
+        // A visual on a page the design does not have is refused.
+        using HttpResponseMessage refused = await client.PutAsync(
+            Design, manager, new { pages = new object[] { new { name = new { ar = "فقط", en = "Only" } } }, visuals = new[] { OnPage(Visual("Projects", "CARD", 0, 0, 4, 2, measures: ["PROJECTS"]), 2) } },
+            ifMatch: null);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        JsonNode error = (await refused.ReadObjectAsync())["errors"]![0]!;
+        Assert.Equal(("visuals[0].page", "OUTSIDE_RANGE"), (error["field"]!.GetValue<string>(), error["code"]!.GetValue<string>()));
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+        Assert.Equal(["0"], await host.Database.QueryAsync("SELECT count(*)::text FROM project.portfolio_page"));
+        using HttpResponseMessage standard = await client.GetAsync(Design, manager);
+        JsonArray standardPages = (await standard.ReadObjectAsync())["pages"]!.AsArray();
+        Assert.Null(Assert.Single(standardPages)!["name"]);
+
+        static JsonObject OnPage(object visual, int page)
+        {
+            JsonObject node = JsonSerializer.SerializeToNode(visual)!.AsObject();
+            node["page"] = page;
+            return node;
+        }
+
+        static void AssertPages(JsonObject view)
+        {
+            JsonArray pages = view["pages"]!.AsArray();
+            Assert.Equal(["نظرة عامة|Overview", null], pages.Select(p => p!["name"] is { } name ? $"{name["ar"]}|{name["en"]}" : null));
+            JsonArray visuals = view["visuals"]!.AsArray();
+            Assert.Equal([1, 2, 2], visuals.Select(v => Int(v!, "page")));
+            Assert.Null(Assert.Single(visuals[2]!["children"]!.AsArray())!["page"]);
+        }
+    }
+
+    [Fact]
+    public async Task AVisualMayBeSavedWithNoTitleAndIsReadBackWithNone()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInOrFailAsync(2)).AccessToken;
+
+        // 1 Dec 2026: a title is optional. None sent, or both languages left empty, saves a visual with no title; one language alone is refused.
+        static object Untitled(object? title, decimal column) =>
+            new { title, visualType = "CARD", measures = new[] { "PROJECTS" }, groupBy = "NONE", layoutColumn = column, layoutRow = 0m, layoutWidth = 3m, layoutHeight = 2m };
+        object design = new { visuals = new[] { Untitled(null, 0), Untitled(new { ar = "", en = " " }, 3) } };
+        object halfTitled = new { visuals = new[] { Untitled(new { ar = "", en = "Projects" }, 0) } };
+
+        using HttpResponseMessage refused = await client.PutAsync(Design, manager, halfTitled, ifMatch: null);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+
+        using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using HttpResponseMessage read = await client.GetAsync(Design, manager);
+        JsonArray visuals = (await read.ReadObjectAsync())["visuals"]!.AsArray();
+        Assert.Equal(2, visuals.Count);
+        Assert.All(visuals, v => Assert.Null(v!["title"]));
+        Assert.Equal(["|", "|"], await host.Database.QueryAsync("SELECT title_ar || '|' || title_en FROM project.portfolio_visual ORDER BY sort_order"));
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
     }
 
     [Fact]
@@ -628,6 +804,41 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         }
     }
 
+    /// <summary>A donut's or pie's legend switch (1 Dec 2026) is saved and read back; only off is stored, and it is dropped from any other visual.</summary>
+    [Fact]
+    public async Task ADonutsLegendSwitchIsSavedAndReadBack()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInAsync()).Approver;
+        object design = DesignOf(
+            Visual("Without legend", "DONUT", 0, 0, 4, 5, measures: ["PROJECTS"], groupBy: "SECTOR", showLegend: false),
+            Visual("With legend", "DONUT", 4, 0, 4, 5, measures: ["PROJECTS"], groupBy: "SECTOR", showLegend: true),
+            Visual("Bar", "BAR", 8, 0, 4, 5, measures: ["PROJECTS"], groupBy: "SECTOR", showLegend: false),
+            Visual("Box", "CONTAINER", 0, 5, 12, 7, children:
+            [
+                Visual("Pie without legend", "PIE", 0, 0, 6, 5, measures: ["PROJECTS"], groupBy: "SECTOR", showLegend: false),
+            ]));
+
+        using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using (HttpResponseMessage read = await client.GetAsync(Design, manager))
+        {
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            JsonArray visuals = (await read.ReadObjectAsync())["visuals"]!.AsArray();
+            Assert.False(visuals[0]!["showLegend"]!.GetValue<bool>());
+            Assert.Null(visuals[1]!["showLegend"]);
+            Assert.Null(visuals[2]!["showLegend"]);
+            Assert.False(visuals[3]!["children"]![0]!["showLegend"]!.GetValue<bool>());
+        }
+
+        Assert.Equal(["1:DONUT:false", "2:DONUT:", "3:BAR:", "5:PIE:false"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || visual_type || ':' || coalesce(data_fields->>'showLegend', '') FROM project.portfolio_visual "
+            + "WHERE visual_type <> 'CONTAINER' ORDER BY sort_order"));
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
     [Fact]
     public async Task TwoMapsWithDifferentFiltersAreSavedAndReadBackWithTheirGroups()
     {
@@ -833,7 +1044,7 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
     private static object Visual(
         string title, string type, decimal column, decimal row, decimal width, decimal height, string[]? measures = null, string groupBy = "NONE", object[]? values = null,
         object? axes = null, string? section = null, string? widgetCode = null, object[]? children = null, string[]? hiddenColumns = null, object[]? columns = null,
-        object? text = null, object[]? filters = null, object? map = null, string? groupField = null, string? source = null) =>
+        object? text = null, object[]? filters = null, object? map = null, string? groupField = null, string? source = null, bool? showLegend = null) =>
         new
         {
             title = new { ar = $"عنوان {title}", en = title },
@@ -856,5 +1067,6 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
             map,
             groupField,
             source,
+            showLegend,
         };
 }

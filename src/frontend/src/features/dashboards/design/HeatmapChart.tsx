@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactElement } from 'react';
 
 import { useI18n } from '@/shared/i18n/i18n.ts';
+import { hoverTip } from '@/shared/ui/hoverTip.ts';
 
 import { type VisualGroup } from './designApi.ts';
 import { heatmapMatrix, heatStrength } from './heatmap.ts';
@@ -64,7 +65,11 @@ export function HeatmapChart({
                       key={column.key ?? 'none'}
                       className={`heatmap__cell${strength > 0.55 ? ' heatmap__cell--strong' : ''}`}
                       style={{ '--heat': String(strength) } as CSSProperties}
-                      title={cell === undefined ? undefined : cellHint(cell)}
+                      {...hoverTip({
+                        name: `${rowText(row)} · ${columnText(column)}`,
+                        figure: format(value),
+                        detail: cell === undefined ? undefined : cellHint(cell),
+                      })}
                     >
                       {format(value)}
                     </td>

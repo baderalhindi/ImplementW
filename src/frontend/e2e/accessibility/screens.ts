@@ -252,9 +252,9 @@ export const SCREENS: Screen[] = [
     state: {
       enter: async (page) => {
         const credential = credentialOf('administrator');
-        // The Regular account tab (the second; Microsoft is first) holds the credentials form; the Nafath panel beside it is a
+        // The Regular account tab (the first, open by default) holds the credentials form; the Nafath panel beside it is a
         // form of its own, with its own submit button, so the submit is the tab panel's.
-        await page.locator('[role="tab"]').nth(1).click();
+        await page.locator('[role="tab"]').nth(0).click();
         const credentials = page.locator('[role="tabpanel"] form');
         await credentials.locator('input[name="username"]').fill(credential.username);
         await credentials.locator('input[name="password"]').fill(credential.password);

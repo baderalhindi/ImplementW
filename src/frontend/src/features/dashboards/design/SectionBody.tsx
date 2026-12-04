@@ -14,6 +14,7 @@ export function SectionBody({
   section,
   widgetCode,
   hidden = NO_HIDDEN_COLUMNS,
+  legend = true,
   sources,
 }: {
   section: Section;
@@ -21,6 +22,8 @@ export function SectionBody({
   widgetCode?: string | null | undefined;
   /** The columns a table section's design leaves out. */
   hidden?: HiddenColumns;
+  /** Whether a DASHBOARD_WIDGET section's donut draws its legend (the visual's "Show the legend"); on by default. */
+  legend?: boolean;
   sources: SectionSources;
 }): ReactElement | null {
   const { insights, view, filters, map } = sources;
@@ -54,6 +57,7 @@ export function SectionBody({
           projectId={view.projectId}
           filters={filters}
           placement="visual"
+          legend={legend}
         />
       );
     }

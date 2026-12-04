@@ -536,7 +536,8 @@ describe('a column table drawn', () => {
         'The value cell',
       );
       expect(
-        value.querySelector('[title]')?.getAttribute('title') ?? value.getAttribute('title'),
+        value.querySelector('[data-tip]')?.getAttribute('data-tip') ??
+          value.getAttribute('data-tip'),
       ).toMatch(/5,718,150,197/);
 
       expect(totals).toHaveLength(1);

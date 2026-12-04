@@ -1,11 +1,12 @@
 import { type RouteObject } from 'react-router';
 
 import { type NavigationItem } from '@/features/identity-access/routes.tsx';
-import { RequirePermission } from '@/features/identity-access/session/RequirePermission.tsx';
+import { RequireSession } from '@/features/identity-access/session/RequireSession.tsx';
 import { ResourceScope } from '@/shared/api/ResourceScope.tsx';
 
 import { DashboardsPage } from './DashboardsPage.tsx';
 import { DashboardDesignerPage } from './design/DashboardDesignerPage.tsx';
+import { RequireDesigner } from './design/RequireDesigner.tsx';
 import { DASHBOARD_DESIGNER_PATH, DASHBOARDS_PATH } from './paths.ts';
 
 /**
@@ -24,14 +25,17 @@ export const dashboardRoutes: RouteObject[] = [
     ),
   },
   {
-    // The Portfolio dashboard's designer (17 Nov 2026): the Portfolio Manager changes it for everyone.
+    // The Portfolio dashboard's designer (17 Nov 2026): the Portfolio Manager changes it for everyone; anyone else it is offered to, for
+    // themselves (2 Dec 2026).
     path: 'design',
     element: (
-      <RequirePermission codes={['DASHBOARD_DESIGN']}>
-        <ResourceScope>
-          <DashboardDesignerPage />
-        </ResourceScope>
-      </RequirePermission>
+      <RequireSession>
+        <RequireDesigner>
+          <ResourceScope>
+            <DashboardDesignerPage />
+          </ResourceScope>
+        </RequireDesigner>
+      </RequireSession>
     ),
   },
 ];

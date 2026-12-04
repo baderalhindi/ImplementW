@@ -8,6 +8,7 @@ import { standardMatrix } from '@/test/riskFixtures.ts';
 import { type TableCell, type TableColumn, type TableRow, type Visual } from './designApi.ts';
 import { countsRisks } from './riskMatrixContext.ts';
 import {
+  countsEveryRisk,
   isRiskCount,
   isRiskField,
   RISK_COUNT,
@@ -63,6 +64,28 @@ describe('the Risks defaults', () => {
     expect(isRiskCount({ field: 'RISK.RISK', aggregation: 'COUNT' })).toBe(true);
     expect(isRiskCount({ field: 'RISK.RISK', aggregation: 'SUM' })).toBe(false);
     expect(isRiskCount({ field: 'RISK.SCORE', aggregation: 'COUNT' })).toBe(false);
+  });
+
+  test('a card or gauge counting every risk, grouped by nothing and with no filter of its own, opens the risk register (2 Dec 2026)', () => {
+    const count = { field: 'RISK.RISK', aggregation: 'COUNT' as const };
+    const card = { visualType: 'CARD' as const, source: 'RISKS' as const, values: [count] };
+    expect(countsEveryRisk(card)).toBe(true);
+    expect(countsEveryRisk({ ...card, visualType: 'GAUGE' })).toBe(true);
+    // A chart of the same count grouped by category is not one figure: each of its bars is its own.
+    expect(countsEveryRisk({ ...card, visualType: 'BAR', groupField: 'RISK.CATEGORY' })).toBe(
+      false,
+    );
+    expect(countsEveryRisk({ ...card, groupField: 'RISK.CATEGORY' })).toBe(false);
+    expect(
+      countsEveryRisk({ ...card, filters: [{ field: 'RISK.STATUS', values: ['TREATMENT'] }] }),
+    ).toBe(false);
+    expect(
+      countsEveryRisk({
+        ...card,
+        values: [count, { field: 'RISK.SCORE', aggregation: 'AVERAGE' }],
+      }),
+    ).toBe(false);
+    expect(countsEveryRisk({ ...card, source: null })).toBe(false);
   });
 });
 

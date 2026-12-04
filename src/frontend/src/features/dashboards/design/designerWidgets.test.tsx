@@ -173,6 +173,42 @@ describe('the designer splits the widgets section', () => {
     ).toEqual([]);
   });
 
+  test('a widget drawn as a donut takes the legend switch, which is sent; one drawn otherwise does not (2 Dec 2026)', async () => {
+    const mock = api();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await screen.findByRole('region', { name: 'Projects by lifecycle' });
+    const settings = () =>
+      screen.getByRole('region', { name: en('dashboards.designer.properties') });
+    const edit = (title: string) =>
+      user.click(
+        screen.getByRole('button', {
+          name: (name) => plain(name) === plain(en('dashboards.designer.editVisual', { title })),
+        }),
+      );
+
+    await edit('Projects by lifecycle');
+    const legend = within(settings()).getByRole('checkbox', {
+      name: en('dashboards.designer.showLegend'),
+    });
+    expect((legend as HTMLInputElement).checked).toBe(true);
+    await user.click(legend);
+    await waitFor(() => {
+      const sent = visualsSent(
+        mock.requestsTo('POST', /^\/portfolio-insights\/design\/preview$/).at(-1)?.body,
+      );
+      expect(sent.find((visual) => visual.widgetCode === 'PROJECTS_BY_LIFECYCLE')).toMatchObject({
+        showLegend: false,
+      });
+    });
+
+    // The health widget draws a figure, not a donut.
+    await edit('Current health');
+    expect(
+      within(settings()).queryByRole('checkbox', { name: en('dashboards.designer.showLegend') }),
+    ).toBeNull();
+  });
+
   test('a removed widget is offered under Widgets and can be added back', async () => {
     api();
     const user = userEvent.setup();

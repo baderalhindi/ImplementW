@@ -47,6 +47,8 @@ public sealed partial class ClosedProjectWriteTests(ClosureTestHost host)
         ["PUT /api/v1/portfolio-insights/design"] = "the Portfolio dashboard's one design (17 Nov 2026 designer); of no project",
         ["POST /api/v1/portfolio-insights/design/preview"] = "a read sent as POST (DASHBOARD_DESIGN): it calculates a design being edited and writes nothing",
         ["POST /api/v1/portfolio-insights/design/reset"] = "back to the standard Portfolio dashboard design; of no project",
+        ["PUT /api/v1/portfolio-insights/design/mine"] = "a user's own Portfolio dashboard design (2 Dec 2026); of no project",
+        ["DELETE /api/v1/portfolio-insights/design/mine"] = "back from a user's own Portfolio dashboard design to the shared one; of no project",
     };
 
     /// <summary>String values a request's validation knows but the document does not enumerate, by property name.</summary>

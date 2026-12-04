@@ -227,21 +227,17 @@ describe('sign-in with a temporary password (the 5 Nov 2026 review §6.1)', () =
 });
 
 describe('sign-in', () => {
-  test('the Microsoft tab holds only the Microsoft sign-in; Regular account holds the username or email form', async () => {
+  test('Regular account is the first tab and opens with the username or email form; the Microsoft tab holds only the Microsoft sign-in', async () => {
     mockApi();
     renderApp({ path: '/sign-in' });
     const user = userEvent.setup();
 
-    const panel = await screen.findByRole('tabpanel');
-    expect(
-      within(panel).getByRole('button', {
-        name: new RegExp(en('identityAccess.signIn.microsoft.submit')),
-      }),
-    ).toBeTruthy();
-    expect(within(panel).queryByRole('textbox')).toBeNull();
-    expect(within(panel).queryByText(en('identityAccess.signIn.or'))).toBeNull();
-
-    await user.click(screen.getByRole('tab', { name: en('identityAccess.signIn.tabs.directory') }));
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      en('identityAccess.signIn.tabs.directory'),
+      en('identityAccess.signIn.tabs.microsoft'),
+    ]);
+    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
 
     const regular = screen.getByRole('tabpanel');
     expect(
@@ -252,6 +248,17 @@ describe('sign-in', () => {
         name: new RegExp(en('identityAccess.signIn.microsoft.submit')),
       }),
     ).toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: en('identityAccess.signIn.tabs.microsoft') }));
+
+    const panel = screen.getByRole('tabpanel');
+    expect(
+      within(panel).getByRole('button', {
+        name: new RegExp(en('identityAccess.signIn.microsoft.submit')),
+      }),
+    ).toBeTruthy();
+    expect(within(panel).queryByRole('textbox')).toBeNull();
+    expect(within(panel).queryByText(en('identityAccess.signIn.or'))).toBeNull();
   });
 
   test('an email address is sent as the account name', async () => {

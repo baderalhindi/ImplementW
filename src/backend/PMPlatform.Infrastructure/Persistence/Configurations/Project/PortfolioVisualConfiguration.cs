@@ -41,6 +41,8 @@ internal sealed class PortfolioVisualConfiguration : IEntityTypeConfiguration<Po
             // A text box, and only a text box, says something of its own (20 Nov 2026).
             t.HasCheckConstraint("ck_portfolio_visual_text_box", "(visual_type = 'TEXT') = (text_box IS NOT NULL)");
             t.HasCheckConstraint("ck_portfolio_visual_sort_order", "sort_order >= 1");
+            // A visual is on one of the design's pages (1 Dec 2026), at most ten.
+            t.HasCheckConstraint("ck_portfolio_visual_page_no", "page_no BETWEEN 1 AND 10");
             // Only a bar, column or line chart has axes to set (19 Nov 2026).
             t.HasCheckConstraint("ck_portfolio_visual_axes", "axes IS NULL OR visual_type IN ('BAR', 'COLUMN', 'LINE')");
             // A DASHBOARD_WIDGET section names the governed widget it draws, and no other visual names one (19 Nov 2026). COALESCE: a visual with no section
@@ -60,17 +62,20 @@ internal sealed class PortfolioVisualConfiguration : IEntityTypeConfiguration<Po
         builder.Property(e => e.Axes).HasColumnType("jsonb");
         builder.Property(e => e.TextBox).HasColumnType("jsonb");
         builder.Property(e => e.WidgetCode).HasMaxLength(50);
+        builder.Property(e => e.PageNo).HasDefaultValue((short)1);
         // Decimal places in steps of 0.1 (20 Nov 2026); ck_portfolio_visual_layout keeps its ranges on them.
         builder.Property(e => e.LayoutColumn).HasPrecision(4, 1);
         builder.Property(e => e.LayoutRow).HasPrecision(4, 1);
         builder.Property(e => e.LayoutWidth).HasPrecision(4, 1);
         builder.Property(e => e.LayoutHeight).HasPrecision(4, 1);
-        builder.HasIndex(e => e.SortOrder).IsUnique();
+        // Each design — the shared one (no owner) and each user's own (2 Dec 2026) — has its own reading order, sections and widgets.
+        builder.HasIndex(e => new { e.OwnerUserId, e.SortOrder }).IsUnique().AreNullsDistinct(false);
         // A child is in its container (19 Nov 2026) and goes with it; the service checks that the parent is a container.
         builder.HasOne<PortfolioVisual>().WithMany().HasForeignKey(e => e.ParentId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(e => e.ParentId);
         // A section is placed once; DASHBOARD_WIDGET once per widget (19 Nov 2026).
-        builder.HasIndex(e => e.Section).IsUnique().HasFilter("section IS NOT NULL AND section <> 'DASHBOARD_WIDGET'");
-        builder.HasIndex(e => e.WidgetCode).IsUnique().HasFilter("widget_code IS NOT NULL");
+        builder.HasIndex(e => new { e.OwnerUserId, e.Section }).IsUnique().AreNullsDistinct(false)
+            .HasFilter("section IS NOT NULL AND section <> 'DASHBOARD_WIDGET'");
+        builder.HasIndex(e => new { e.OwnerUserId, e.WidgetCode }).IsUnique().AreNullsDistinct(false).HasFilter("widget_code IS NOT NULL");
     }
 }

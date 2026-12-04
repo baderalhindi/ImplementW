@@ -18,8 +18,8 @@ import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 
 import { HomeCard } from './HomeCard.tsx';
 
-/** How many items a card lists before "view all". */
-const SHOWN = 5;
+/** How many items a card lists before its "See all" link (2 Dec 2026: two, so the cards stay short). */
+const SHOWN = 2;
 
 /** The days ahead a task counts as due this week. */
 const WEEK_DAYS = 7;

@@ -51,7 +51,7 @@ public sealed class ProjectContractTests(ProjectTestHost host)
             {OpenApiDocument.SnapshotPath} does not describe the Project API as built. Run the Project contract tests with
             {OpenApiDocument.UpdateVariable}=1 and commit the rewritten file with the change.
             """);
-        Assert.Equal(42, built["paths"]!.AsObject().Count);
+        Assert.Equal(44, built["paths"]!.AsObject().Count);
     }
 
     /// <summary>
@@ -234,7 +234,8 @@ public sealed class ProjectContractTests(ProjectTestHost host)
         using HttpResponseMessage cardWithoutQuery = await client.GetAsync("/api/v1/portfolio-insights/cards", manager);
         Assert.Equal(HttpStatusCode.BadRequest, cardWithoutQuery.StatusCode);
 
-        // The 17 Nov 2026 designer: the design read, its data catalogue, a preview, a save and a reset, as local.r02 (DASHBOARD_DESIGN) calls them.
+        // The 17 Nov 2026 designer: the design read, its data catalogue, a preview, a save and a reset, as local.r02 (DASHBOARD_DESIGN) calls them, and a
+        // user's own design.
         const string design = "/api/v1/portfolio-insights/design";
         object visuals = new
         {
@@ -258,6 +259,12 @@ public sealed class ProjectContractTests(ProjectTestHost host)
         using HttpResponseMessage designReset = await client.PostAsync($"{design}/reset", manager);
         Assert.Equal(HttpStatusCode.NoContent, designReset.StatusCode);
         await responses.CheckAsync("POST", $"{design}/reset", designReset);
+        // A design per user (2 Dec 2026): the Portfolio Manager's own, saved and deleted.
+        using HttpResponseMessage ownSaved = await client.PutAsync($"{design}/mine", manager, visuals, ifMatch: null);
+        await responses.CheckAsync("PUT", $"{design}/mine", ownSaved);
+        using HttpResponseMessage ownDeleted = await client.SendAsync(HttpMethod.Delete, $"{design}/mine", manager);
+        Assert.Equal(HttpStatusCode.NoContent, ownDeleted.StatusCode);
+        await responses.CheckAsync("DELETE", $"{design}/mine", ownDeleted);
 
         // Review round 8, point 13: what waits on the projects the caller manages.
         using HttpResponseMessage attention = await client.GetAsync("/api/v1/users/current/managed-project-attention", manager);

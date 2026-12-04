@@ -308,6 +308,37 @@ function MakeEditable({
 }
 
 /**
+ * A pie's or donut's legend (1 Dec 2026): shown, beside the ring or under it as its box gives the larger ring; or hidden, the ring alone filling
+ * its box, each value named on hover.
+ */
+function LegendChoice({
+  visual,
+  onChange,
+}: {
+  visual: Visual;
+  onChange: (next: Visual) => void;
+}): ReactElement {
+  const { t } = useI18n();
+  return (
+    <fieldset className="field field--group designer-well">
+      <legend className="field__label designer-well__label">
+        {t('dashboards.designer.legend')}
+      </legend>
+      <label className="field__checkbox">
+        <input
+          type="checkbox"
+          checked={visual.showLegend !== false}
+          onChange={(event) => {
+            onChange({ ...visual, showLegend: event.target.checked ? null : false });
+          }}
+        />
+        {t('dashboards.designer.showLegend')}
+      </label>
+    </fieldset>
+  );
+}
+
+/**
  * The selected visual's settings: its titles, type, data (DataPanel: values, grouping and filters), a chart's axes (AxesFormat) and size. Only what the type takes is offered, so whatever is chosen
  * saves; a size that would cover another visual is refused by the designer, which says so. A container has its titles and size only; a text
  * box its titles, words and their look (TextBoxSettings), and size; a map its data, places and filters (DataPanel) and its options, no type.
@@ -319,12 +350,15 @@ export function VisualSettings({
   onSourceOpen,
   bounds,
   textRefused,
+  drawsDonut = false,
   onChange,
   onReplace,
   onDuplicate,
   onRemove,
 }: {
   visual: Visual;
+  /** Whether a widget section draws its widget as a donut, which then takes the legend switch as a designed donut does (2 Dec 2026). */
+  drawsDonut?: boolean;
   /** The catalogue of the visual's source (recordSources.ts). */
   fields: ApiResource<FieldDescriptor[]>;
   /** The projects' catalogue, which a visual switched back to Projects starts from. */
@@ -389,6 +423,7 @@ export function VisualSettings({
           }}
         />
       </div>
+      <p className="designer__hint">{t('dashboards.designer.titleOptional')}</p>
       {isContainer ? (
         <p className="designer__hint">{t('dashboards.designer.containerSettings')}</p>
       ) : isText ? (
@@ -410,6 +445,7 @@ export function VisualSettings({
                   : 'dashboards.designer.sectionSettings',
             )}
           </p>
+          {drawsDonut && <LegendChoice visual={visual} onChange={onChange} />}
           {isBoxSection(visual.section) && onReplace !== undefined && (
             <MakeEditable
               hint="dashboards.designer.makeEditableBoxesHint"
@@ -471,6 +507,9 @@ export function VisualSettings({
             onChange={change}
           />
           {isMap && <MapOptionsChoice visual={visual} onChange={onChange} />}
+          {(visual.visualType === 'PIE' || visual.visualType === 'DONUT') && (
+            <LegendChoice visual={visual} onChange={onChange} />
+          )}
           {visual.visualType === 'HEATMAP' && (
             <HeatmapNames visual={visual} fields={fields.data ?? []} onChange={onChange} />
           )}
