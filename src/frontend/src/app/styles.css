@@ -2042,6 +2042,75 @@ select.field__input {
   margin-inline-start: 0;
 }
 
+/* Approval inbox rows (5 Dec 2026): the project leads, under a quiet line naming the kind of request and its revision. */
+.inbox__request .subject {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  align-items: baseline;
+}
+
+.inbox__request .subject__name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.inbox__request .subject__meta {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.inbox__request .subject__meta::before {
+  content: '· ';
+}
+
+.inbox__request .subject__project {
+  order: 1;
+  flex-basis: 100%;
+  margin-block-start: var(--space-1);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+/* A request with no project keeps its kind as the row's name. */
+.inbox__request .subject:not(:has(.subject__project)) .subject__name {
+  font-size: 1rem;
+  color: var(--color-text);
+}
+
+.inbox__request .cell__link {
+  font-size: 0.9rem;
+}
+
+.inbox__delegated {
+  display: block;
+  margin-block-start: var(--space-1);
+}
+
+.inbox__due {
+  white-space: nowrap;
+}
+
+.inbox__due .badge {
+  margin-inline-start: var(--space-2);
+}
+
+.inbox__due-distance {
+  font-weight: 600;
+}
+
+/* The three decisions side by side where the row has room; they still wrap on a narrow screen. */
+.cell--actions-wrap .inbox__decisions {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 63.99rem) {
+  .cell--actions-wrap .inbox__decisions {
+    flex-wrap: wrap;
+  }
+}
+
 .pagination {
   display: flex;
   flex-wrap: wrap;

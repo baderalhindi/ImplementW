@@ -54,10 +54,13 @@ export function SubjectSummary({
   subject,
   routingKey,
   project,
+  linkProject = false,
 }: {
   subject: ApprovalSubject;
   routingKey: string;
   project?: ApprovalProjectName | null | undefined;
+  /** The inbox links the project, so the approver opens what they are deciding (5 Dec 2026). */
+  linkProject?: boolean;
 }): ReactElement {
   const { t, language } = useI18n();
   const path = subjectPath(subject);
@@ -71,9 +74,15 @@ export function SubjectSummary({
           {project.formalProjectId !== null && (
             <span className="subject__formal-id">{project.formalProjectId}</span>
           )}
-          <span lang={projectTitleLanguage(project, language)}>
-            {projectTitle(project, language)}
-          </span>
+          {linkProject ? (
+            <Link to={`/projects/${project.id}`} lang={projectTitleLanguage(project, language)}>
+              {projectTitle(project, language)}
+            </Link>
+          ) : (
+            <span lang={projectTitleLanguage(project, language)}>
+              {projectTitle(project, language)}
+            </span>
+          )}
         </span>
       )}
       <span className="subject__meta">

@@ -16,12 +16,19 @@ import { type ApprovalDecision } from '../api/types.ts';
 import { SubjectSummary } from '../components/SubjectSummary.tsx';
 import { DecisionDialog } from '../dialogs/DecisionDialog.tsx';
 import { type TaskAction, type TaskActionTarget } from '../dialogs/taskActions.ts';
-import { isOverdue } from '../presentation.ts';
+import { dueDistance, isDueSoon, isOverdue } from '../presentation.ts';
 import { approvalProblemMessage } from '../problems.ts';
 import { useApprovalNames } from '../useApprovalNames.ts';
 import { projectTitle } from '@/features/projects/projectText.ts';
 
-const DECISIONS: ApprovalDecision[] = ['approve', 'reject', 'return'];
+// Least to most final, each weighted by what it does: Approve is the expected answer, Reject ends the request for good.
+const DECISIONS: ApprovalDecision[] = ['approve', 'return', 'reject'];
+
+const DECISION_CLASSES: Record<ApprovalDecision, string> = {
+  approve: 'button button--primary',
+  return: 'button',
+  reject: 'button button--danger',
+};
 
 /**
  * SCR-100 Approval Inbox. It lists exactly what the API returns: the tasks the caller may decide now, by FG-03
@@ -93,7 +100,6 @@ export function ApprovalInboxPage(): ReactElement {
                   <th scope="col">{t('approvals.fields.requestedBy')}</th>
                   <th scope="col">{t('approvals.fields.stage')}</th>
                   <th scope="col">{t('approvals.fields.dueAt')}</th>
-                  <th scope="col">{t('approvals.fields.authority')}</th>
                   <th scope="col">{t('common.table.actions')}</th>
                 </tr>
               </thead>
@@ -117,11 +123,12 @@ export function ApprovalInboxPage(): ReactElement {
                         name={`${kind}${project} (${revision})`}
                         selection={selection}
                       />
-                      <td id={subjectId}>
+                      <td id={subjectId} className="inbox__request">
                         <SubjectSummary
                           subject={item.instance.subject}
                           routingKey={item.instance.routingKey}
                           project={item.project}
+                          linkProject
                         />
                         <Link
                           className="cell__link"
@@ -139,35 +146,43 @@ export function ApprovalInboxPage(): ReactElement {
                       <td>
                         {t('approvals.stage', { stage: item.sequenceNo })}
                         <span className="cell__aside">{names.role(item.assignedRoleId)}</span>
+                        {/* Most tasks are the approver's own; only a delegated one says whose authority it is decided under. */}
+                        {item.onBehalfOfUserId !== null && (
+                          <span className="inbox__delegated">
+                            <StatusBadge
+                              label={t('approvals.inbox.onBehalfOf', {
+                                name: names.user(item.onBehalfOfUserId),
+                              })}
+                              tone="info"
+                            />
+                          </span>
+                        )}
                       </td>
-                      <td>
-                        {item.dueAt === null ? '—' : formatDateTime(item.dueAt)}
-                        {isOverdue(item.dueAt) && (
+                      <td className="inbox__due">
+                        {item.dueAt === null ? (
+                          '—'
+                        ) : (
                           <>
-                            {' '}
-                            <StatusBadge label={t('approvals.overdue')} tone="negative" />
+                            <span className="inbox__due-distance">
+                              {dueDistance(item.dueAt, language)}
+                            </span>
+                            {isOverdue(item.dueAt) && (
+                              <StatusBadge label={t('approvals.overdue')} tone="negative" />
+                            )}
+                            {isDueSoon(item.dueAt) && (
+                              <StatusBadge label={t('approvals.dueSoon')} tone="warning" />
+                            )}
+                            <span className="cell__aside">{formatDateTime(item.dueAt)}</span>
                           </>
                         )}
                       </td>
-                      <td>
-                        {item.onBehalfOfUserId === null ? (
-                          t('approvals.inbox.ownAuthority')
-                        ) : (
-                          <StatusBadge
-                            label={t('approvals.inbox.onBehalfOf', {
-                              name: names.user(item.onBehalfOfUserId),
-                            })}
-                            tone="info"
-                          />
-                        )}
-                      </td>
                       <td className="cell--actions cell--actions-wrap">
-                        <div className="actions-group">
+                        <div className="actions-group inbox__decisions">
                           {DECISIONS.map((decision) => (
                             <button
                               key={decision}
                               type="button"
-                              className="button"
+                              className={DECISION_CLASSES[decision]}
                               aria-describedby={subjectId}
                               onClick={() => {
                                 setNotice(null);
