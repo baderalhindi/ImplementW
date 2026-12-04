@@ -431,6 +431,7 @@
       "FORMAL_PROJECT_ID": "رقم المشروع الرسمي"
     },
     "other": "{count} أخرى",
+    "otherMember": "{name}: {figure}",
     "editVisual": "تعديل {title}",
     "measuresOne": "اختر قيمة واحدة.",
     "galleryHint": "اختر نوعًا لوضعه في اللوحة.",

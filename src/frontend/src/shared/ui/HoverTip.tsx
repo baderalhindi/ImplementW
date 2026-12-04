@@ -21,6 +21,7 @@ function contentOf(element: Element): HoverTipContent | null {
     name,
     figure: element.getAttribute('data-tip-figure') ?? undefined,
     detail: element.getAttribute('data-tip-detail') ?? undefined,
+    list: element.getAttribute('data-tip-list')?.split('\n'),
     color: element.getAttribute('data-tip-color') ?? undefined,
   };
 }
@@ -100,6 +101,13 @@ export function HoverTipLayer(): ReactElement | null {
       {content.figure !== undefined && (
         <span className="chart-tip__figure" dir="auto">
           {content.figure}
+        </span>
+      )}
+      {content.list !== undefined && (
+        <span className="chart-tip__list" dir="auto">
+          {content.list.map((line) => (
+            <span key={line}>{line}</span>
+          ))}
         </span>
       )}
       {content.detail !== undefined && <span className="chart-tip__detail">{content.detail}</span>}

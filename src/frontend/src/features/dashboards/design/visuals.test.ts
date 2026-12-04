@@ -8,6 +8,7 @@ import { dateKeyText, formatDayNumber } from './fields.ts';
 import {
   autoTitle,
   drillPath,
+  drillSetPath,
   fits,
   freePlace,
   gridPlace,
@@ -103,6 +104,28 @@ describe('round 8, point 01: a figure opens its records', () => {
   test('none where no list can filter by it', () => {
     expect(drillPath('PROJECTS', 'PORTFOLIO', null, {})).toBeUndefined();
     expect(drillPath('OVERDUE_ACTIONS', 'NONE', null, {})).toBeUndefined();
+  });
+});
+
+describe('a pie\'s "others" opens its groups together (4 Dec 2026)', () => {
+  test("the register with a set of the groups' values, no stage among them", () => {
+    expect(
+      new URLSearchParams(
+        drillSetPath('PROJECTS', 'CITY', ['c1', 'c2'], { period: '2026' })?.split('?')[1],
+      ).get('cityItemId'),
+    ).toBe('c1,c2');
+    expect(
+      new URLSearchParams(
+        drillSetPath('PROJECTS', 'STAGE', ['DESIGN', null], {})?.split('?')[1],
+      ).get('stage'),
+    ).toBe('DESIGN,NONE');
+  });
+
+  test('none where the list takes one value or a group names no value', () => {
+    expect(drillSetPath('NEEDING_FOLLOW_UP', 'CITY', ['c1', 'c2'], {})).toBeUndefined();
+    expect(drillSetPath('FOLLOW_UP_LATE', 'CITY', ['c1', 'c2'], {})).toBeUndefined();
+    expect(drillSetPath('PROJECTS', 'ON_PLAN', ['LATE', 'STALLED'], {})).toBeUndefined();
+    expect(drillSetPath('PROJECTS', 'CITY', ['c1', null], {})).toBeUndefined();
   });
 });
 

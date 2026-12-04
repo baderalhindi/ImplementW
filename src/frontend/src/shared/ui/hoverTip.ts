@@ -10,6 +10,8 @@ export interface HoverTipContent {
   figure?: string | undefined;
   /** A further line: its share, how many projects it counts. */
   detail?: string | undefined;
+  /** What it puts together, one line each: the groups of a pie's "others" with their figures (4 Dec 2026). */
+  list?: readonly string[] | undefined;
   /** Its colour in the chart, shown as a key before its name. */
   color?: string | undefined;
 }
@@ -22,6 +24,9 @@ export function hoverTip(content: HoverTipContent): Record<string, string> {
   }
   if (content.detail !== undefined && content.detail !== '') {
     attributes['data-tip-detail'] = content.detail;
+  }
+  if (content.list !== undefined && content.list.length > 0) {
+    attributes['data-tip-list'] = content.list.join('\n');
   }
   if (content.color !== undefined) {
     attributes['data-tip-color'] = content.color;

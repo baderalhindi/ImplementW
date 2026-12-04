@@ -17,6 +17,8 @@ export interface ChartBucket {
   href?: string | undefined;
   /** The tooltip of a linked value, such as "View projects (8)". */
   hint?: string | undefined;
+  /** What it puts together, such as the groups of a pie's "others" with their figures, for its tooltip. */
+  members?: readonly string[] | undefined;
 }
 
 /** Whether any value links: then a chart's marks are its links, not a picture hidden from assistive technology. */

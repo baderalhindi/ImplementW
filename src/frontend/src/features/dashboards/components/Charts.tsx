@@ -118,6 +118,7 @@ export function DonutChart({
                   name: bucket.text,
                   figure: bucket.value ?? String(bucket.count),
                   detail: [shareOf(bucket.count, total), bucket.hint].filter(Boolean).join(' · '),
+                  list: bucket.members,
                   color: bucket.color,
                 })}
               />

@@ -122,14 +122,20 @@ export function DonutWithLegend({
               <th scope="row">
                 <span className="distribution__key" aria-hidden="true" />
                 {bucket.href === undefined ? (
-                  bucket.text
+                  bucket.members === undefined ? (
+                    bucket.text
+                  ) : (
+                    <span {...hoverTip({ name: bucket.text, list: bucket.members })}>
+                      {bucket.text}
+                    </span>
+                  )
                 ) : (
                   <Link
                     className="drill-link"
                     to={bucket.href}
-                    {...(bucket.hint === undefined
+                    {...(bucket.hint === undefined && bucket.members === undefined
                       ? {}
-                      : hoverTip({ name: bucket.text, detail: bucket.hint }))}
+                      : hoverTip({ name: bucket.text, detail: bucket.hint, list: bucket.members }))}
                   >
                     {bucket.text}
                   </Link>
