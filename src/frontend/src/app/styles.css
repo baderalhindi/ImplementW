@@ -15,6 +15,8 @@
   --color-primary-hover: #084638;
   --color-on-primary: #ffffff;
   --color-danger: #a4221b;
+  --color-danger-hover: #861b15;
+  --color-on-danger: #ffffff;
   --color-danger-surface: #fbeaea;
   --color-positive: #155b2f;
   --color-positive-surface: #e6f4ea;
@@ -60,6 +62,8 @@
   --color-primary-hover: #74d2b6;
   --color-on-primary: #0b1f1a;
   --color-danger: #f28b82;
+  --color-danger-hover: #f6aaa3;
+  --color-on-danger: #2a0d0b;
   --color-danger-surface: #3d1c1b;
   --color-positive: #6fcf8f;
   --color-positive-surface: #17321f;
@@ -1395,6 +1399,19 @@ h3 {
 .button--danger:hover {
   background: var(--color-danger-surface);
   color: var(--color-danger);
+}
+
+/* A destructive action filled red (Delete in the master-data table, 4 Dec 2026), so it reads apart from the actions beside it. */
+.button--destructive {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+
+.button--destructive:hover {
+  border-color: var(--color-danger-hover);
+  background: var(--color-danger-hover);
+  color: var(--color-on-danger);
 }
 
 .button--quiet {

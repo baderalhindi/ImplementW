@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useEffect, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useI18n } from '@/shared/i18n/i18n.ts';
 
@@ -113,46 +113,64 @@ export interface SaveAction {
   run: <T>(action: () => Promise<T>) => Promise<SaveResult<T>>;
 }
 
+/** What went wrong, kept untranslated so its words follow the language the person switches to. */
+type Failure =
+  { kind: 'refused'; error: unknown } | { kind: 'invalid'; codes: Partial<Record<string, string>> };
+
 /** `describe` names a feature's own refusal codes; it defaults to the platform and FG-03 codes. */
 export function useSaveAction(describe: ProblemDescriber = problemMessage): SaveAction {
   const { t } = useI18n();
   const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [failure, setFailure] = useState<Failure | null>(null);
 
-  const validate = useCallback(
-    (codes: Partial<Record<string, string | null>>) => {
-      const errors: FieldErrors = {};
-      for (const [field, code] of Object.entries(codes)) {
-        if (code !== null && code !== undefined) {
-          errors[field] = fieldMessage(code, t);
-        }
+  const validate = useCallback((codes: Partial<Record<string, string | null>>) => {
+    const invalid: Partial<Record<string, string>> = {};
+    for (const [field, code] of Object.entries(codes)) {
+      if (code !== null && code !== undefined) {
+        invalid[field] = code;
       }
-      const count = Object.keys(errors).length;
-      setFieldErrors(errors);
-      setFormError(count === 0 ? null : t('common.form.fixErrors', { count }));
-      return count === 0;
-    },
-    [t],
-  );
+    }
+    const valid = Object.keys(invalid).length === 0;
+    setFailure(valid ? null : { kind: 'invalid', codes: invalid });
+    return valid;
+  }, []);
 
-  const run = useCallback(
-    async <T>(action: () => Promise<T>): Promise<SaveResult<T>> => {
-      setSaving(true);
-      setFormError(null);
-      setFieldErrors({});
-      try {
-        return { ok: true, value: await action() };
-      } catch (error) {
-        setFieldErrors(fieldErrorsOf(error, t));
-        setFormError(describe(error, t));
-        return { ok: false, error };
-      } finally {
-        setSaving(false);
+  const run = useCallback(async <T>(action: () => Promise<T>): Promise<SaveResult<T>> => {
+    setSaving(true);
+    setFailure(null);
+    try {
+      return { ok: true, value: await action() };
+    } catch (error) {
+      setFailure({ kind: 'refused', error });
+      return { ok: false, error };
+    } finally {
+      setSaving(false);
+    }
+  }, []);
+
+  // Field errors depend on the failure and the language only, so useFocusFirstError moves the focus once per failure.
+  const fieldErrors = useMemo((): FieldErrors => {
+    if (failure === null) {
+      return {};
+    }
+    if (failure.kind === 'refused') {
+      return fieldErrorsOf(failure.error, t);
+    }
+    const errors: FieldErrors = {};
+    for (const [field, code] of Object.entries(failure.codes)) {
+      if (code !== undefined) {
+        errors[field] = fieldMessage(code, t);
       }
-    },
-    [describe, t],
-  );
+    }
+    return errors;
+  }, [failure, t]);
+
+  let formError: string | null = null;
+  if (failure?.kind === 'refused') {
+    formError = describe(failure.error, t);
+  } else if (failure?.kind === 'invalid') {
+    formError = t('common.form.fixErrors', { count: Object.keys(fieldErrors).length });
+  }
 
   return { saving, formError, fieldErrors, validate, run };
 }

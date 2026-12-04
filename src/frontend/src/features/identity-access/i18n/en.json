@@ -715,7 +715,14 @@
     "editTitle": "Edit value",
     "sortOrderInvalid": "Enter a whole number from 0.",
     "deletedAndCleared": "{code} was deleted and removed from {count} records that used it.",
-    "deleteBlocked": "{code} was not deleted: {uses} cannot be without it. Change those records first."
+    "deleteBlocked": "{code} was not deleted: {uses} cannot be without it. Change those records first.",
+    "problems": {
+      "separationOfDuties": "Another administrator must take this step. Whoever added a value cannot validate it, and, under this environment's approval rule, whoever added or validated it may not publish it.",
+      "duplicateKey": "This list already has a value with this code or name. Choose another.",
+      "referenceInvalid": "The list or parent value chosen no longer exists or cannot be used. Reload the page and try again.",
+      "publishedImmutable": "A published value keeps its parent. To place it elsewhere, add a new value.",
+      "systemRow": "This value is built into the platform and cannot be changed or deleted."
+    }
   },
   "passwordSelfService": {
     "changeMenu": "Change password",
