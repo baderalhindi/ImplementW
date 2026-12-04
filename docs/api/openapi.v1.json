@@ -38168,6 +38168,24 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextActionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A project of a printable group card."
@@ -39561,6 +39579,24 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextActionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
