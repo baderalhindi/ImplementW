@@ -13,7 +13,7 @@ import { type ProjectTaskDetail } from '../api/types.ts';
 import { overdueDays, type TaskEntry } from '../taskRules.ts';
 
 import { OverdueFlag, PercentFigure, TaskStatusBadge } from './TaskBadges.tsx';
-import { projectTitle } from '@/features/projects/projectText.ts';
+import { projectTitle, titleIn } from '@/features/projects/projectText.ts';
 
 interface TaskTableProps {
   caption: string;
@@ -86,7 +86,7 @@ export function TaskTable({
                   : undefined;
             return (
               <tr key={task.id} className={rowClass} data-overdue={overdue !== null || undefined}>
-                <SelectRowCell id={task.id} name={task.title.text} selection={selection} />
+                <SelectRowCell id={task.id} name={titleIn(task, language)} selection={selection} />
                 <td
                   style={
                     nested && task.parentTaskId !== null
@@ -102,11 +102,11 @@ export function TaskTable({
                       onOpen(entry);
                     }}
                   >
-                    {task.title.text}
+                    {titleIn(task, language)}
                   </button>
                   {!nested && parent !== undefined && (
                     <span className="cell__aside" dir="auto">
-                      {t('tasks.table.subtaskOf', { parent: parent.title.text })}
+                      {t('tasks.table.subtaskOf', { parent: titleIn(parent, language) })}
                     </span>
                   )}
                   {task.subtaskCount > 0 && (

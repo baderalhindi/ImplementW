@@ -103,7 +103,9 @@
     "priority": "Priority",
     "plannedStart": "Planned start",
     "plannedFinish": "Planned finish",
-    "owner": "Owner"
+    "owner": "Owner",
+    "titleEn": "English title",
+    "descriptionEn": "English description"
   },
   "owner": {
     "self": "Me ({name})",
@@ -123,7 +125,8 @@
     "activitiesUnreadable": "The project's schedule cannot be shown to you, so no schedule activity can be chosen here.",
     "subtaskActivityHint": "A subtask carries out its parent's schedule activity.",
     "noPriority": "No priority",
-    "prioritiesUnreadable": "The priority list cannot be shown to you, so no priority can be chosen here."
+    "prioritiesUnreadable": "The priority list cannot be shown to you, so no priority can be chosen here.",
+    "englishHint": "Optional. Screens in English show it; without it they show the title above."
   },
   "assign": {
     "title": "Assign task",

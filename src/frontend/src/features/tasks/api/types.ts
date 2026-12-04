@@ -26,6 +26,9 @@ export interface ProjectTaskDetail {
   parentTaskId: string | null;
   title: NarrativeText;
   description: NarrativeText | null;
+  /** The English title and description (4 Dec 2026): a screen in English shows them, else the title and description. */
+  titleEn?: string | null;
+  descriptionEn?: string | null;
   assigneeUserId: string | null;
   priorityItemId: string | null;
   status: ProjectTaskStatus;
@@ -65,6 +68,9 @@ export interface ProjectTaskRequest {
   priorityItemId: string | null;
   plannedStartDate: string;
   plannedFinishDate: string;
+  /** The English title and description (4 Dec 2026), optional; an edit replaces them with the rest. */
+  titleEn: string | null;
+  descriptionEn: string | null;
 }
 
 /** A new task, or a subtask of `parentTaskId`; its project and parent never change. */

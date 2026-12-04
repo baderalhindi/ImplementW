@@ -52,12 +52,12 @@ afterEach(() => {
 });
 
 describe('TASK-102 migration import', () => {
-  test('the template downloads under the name the API gives it', async () => {
+  test('the English template is asked for in English and downloads under the name the API gives it', async () => {
     const { api, user, dialog } = await openImport();
     api.on('GET', /^\/departments\/import-template\/content$/, {
       body: new Blob(['PK']),
       headers: {
-        'Content-Disposition': "attachment; filename*=UTF-8''department-import-template.xlsx",
+        'Content-Disposition': "attachment; filename*=UTF-8''department-import-template-en.xlsx",
       },
     });
     vi.stubGlobal(
@@ -72,15 +72,20 @@ describe('TASK-102 migration import', () => {
       .mockImplementation(() => undefined);
 
     await user.click(
-      within(dialog).getByRole('button', { name: en('dataImport.template.download') }),
+      within(dialog).getByRole('button', { name: en('dataImport.template.downloadEnglish') }),
     );
 
     await waitFor(() => {
       expect(click).toHaveBeenCalledTimes(1);
     });
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(
-      'department-import-template.xlsx',
+      'department-import-template-en.xlsx',
     );
+    const asked = api.requests.find((r) => r.path === '/departments/import-template/content');
+    expect(asked?.query.get('language')).toBe('en');
+    expect(
+      within(dialog).getByRole('button', { name: en('dataImport.template.downloadArabic') }),
+    ).toBeTruthy();
   });
 
   test('a check with problems lists each one by row and column and offers no import', async () => {

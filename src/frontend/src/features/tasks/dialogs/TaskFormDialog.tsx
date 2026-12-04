@@ -3,8 +3,10 @@ import { type ReactElement, type SyntheticEvent, useCallback, useRef, useState }
 import { useSaveAction } from '@/features/identity-access/forms.ts';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
+import { TEXT_LENGTH } from '@/features/projects/registration.ts';
 import { isLiveLeaf as isLiveLeafActivity } from '@/features/schedule/dependencyRules.ts';
 import { activityLabel } from '@/features/schedule/presentation.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type ApiResponse } from '@/shared/api/httpClient.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useFieldErrors } from '@/shared/forms/useFieldErrors.ts';
@@ -183,7 +185,7 @@ function TaskForm({
     <form ref={formRef} className="form" noValidate onSubmit={(event) => void submit(event)}>
       {parent !== null && (
         <p className="form__note" dir="auto">
-          {t('tasks.form.subtaskOf', { parent: parent.title.text })}
+          {t('tasks.form.subtaskOf', { parent: titleIn(parent, language) })}
         </p>
       )}
       <FormAlert message={fields.summary ?? save.formError} />
@@ -195,6 +197,16 @@ function TaskForm({
         onChange={set('title')}
         error={fields.errorOf('title')}
       />
+      <TextField
+        label={t('tasks.fields.titleEn')}
+        name="titleEn"
+        dir="ltr"
+        lang="en"
+        value={values.titleEn}
+        onChange={set('titleEn')}
+        hint={t('tasks.form.englishHint')}
+        error={fields.errorOf('titleEn')}
+      />
       <TextAreaField
         label={t('tasks.fields.description')}
         name="description"
@@ -202,6 +214,16 @@ function TaskForm({
         value={values.description}
         onChange={set('description')}
         error={fields.errorOf('description')}
+      />
+      <TextAreaField
+        label={t('tasks.fields.descriptionEn')}
+        name="descriptionEn"
+        dir="ltr"
+        lang="en"
+        maxLength={TEXT_LENGTH}
+        value={values.descriptionEn}
+        onChange={set('descriptionEn')}
+        error={fields.errorOf('descriptionEn')}
       />
       {parent !== null ? (
         <p className="form__readonly">

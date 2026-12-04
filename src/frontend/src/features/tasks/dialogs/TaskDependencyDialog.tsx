@@ -2,6 +2,7 @@ import { type ReactElement, type SyntheticEvent, useRef, useState } from 'react'
 
 import { useSaveAction } from '@/features/identity-access/forms.ts';
 import { shortId } from '@/features/projects/presentation.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { useFieldErrors } from '@/shared/forms/useFieldErrors.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
@@ -46,7 +47,7 @@ function TaskDependencyForm({
   onDone,
   onStale,
 }: TaskDependencyDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const formRef = useRef<HTMLFormElement>(null);
   const save = useSaveAction(taskProblemMessage);
   const [values, setValues] = useState<TaskDependencyValues>({
@@ -57,7 +58,10 @@ function TaskDependencyForm({
   const { codes, cycle } = checkTaskDependency(values, tasks, dependencies);
 
   const byId = new Map(tasks.map((task) => [task.id, task]));
-  const nameOf = (id: string) => byId.get(id)?.title.text ?? shortId(id);
+  const nameOf = (id: string) => {
+    const found = byId.get(id);
+    return found ? titleIn(found, language) : shortId(id);
+  };
   const chain = cycle === null ? null : [...cycle, cycle[0] ?? ''].map(nameOf).join(' → ');
   const fields = useFieldErrors(
     codes,
@@ -68,7 +72,7 @@ function TaskDependencyForm({
 
   const leaves = tasks
     .filter(isLiveLeaf)
-    .map((task) => ({ value: task.id, label: task.title.text }));
+    .map((task) => ({ value: task.id, label: titleIn(task, language) }));
   const set = (field: keyof TaskDependencyValues) => (value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
     fields.clearServer();

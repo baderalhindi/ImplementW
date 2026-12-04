@@ -254,6 +254,8 @@ describe('SCR-083 Issue Register and SCR-085 Challenge Register', () => {
       concernType: 'ISSUE',
       title: { text: 'Missing excavation permit', language: 'en' },
       description: { text: 'The municipality has not issued the permit.', language: 'en' },
+      titleEn: null,
+      descriptionEn: null,
       categoryItemId: SITE_CATEGORY_ID,
       priorityItemId: HIGH_PRIORITY_ID,
       targetResolutionDate: null,
@@ -388,6 +390,8 @@ describe('SCR-084 Issue Detail (acceptance criterion 1: severity read-only, prio
         text: 'The culvert under chainage 4+200 collapsed after rain.',
         language: 'en',
       },
+      titleEn: null,
+      descriptionEn: null,
       categoryItemId: SITE_CATEGORY_ID,
       priorityItemId: HIGH_PRIORITY_ID,
       // The overdue target date is kept as it was: only a changed date must be today or later.

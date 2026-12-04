@@ -25,7 +25,7 @@ import { concernPath } from './paths.ts';
 import { escalatedToRole } from './presentation.ts';
 import { concernProblemMessage } from './problems.ts';
 import { useConcernLookups, useEscalationRecord } from './useConcernData.ts';
-import { projectTitle } from '@/features/projects/projectText.ts';
+import { projectTitle, titleIn } from '@/features/projects/projectText.ts';
 
 /**
  * SCR-088 Escalation Detail: the escalation (number, status, addressee, reason, who raised it and when, how it ended
@@ -94,7 +94,7 @@ export function EscalationDetail(): ReactElement | null {
       <PageHeader
         title={t('issuesChallenges.escalationDetail.title', {
           number: escalation.escalationNo,
-          concern: concern.title.text,
+          concern: titleIn(concern, language),
         })}
         actions={
           <>
@@ -174,7 +174,7 @@ export function EscalationDetail(): ReactElement | null {
           <dl className="details">
             <Detail term={t(`issuesChallenges.type.${concern.concernType}`)}>
               <Link to={concernPath(concern.projectId, concern.id)} dir="auto">
-                {concern.title.text}
+                {titleIn(concern, language)}
               </Link>
             </Detail>
             <Detail term={t('issuesChallenges.table.project')}>

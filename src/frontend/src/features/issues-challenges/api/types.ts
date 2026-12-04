@@ -48,6 +48,9 @@ export interface ConcernDetail {
   concernType: ConcernType;
   title: NarrativeText;
   description: NarrativeText;
+  /** The English title and description (4 Dec 2026): a screen in English shows them, else the title and description. */
+  titleEn?: string | null;
+  descriptionEn?: string | null;
   categoryItemId: string;
   priorityItemId: string;
   /** The highest impact level; null until assessed. */
@@ -84,6 +87,9 @@ export interface ConcernRequest {
   categoryItemId: string;
   priorityItemId: string;
   targetResolutionDate: string | null;
+  /** The English title and description (4 Dec 2026), optional; an edit replaces them with the rest. */
+  titleEn: string | null;
+  descriptionEn: string | null;
 }
 
 /** MOD-036 and MOD-038: raised OPEN and unassessed; impacts are given through an assessment. */

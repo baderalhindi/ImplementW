@@ -5,7 +5,7 @@ import { useCan } from '@/features/identity-access/permissions/permissions.ts';
 import { type PermissionCode } from '@/features/identity-access/permissions/permissionCodes.ts';
 import { ApiError } from '@/shared/api/httpClient.ts';
 import { saveFile } from '@/shared/api/saveFile.ts';
-import { type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
+import { type Language, type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
 import { FileField } from '@/shared/ui/FormFields.tsx';
 import { TableContainer } from '@/shared/ui/Layout.tsx';
@@ -99,7 +99,13 @@ export function ImportAction({
   );
 }
 
-type Busy = 'template' | 'check' | 'commit' | null;
+/** The two templates (4 Dec 2026): each is filled in its own language. */
+const TEMPLATE_LANGUAGES = [
+  { language: 'ar', label: 'dataImport.template.downloadArabic' },
+  { language: 'en', label: 'dataImport.template.downloadEnglish' },
+] as const;
+
+type Busy = 'template-ar' | 'template-en' | 'check' | 'commit' | null;
 
 function ImportSteps({
   collectionPath,
@@ -129,9 +135,12 @@ function ImportSteps({
     }
   };
 
-  const downloadTemplate = () =>
-    run('template', async () => {
-      saveFile(await importApi.template(collectionPath), 'import-template.xlsx');
+  const downloadTemplate = (language: Language) =>
+    run(`template-${language}`, async () => {
+      saveFile(
+        await importApi.template(collectionPath, language),
+        language === 'en' ? 'import-template-en.xlsx' : 'import-template.xlsx',
+      );
     });
 
   const check = () => {
@@ -162,16 +171,20 @@ function ImportSteps({
       <section className="import__step" aria-labelledby={`${id}-template`}>
         <h3 id={`${id}-template`}>{t('dataImport.template.heading')}</h3>
         <p className="field__hint">{t('dataImport.template.hint')}</p>
-        <button
-          type="button"
-          className="button"
-          disabled={busy !== null}
-          onClick={() => void downloadTemplate()}
-        >
-          {busy === 'template'
-            ? t('dataImport.template.downloading')
-            : t('dataImport.template.download')}
-        </button>
+        <p className="field__hint">{t('dataImport.template.languageHint')}</p>
+        <div className="form__actions">
+          {TEMPLATE_LANGUAGES.map(({ language, label }) => (
+            <button
+              key={language}
+              type="button"
+              className="button"
+              disabled={busy !== null}
+              onClick={() => void downloadTemplate(language)}
+            >
+              {busy === `template-${language}` ? t('dataImport.template.downloading') : t(label)}
+            </button>
+          ))}
+        </div>
       </section>
 
       <section className="import__step" aria-labelledby={`${id}-file`}>

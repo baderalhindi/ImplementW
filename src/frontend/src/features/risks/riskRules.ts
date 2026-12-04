@@ -1,4 +1,4 @@
-import { checkText } from '@/features/identity-access/forms.ts';
+import { checkText, optionalText } from '@/features/identity-access/forms.ts';
 import { narrativeRequest } from '@/features/progress/progressUpdate.ts';
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
 import { TEXT_LENGTH } from '@/features/projects/registration.ts';
@@ -295,6 +295,9 @@ export function cellCount(summary: RiskSummary, probabilityLevel: number, impact
 export interface RiskFormValues {
   title: string;
   description: string;
+  /** The English version (4 Dec 2026): optional, shown on an English screen. */
+  titleEn: string;
+  descriptionEn: string;
   riskCategoryItemId: string;
   identifiedDate: string;
   nextReviewDate: string;
@@ -304,6 +307,8 @@ export function emptyRiskForm(today: string): RiskFormValues {
   return {
     title: '',
     description: '',
+    titleEn: '',
+    descriptionEn: '',
     riskCategoryItemId: '',
     identifiedDate: today,
     nextReviewDate: '',
@@ -314,6 +319,8 @@ export function riskFormValuesOf(risk: RiskDetail): RiskFormValues {
   return {
     title: risk.title.text,
     description: risk.description.text,
+    titleEn: risk.titleEn ?? '',
+    descriptionEn: risk.descriptionEn ?? '',
     riskCategoryItemId: risk.riskCategoryItemId,
     identifiedDate: risk.identifiedDate,
     nextReviewDate: risk.nextReviewDate ?? '',
@@ -328,6 +335,8 @@ export function checkRiskForm(
   return {
     title: checkText(values.title, { required: true, maxLength: TEXT_LENGTH }),
     description: checkText(values.description, { required: true, maxLength: TEXT_LENGTH }),
+    titleEn: checkText(values.titleEn, { maxLength: TEXT_LENGTH, script: 'en' }),
+    descriptionEn: checkText(values.descriptionEn, { maxLength: TEXT_LENGTH, script: 'en' }),
     riskCategoryItemId: values.riskCategoryItemId === '' ? 'REQUIRED' : null,
     identifiedDate:
       values.identifiedDate === ''
@@ -353,6 +362,8 @@ export function toRiskRequest(
   return {
     title: narrativeRequest(values.title, language, before?.title ?? null),
     description: narrativeRequest(values.description, language, before?.description ?? null),
+    titleEn: optionalText(values.titleEn),
+    descriptionEn: optionalText(values.descriptionEn),
     riskCategoryItemId: values.riskCategoryItemId,
     ownerUserId,
     identifiedDate: values.identifiedDate,

@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 
 import { ImportAction } from '@/features/data-import/ImportAction.tsx';
 import { useCarriedFilters } from '@/features/projects/register/carriedFilters.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { PageHeader } from '@/shared/ui/Layout.tsx';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States.tsx';
@@ -20,13 +21,13 @@ import { risksApi } from './api/risksApi.ts';
  * project's own register, where its Project Manager is.
  */
 export function RiskRegisterPage(): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const carried = useCarriedFilters();
   const portfolio = useRiskPortfolio(carried.values, carried.key);
   const rowActions = useRowActions<RiskEntry>({
     permission: 'RISK_MANAGE',
     changeable: ({ project: owner }) => owner.status !== 'CLOSED',
-    name: ({ risk }) => risk.title.text,
+    name: ({ risk }) => titleIn(risk, language),
     editTo: ({ risk, project: owner }) => `/projects/${owner.id}/risks/${risk.id}?edit=1`,
     remove: ({ risk }) => risksApi.remove(risk.id),
     onDeleted: portfolio.reload,

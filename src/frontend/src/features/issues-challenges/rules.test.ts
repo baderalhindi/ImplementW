@@ -56,9 +56,11 @@ describe('severity is the server’s (acceptance criterion 1)', () => {
     expect(Object.keys(request).sort()).toEqual([
       'categoryItemId',
       'description',
+      'descriptionEn',
       'priorityItemId',
       'targetResolutionDate',
       'title',
+      'titleEn',
     ]);
   });
 

@@ -3,6 +3,7 @@ import { type ReactElement, type SyntheticEvent, useRef, useState } from 'react'
 import { useSaveAction } from '@/features/identity-access/forms.ts';
 import { TEXT_LENGTH } from '@/features/projects/registration.ts';
 import { todayUtc } from '@/features/tasks/taskRules.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type ApiResponse } from '@/shared/api/httpClient.ts';
 import { useFieldErrors } from '@/shared/forms/useFieldErrors.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -28,11 +29,11 @@ interface AcceptRiskDialogProps {
  * An acceptance is never extended: a later decision is a new one.
  */
 export function AcceptRiskDialog(props: AcceptRiskDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   return (
     <Dialog
       open
-      title={t('risks.accept.title', { risk: props.risk.data.title.text })}
+      title={t('risks.accept.title', { risk: titleIn(props.risk.data, language) })}
       onClose={props.onClose}
     >
       <AcceptForm {...props} />

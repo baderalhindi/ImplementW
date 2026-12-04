@@ -1,3 +1,4 @@
+import { type Language } from '@/shared/i18n/i18n.ts';
 import {
   apiDownload,
   apiUpload,
@@ -47,8 +48,9 @@ async function data<T>(response: Promise<ApiResponse<T>>): Promise<T> {
 }
 
 export const importApi = {
-  template: (collectionPath: string): Promise<DownloadedFile> =>
-    apiDownload(`${collectionPath}/import-template/content`),
+  /** The template in `language` (4 Dec 2026): the Arabic one is filled in Arabic, the English one in English. */
+  template: (collectionPath: string, language: Language): Promise<DownloadedFile> =>
+    apiDownload(`${collectionPath}/import-template/content?language=${language}`),
   /** Every row is written and rolled back: the report says what an import would do. */
   validate: (collectionPath: string, file: File) =>
     data(apiUpload<ImportReport>(`${collectionPath}/imports`, workbookForm(file))),

@@ -5,6 +5,7 @@ import { ImportAction } from '@/features/data-import/ImportAction.tsx';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { useSession } from '@/features/identity-access/session/useSession.ts';
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
 import { PageHeader } from '@/shared/ui/Layout.tsx';
 import { type Notice, PageNotice } from '@/shared/ui/PageNotice.tsx';
@@ -83,13 +84,13 @@ const FILTERED: Record<TaskListKind, boolean> = {
  * MOD-012 over the list, with the rest of the task's modals.
  */
 export function TaskListPage({ list }: { list: TaskListKind }): ReactElement | null {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { session } = useSession();
   const portfolio = useTaskPortfolio();
   const rowActions = useRowActions<TaskEntry>({
     permission: 'TASK_MANAGE',
     changeable: ({ project: owner }) => owner.status !== 'CLOSED',
-    name: ({ task }) => task.title.text,
+    name: ({ task }) => titleIn(task, language),
     editTo: ({ task, project }) => `/projects/${project.id}/tasks?edit=${task.id}`,
     remove: ({ task }) => tasksApi.remove(task.id),
     onDeleted: portfolio.reload,

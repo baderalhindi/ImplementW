@@ -495,6 +495,8 @@ describe('MOD-030 to MOD-034', () => {
       projectId: PROJECT_ID,
       title: { text: 'Late permits', language: 'en' },
       description: { text: 'Road permits arrive late.', language: 'en' },
+      titleEn: null,
+      descriptionEn: null,
       riskCategoryItemId: WEATHER_CATEGORY_ID,
       ownerUserId: null,
       identifiedDate: day(0),

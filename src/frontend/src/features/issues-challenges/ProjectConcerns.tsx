@@ -7,6 +7,7 @@ import { usePermissions } from '@/features/identity-access/permissions/permissio
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { type ProjectDetail } from '@/features/projects/api/types.ts';
 import { isForbidden } from '@/features/risks/problems.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { useCreateParam } from '@/shared/navigation/useCreateParam.ts';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States.tsx';
@@ -56,14 +57,14 @@ export function ProjectConcerns({
   user: SessionUser;
   concernType: ConcernType;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const permissions = usePermissions();
   const navigate = useNavigate();
   const concerns = useProjectConcerns(project.id, concernType);
   const rowActions = useRowActions<ConcernEntry>({
     permission: 'CONCERN_MANAGE',
     changeable: ({ project: owner }) => owner.status !== 'CLOSED',
-    name: ({ concern }) => concern.title.text,
+    name: ({ concern }) => titleIn(concern, language),
     editTo: ({ concern, project: owner }) => `${concernPath(owner.id, concern.id)}?edit=1`,
     remove: ({ concern }) => concernsApi.remove(concern.id),
     onDeleted: concerns.reload,

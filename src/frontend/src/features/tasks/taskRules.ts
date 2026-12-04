@@ -1,4 +1,4 @@
-import { checkText } from '@/features/identity-access/forms.ts';
+import { checkText, optionalText } from '@/features/identity-access/forms.ts';
 import { narrativeRequest } from '@/features/progress/progressUpdate.ts';
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
 import { TEXT_LENGTH } from '@/features/projects/registration.ts';
@@ -276,6 +276,9 @@ export function checkTaskDependency(
 export interface TaskFormValues {
   title: string;
   description: string;
+  /** The English version (4 Dec 2026): optional, shown on an English screen. */
+  titleEn: string;
+  descriptionEn: string;
   scheduleActivityId: string;
   priorityItemId: string;
   plannedStartDate: string;
@@ -290,6 +293,8 @@ export function emptyTaskForm(
   return {
     title: '',
     description: '',
+    titleEn: '',
+    descriptionEn: '',
     scheduleActivityId,
     priorityItemId: '',
     plannedStartDate: start,
@@ -301,6 +306,8 @@ export function taskFormValuesOf(task: ProjectTaskDetail): TaskFormValues {
   return {
     title: task.title.text,
     description: task.description?.text ?? '',
+    titleEn: task.titleEn ?? '',
+    descriptionEn: task.descriptionEn ?? '',
     scheduleActivityId: task.scheduleActivityId ?? '',
     priorityItemId: task.priorityItemId ?? '',
     plannedStartDate: task.plannedStartDate,
@@ -314,6 +321,8 @@ export function checkTaskForm(values: TaskFormValues): FieldCodes {
   return {
     title: checkText(values.title, { required: true, maxLength: TEXT_LENGTH }),
     description: checkText(values.description, { maxLength: TEXT_LENGTH }),
+    titleEn: checkText(values.titleEn, { maxLength: TEXT_LENGTH, script: 'en' }),
+    descriptionEn: checkText(values.descriptionEn, { maxLength: TEXT_LENGTH, script: 'en' }),
     plannedStartDate: start,
     plannedFinishDate:
       finish ??
@@ -341,6 +350,8 @@ export function toTaskRequest(
       description === ''
         ? null
         : narrativeRequest(description, language, before?.description ?? null),
+    titleEn: optionalText(values.titleEn),
+    descriptionEn: optionalText(values.descriptionEn),
     assigneeUserId,
     priorityItemId: values.priorityItemId === '' ? null : values.priorityItemId,
     plannedStartDate: values.plannedStartDate,

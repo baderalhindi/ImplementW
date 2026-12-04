@@ -1,5 +1,6 @@
 import { type ReactElement, useRef } from 'react';
 
+import { titleIn } from '@/features/projects/projectText.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import { concernsApi } from '../api/concernsApi.ts';
@@ -28,7 +29,7 @@ export function EscalateDialog({
   onDone,
   onStale,
 }: EscalateDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const sent = useRef<{ reason: string; key: string } | null>(null);
 
   const keyFor = (reason: string): string => {
@@ -40,7 +41,7 @@ export function EscalateDialog({
 
   return (
     <NarrativeCommandDialog
-      title={t('issuesChallenges.escalate.title', { concern: concern.title.text })}
+      title={t('issuesChallenges.escalate.title', { concern: titleIn(concern, language) })}
       notes={[
         t('issuesChallenges.escalate.notApproval'),
         t(
