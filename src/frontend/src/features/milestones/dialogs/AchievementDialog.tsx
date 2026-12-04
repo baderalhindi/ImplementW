@@ -31,7 +31,7 @@ import { type MilestoneLookups, useScheduleActivities } from '../useMilestoneDat
 
 import { type ClaimChanged, ClaimSummary, NewClaim, OpenRevision } from './ClaimSection.tsx';
 import { type MilestoneDialog } from './milestoneDialog.ts';
-import { projectTitle } from '@/features/projects/projectText.ts';
+import { projectTitle, titleIn } from '@/features/projects/projectText.ts';
 
 interface AchievementDialogProps {
   milestoneId: string;
@@ -70,7 +70,7 @@ async function readRecord(milestoneId: string, signal: AbortSignal): Promise<Mil
  * reason is the first thing in it (acceptance criterion 2).
  */
 export function AchievementDialog(props: AchievementDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { milestoneId } = props;
   const load = useCallback((signal: AbortSignal) => readRecord(milestoneId, signal), [milestoneId]);
   const record = useApiResource(load, { keepWhileReloading: true });
@@ -78,7 +78,9 @@ export function AchievementDialog(props: AchievementDialogProps): ReactElement {
     <Dialog
       open
       variant="drawer"
-      title={record.data?.milestone.data.title.text ?? t('milestones.detail.title')}
+      title={
+        record.data ? titleIn(record.data.milestone.data, language) : t('milestones.detail.title')
+      }
       onClose={props.onClose}
     >
       {record.data === undefined ? (
@@ -162,7 +164,7 @@ function AchievementBody({
         </Detail>
         <Detail term={t('milestones.fields.activity')}>
           <span dir="auto">
-            {activityName(milestone.scheduleActivityId, activities.data ?? null) ??
+            {activityName(milestone.scheduleActivityId, activities.data ?? null, language) ??
               t('milestones.detail.noActivity')}
           </span>
         </Detail>

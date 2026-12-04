@@ -8,7 +8,7 @@ import { type ScheduleActivityDetail } from '@/features/schedule/api/types.ts';
 import { activityLabel } from '@/features/schedule/presentation.ts';
 import { isPublished, readCatalogueItems } from '@/shared/api/masterData.ts';
 import { type ApiResource, useApiResource } from '@/shared/api/useApiResource.ts';
-import { useI18n } from '@/shared/i18n/i18n.ts';
+import { type Language, useI18n } from '@/shared/i18n/i18n.ts';
 import { type SelectOption } from '@/shared/ui/FormFields.tsx';
 
 import { tasksApi } from './api/tasksApi.ts';
@@ -127,10 +127,14 @@ export function useTaskLookups(): TaskLookups {
 }
 
 /** A schedule activity a task names: "1.2 · Excavation", or its shortened id when the schedule cannot be read. */
-export function activityName(id: string | null, activities: ScheduleActivityDetail[] | null) {
+export function activityName(
+  id: string | null,
+  activities: ScheduleActivityDetail[] | null,
+  language: Language,
+) {
   if (id === null) {
     return null;
   }
   const activity = activities?.find((candidate) => candidate.id === id);
-  return activity === undefined ? shortId(id) : activityLabel(activity);
+  return activity === undefined ? shortId(id) : activityLabel(activity, language);
 }

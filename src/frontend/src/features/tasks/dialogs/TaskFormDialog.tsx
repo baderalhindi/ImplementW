@@ -167,7 +167,7 @@ function TaskForm({
     .filter(
       (activity) => isLiveLeafActivity(activity) || activity.id === before?.scheduleActivityId,
     )
-    .map((activity) => ({ value: activity.id, label: activityLabel(activity) }));
+    .map((activity) => ({ value: activity.id, label: activityLabel(activity, language) }));
   const priorityOptions = [
     ...lookups.priorityOptions,
     ...(values.priorityItemId !== '' &&
@@ -229,7 +229,7 @@ function TaskForm({
         <p className="form__readonly">
           <span className="field__label">{t('tasks.fields.scheduleActivity')}</span>
           <span>
-            {activityName(parent.scheduleActivityId, board.activities) ??
+            {activityName(parent.scheduleActivityId, board.activities, language) ??
               t('tasks.detail.noActivity')}
           </span>
           <span className="field__hint">{t('tasks.form.subtaskActivityHint')}</span>

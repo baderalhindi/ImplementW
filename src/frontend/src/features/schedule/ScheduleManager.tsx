@@ -24,7 +24,7 @@ import { AddDependencyDialog } from './dialogs/AddDependencyDialog.tsx';
 import { ConfirmDialog } from './dialogs/ConfirmDialog.tsx';
 import { ReforecastDialog } from './dialogs/ReforecastDialog.tsx';
 import { activityTree } from './gantt.ts';
-import { activityCode, activityLabel, daysLabel } from './presentation.ts';
+import { activityCode, activityLabel, activityNameIn, daysLabel } from './presentation.ts';
 import { isForbidden, isRefusal, scheduleProblemMessage } from './problems.ts';
 import { useScheduleView } from './useScheduleView.ts';
 
@@ -55,7 +55,7 @@ export function ScheduleManager({
   project: ProjectDetail;
   user: SessionUser;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const view = useScheduleView(project.id);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -121,7 +121,7 @@ export function ScheduleManager({
     [dependency.predecessorActivityId, dependency.successorActivityId]
       .map((id) => {
         const activity = byId.get(id);
-        return activity === undefined ? activityCode(id, byId) : activityLabel(activity);
+        return activity === undefined ? activityCode(id, byId) : activityLabel(activity, language);
       })
       .join(' → ');
   const leaves = data.activities.filter(isLiveLeaf);
@@ -259,13 +259,13 @@ export function ScheduleManager({
                   <tr key={activity.id} className={cancelled ? 'row--muted' : undefined}>
                     <SelectRowCell
                       id={activity.id}
-                      name={activityLabel(activity)}
+                      name={activityLabel(activity, language)}
                       selection={activitySelection}
                     />
                     <td className="cell--ltr">{activity.wbsCode}</td>
                     <td style={{ paddingInlineStart: `${String(0.75 + depth * 1.25)}rem` }}>
                       <span className="subject__name" dir="auto">
-                        {activity.name.text}
+                        {activityNameIn(activity, language)}
                       </span>
                       <span className="cell__aside">
                         {activity.activityKind === 'SUMMARY'
@@ -314,7 +314,7 @@ export function ScheduleManager({
                                 type="button"
                                 className="button button--link"
                                 aria-label={t('schedule.actions.editActivity', {
-                                  activity: activityLabel(activity),
+                                  activity: activityLabel(activity, language),
                                 })}
                                 onClick={() => {
                                   setDialog({ kind: 'activity', activityId: activity.id });
@@ -328,7 +328,7 @@ export function ScheduleManager({
                                 type="button"
                                 className="button button--link"
                                 aria-label={t('schedule.actions.reforecastActivity', {
-                                  activity: activityLabel(activity),
+                                  activity: activityLabel(activity, language),
                                 })}
                                 onClick={() => {
                                   setDialog({ kind: 'reforecast', activityId: activity.id });
@@ -342,7 +342,7 @@ export function ScheduleManager({
                                 type="button"
                                 className="button button--link"
                                 aria-label={t('schedule.actions.cancelActivity', {
-                                  activity: activityLabel(activity),
+                                  activity: activityLabel(activity, language),
                                 })}
                                 onClick={() => {
                                   setDialog({ kind: 'cancel', activity });
@@ -426,12 +426,12 @@ export function ScheduleManager({
                     <td dir="auto">
                       {predecessor === undefined
                         ? activityCode(dependency.predecessorActivityId, byId)
-                        : activityLabel(predecessor)}
+                        : activityLabel(predecessor, language)}
                     </td>
                     <td dir="auto">
                       {successor === undefined
                         ? activityCode(dependency.successorActivityId, byId)
-                        : activityLabel(successor)}
+                        : activityLabel(successor, language)}
                     </td>
                     <td>{t(`schedule.dependencyTypeShort.${dependency.dependencyType}`)}</td>
                     <td>{daysLabel(dependency.lagDays, t)}</td>
@@ -494,7 +494,9 @@ export function ScheduleManager({
         title={t('schedule.cancelActivity.title')}
         body={
           dialog?.kind === 'cancel'
-            ? t('schedule.cancelActivity.body', { activity: activityLabel(dialog.activity) })
+            ? t('schedule.cancelActivity.body', {
+                activity: activityLabel(dialog.activity, language),
+              })
             : ''
         }
         confirmLabel={t('schedule.cancelActivity.confirm')}
@@ -533,7 +535,9 @@ export function ScheduleManager({
         body={
           dialog?.kind === 'cancelMany'
             ? t('schedule.cancelActivities.body', {
-                list: dialog.activities.map(activityLabel).join('، '),
+                list: dialog.activities
+                  .map((activity) => activityLabel(activity, language))
+                  .join('، '),
               })
             : ''
         }

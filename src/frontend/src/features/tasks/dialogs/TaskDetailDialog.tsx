@@ -222,7 +222,7 @@ function TaskDetailBody({
         </Detail>
         <Detail term={t('tasks.fields.scheduleActivity')}>
           <span dir="auto">
-            {activityName(task.scheduleActivityId, board.activities) ??
+            {activityName(task.scheduleActivityId, board.activities, language) ??
               t('tasks.detail.noActivity')}
           </span>
         </Detail>

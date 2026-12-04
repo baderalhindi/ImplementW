@@ -128,7 +128,7 @@ function MilestoneForm({
     .filter(
       (activity) => activity.status !== 'CANCELLED' || activity.id === before?.scheduleActivityId,
     )
-    .map((activity) => ({ value: activity.id, label: activityLabel(activity) }));
+    .map((activity) => ({ value: activity.id, label: activityLabel(activity, language) }));
   // A category it already names stays listed, even if it is no longer PUBLISHED, so an edit does not drop it unseen.
   const categoryOptions = [
     ...lookups.categoryOptions,
@@ -154,6 +154,16 @@ function MilestoneForm({
         value={values.title}
         onChange={set('title')}
         error={fields.errorOf('title')}
+      />
+      <TextField
+        label={t('milestones.fields.titleEn')}
+        name="titleEn"
+        dir="ltr"
+        lang="en"
+        value={values.titleEn}
+        onChange={set('titleEn')}
+        hint={t('milestones.form.englishHint')}
+        error={fields.errorOf('titleEn')}
       />
       {lookups.readable || before !== null ? (
         <SelectField

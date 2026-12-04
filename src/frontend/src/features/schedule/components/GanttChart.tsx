@@ -27,7 +27,12 @@ import {
   timelineOf,
 } from '../gantt.ts';
 import { saveMove } from '../moveActivity.ts';
-import { activityLabel, constraintMessage, varianceLabel } from '../presentation.ts';
+import {
+  activityLabel,
+  activityNameIn,
+  constraintMessage,
+  varianceLabel,
+} from '../presentation.ts';
 
 /** Days of room before the first and after the last date, so a bar can be dragged past the ends a little. */
 const TIMELINE_MARGIN_DAYS = 7;
@@ -238,7 +243,7 @@ export function GanttChart({
             const moving = move?.activityId === activity.id;
             const shown = moving ? movedOf(activity, move.days) : datesOf(activity, 'forecast');
             const conflict = conflicts.has(activity.id);
-            const label = activityLabel(activity);
+            const label = activityLabel(activity, language);
             const hasBaseline =
               activity.baselineStartDate !== null && activity.baselineFinishDate !== null;
             const summary = [
@@ -276,7 +281,7 @@ export function GanttChart({
                     className={leaf ? 'gantt__name' : 'gantt__name gantt__name--summary'}
                     dir="auto"
                   >
-                    {activity.name.text}
+                    {activityNameIn(activity, language)}
                   </span>
                   <span className="visually-hidden">{`. ${summary}.`}</span>
                 </span>

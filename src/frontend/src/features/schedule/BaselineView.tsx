@@ -316,7 +316,7 @@ function SelectedBaseline({
   activities: ScheduleActivityDetail[];
   isActive: boolean;
 }): ReactElement {
-  const { t, formatDateTime } = useI18n();
+  const { t, language, formatDateTime } = useI18n();
   // The copy is written when an APPROVED baseline activates (D-8); a Declared Baseline has none (D-13).
   const hasCopy =
     baseline.baselineType === 'APPROVED' &&
@@ -424,7 +424,7 @@ function SelectedBaseline({
                         name={
                           working === undefined
                             ? activityCode(entry.scheduleActivityId, byId)
-                            : activityLabel(working)
+                            : activityLabel(working, language)
                         }
                         selection={selection}
                       />

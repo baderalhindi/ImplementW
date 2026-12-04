@@ -52,6 +52,8 @@ export interface ScheduleActivityDetail {
   parentActivityId: string | null;
   wbsCode: string;
   name: NarrativeText;
+  /** The English name (4 Dec 2026): a screen in English shows it, else the name. */
+  nameEn?: string | null;
   activityKind: ScheduleActivityKind;
   status: ScheduleActivityStatus;
   sortOrder: number;
@@ -139,6 +141,7 @@ export interface ScheduleActivityRequest {
   parentActivityId: string | null;
   wbsCode: string;
   name: NarrativeTextRequest;
+  nameEn: string | null;
   requestedStartDate: string;
   plannedDurationDays: number;
   sortOrder: number;

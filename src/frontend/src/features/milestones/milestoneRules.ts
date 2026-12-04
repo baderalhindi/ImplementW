@@ -1,4 +1,4 @@
-import { checkText } from '@/features/identity-access/forms.ts';
+import { checkText, optionalText } from '@/features/identity-access/forms.ts';
 import { narrativeRequest } from '@/features/progress/progressUpdate.ts';
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
 import { TEXT_LENGTH } from '@/features/projects/registration.ts';
@@ -219,6 +219,8 @@ export function byForecast(a: MilestoneEntry, b: MilestoneEntry): number {
 /** MOD-016's inputs as typed. */
 export interface MilestoneFormValues {
   title: string;
+  /** The English title (4 Dec 2026): optional, shown on an English screen. */
+  titleEn: string;
   milestoneCategoryItemId: string;
   forecastDate: string;
   scheduleActivityId: string;
@@ -227,6 +229,7 @@ export interface MilestoneFormValues {
 
 export const EMPTY_MILESTONE_FORM: MilestoneFormValues = {
   title: '',
+  titleEn: '',
   milestoneCategoryItemId: '',
   forecastDate: '',
   scheduleActivityId: '',
@@ -236,6 +239,7 @@ export const EMPTY_MILESTONE_FORM: MilestoneFormValues = {
 export function milestoneFormValuesOf(milestone: ProjectMilestoneDetail): MilestoneFormValues {
   return {
     title: milestone.title.text,
+    titleEn: milestone.titleEn ?? '',
     milestoneCategoryItemId: milestone.milestoneCategoryItemId,
     forecastDate: milestone.forecastDate,
     scheduleActivityId: milestone.scheduleActivityId ?? '',
@@ -250,6 +254,7 @@ export function checkMilestoneForm(values: MilestoneFormValues): Record<string, 
   const sortOrder = values.sortOrder.trim();
   return {
     title: checkText(values.title, { required: true, maxLength: TEXT_LENGTH }),
+    titleEn: checkText(values.titleEn, { maxLength: TEXT_LENGTH, script: 'en' }),
     milestoneCategoryItemId: values.milestoneCategoryItemId === '' ? 'REQUIRED' : null,
     forecastDate: values.forecastDate === '' ? 'REQUIRED' : null,
     sortOrder: sortOrder === '' || SORT_ORDER_PATTERN.test(sortOrder) ? null : 'OUT_OF_RANGE',
@@ -264,6 +269,7 @@ export function toMilestoneRequest(
   const sortOrder = values.sortOrder.trim();
   return {
     title: narrativeRequest(values.title, language, before?.title ?? null),
+    titleEn: optionalText(values.titleEn),
     milestoneCategoryItemId: values.milestoneCategoryItemId,
     forecastDate: values.forecastDate,
     scheduleActivityId: values.scheduleActivityId === '' ? null : values.scheduleActivityId,

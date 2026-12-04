@@ -78,7 +78,7 @@ function ReforecastForm({
   activity: ScheduleActivityDetail;
   etag: string | null;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const formRef = useRef<HTMLFormElement>(null);
   const save = useSaveAction(scheduleProblemMessage);
   const [start, setStart] = useState(activity.forecastStartDate);
@@ -132,7 +132,7 @@ function ReforecastForm({
 
   return (
     <form ref={formRef} className="form" noValidate onSubmit={(event) => void submit(event)}>
-      <p className="form__note">{activityLabel(activity)}</p>
+      <p className="form__note">{activityLabel(activity, language)}</p>
       <dl className="details">
         <Detail term={t('schedule.legend.baseline')}>
           {activity.baselineStartDate === null || activity.baselineFinishDate === null

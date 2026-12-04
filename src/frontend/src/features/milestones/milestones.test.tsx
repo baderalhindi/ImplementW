@@ -213,6 +213,7 @@ describe('MOD-016 Create/Edit Milestone', () => {
     expect(api.requestsTo('POST', /^\/project-milestones$/)[0]?.body).toEqual({
       projectId: PROJECT_ID,
       title: { text: 'Foundations complete', language: 'en' },
+      titleEn: null,
       milestoneCategoryItemId: KEY_DELIVERY_ID,
       forecastDate: day(10),
       scheduleActivityId: EXCAVATION_ID,

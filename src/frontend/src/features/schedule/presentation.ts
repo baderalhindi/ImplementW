@@ -1,5 +1,7 @@
 import { type Translate } from '@/features/identity-access/problems.ts';
 import { shortId } from '@/features/projects/presentation.ts';
+import { textIn, textLanguage } from '@/features/projects/projectText.ts';
+import { type Language } from '@/shared/i18n/i18n.ts';
 import { type StatusTone } from '@/shared/ui/StatusBadge.tsx';
 
 import {
@@ -66,9 +68,19 @@ export function varianceLabel(days: number | null, t: Translate): string {
     : t('schedule.variance.early', { days: magnitude });
 }
 
-/** An activity as a person picks it: its WBS code and name. */
-export function activityLabel(activity: ScheduleActivityDetail): string {
-  return `${activity.wbsCode} · ${activity.name.text}`;
+/** An activity's name in `language` (4 Dec 2026): in English its English name when it has one, else the name as entered. */
+export function activityNameIn(activity: ScheduleActivityDetail, language: Language): string {
+  return textIn(language, activity.name, activity.nameEn) ?? '';
+}
+
+/** The language of the name `activityNameIn` shows, for its `lang` attribute. */
+export function activityNameLanguage(activity: ScheduleActivityDetail, language: Language) {
+  return textLanguage(language, activity.name, activity.nameEn);
+}
+
+/** An activity as a person picks it: its WBS code and its name in `language`. */
+export function activityLabel(activity: ScheduleActivityDetail, language: Language): string {
+  return `${activity.wbsCode} · ${activityNameIn(activity, language)}`;
 }
 
 /** An activity referenced by id, by its WBS code when it is known, else its shortened id. */

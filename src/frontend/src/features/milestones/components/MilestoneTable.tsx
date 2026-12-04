@@ -13,7 +13,7 @@ import { achievementState, type MilestoneEntry, overdueDays } from '../milestone
 
 import { AchievementBadge, MilestoneStatusBadge } from './MilestoneBadges.tsx';
 import { ReturnedReasonLine } from './ReturnedReason.tsx';
-import { projectTitle } from '@/features/projects/projectText.ts';
+import { projectTitle, titleIn } from '@/features/projects/projectText.ts';
 
 interface MilestoneTableProps {
   caption: string;
@@ -83,7 +83,7 @@ export function MilestoneTable({
               <tr key={milestone.id} className={rowClass}>
                 <SelectRowCell
                   id={milestone.id}
-                  name={milestone.title.text}
+                  name={titleIn(milestone, language)}
                   selection={selection}
                 />
                 <td>
@@ -95,7 +95,7 @@ export function MilestoneTable({
                       onOpen(entry);
                     }}
                   >
-                    {milestone.title.text}
+                    {titleIn(milestone, language)}
                   </button>
                   {overdue !== null && <OverdueFlag days={overdue} />}
                   {state?.kind === 'returned' && <ReturnedReasonLine revision={state.revision} />}

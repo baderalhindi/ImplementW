@@ -99,7 +99,8 @@
     "activity": "Schedule activity it completes",
     "sortOrder": "Sort order",
     "claimedDate": "Date achieved",
-    "narrative": "What was achieved"
+    "narrative": "What was achieved",
+    "titleEn": "English title"
   },
   "form": {
     "createTitle": "Add milestone",
@@ -112,7 +113,8 @@
     "activitiesUnreadable": "The schedule's activities cannot be read with your access, so no activity can be chosen.",
     "noActivity": "No activity",
     "activityHint": "Optional: the schedule activity whose completion this milestone marks.",
-    "sortOrderHint": "Optional: a whole number from 0, to order milestones forecast for the same date."
+    "sortOrderHint": "Optional: a whole number from 0, to order milestones forecast for the same date.",
+    "englishHint": "Optional. Screens in English show it; without it they show the title above."
   },
   "detail": {
     "title": "Milestone",

@@ -109,7 +109,7 @@ function ActivityForm({
   const fields = useFieldErrors(checkActivity(values), formRef);
   const parents = parentChoices(activities, dependencies, existing).map((activity) => ({
     value: activity.id,
-    label: activityLabel(activity),
+    label: activityLabel(activity, language),
   }));
 
   const set = (field: keyof ActivityValues) => (value: string) => {
@@ -173,6 +173,16 @@ function ActivityForm({
         hint={t('schedule.activity.nameHint', { max: TEXT_LENGTH })}
         onChange={set('name')}
         error={fields.errorOf('name')}
+      />
+      <TextField
+        label={t('schedule.activity.nameEn')}
+        name="nameEn"
+        dir="ltr"
+        lang="en"
+        value={values.nameEn}
+        onChange={set('nameEn')}
+        hint={t('schedule.activity.englishHint')}
+        error={fields.errorOf('nameEn')}
       />
       <TextField
         label={t('schedule.activity.requestedStart')}
