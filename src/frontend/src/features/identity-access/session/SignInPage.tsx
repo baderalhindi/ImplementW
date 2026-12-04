@@ -493,6 +493,14 @@ export function SignInPage(): ReactElement {
                         </span>
                       )}
                     </button>
+                  </>
+                )}
+                {tab === 'directory' && (
+                  <>
+                    <h2 className="sign-in__subtitle">
+                      {t('identityAccess.signIn.directoryTitle')}
+                    </h2>
+                    {credentialsForm}
                     <DeviceUnlockSignIn
                       passkeyAvailable={signInOptions.data?.passkeySignInAvailable === true}
                       onSignedIn={(step) => {
@@ -503,14 +511,6 @@ export function SignInPage(): ReactElement {
                         }
                       }}
                     />
-                  </>
-                )}
-                {tab === 'directory' && (
-                  <>
-                    <h2 className="sign-in__subtitle">
-                      {t('identityAccess.signIn.directoryTitle')}
-                    </h2>
-                    {credentialsForm}
                   </>
                 )}
               </div>
