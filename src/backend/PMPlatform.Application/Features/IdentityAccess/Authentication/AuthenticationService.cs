@@ -912,7 +912,10 @@ internal sealed partial class AuthenticationService(
                 authentication.Method,
                 authentication.MultiFactor,
                 authentication.AuthenticatedAt,
-                access.RoleAssignments)));
+                access.RoleAssignments)
+            {
+                DisplayNameEn = access.DisplayNameEn,
+            }));
 
     /// <summary>Whole seconds, as a token's <c>auth_time</c> carries them, so the time reported with a session is the one in its tokens.</summary>
     private DateTimeOffset Now() => DateTimeOffset.FromUnixTimeSeconds(timeProvider.GetUtcNow().ToUnixTimeSeconds());

@@ -20,6 +20,7 @@ public interface IPersonLookupService
 public sealed record PersonLookupQuery(string? Text, UserType? UserType, Guid? ExternalEntityId, RoleHolderScope? Scope, PageRequest Page);
 
 public sealed record PersonMatch(
-    Guid Id, string DisplayName, string Username, UserType UserType, Guid? DepartmentId, Guid? ExternalEntityId, IReadOnlyList<BilingualLabel> Roles, BilingualLabel? Unit);
+    Guid Id, string DisplayName, string Username, UserType UserType, Guid? DepartmentId, Guid? ExternalEntityId, IReadOnlyList<BilingualLabel> Roles, BilingualLabel? Unit,
+    string? DisplayNameEn = null);
 
 public sealed record PersonMatchPage(IReadOnlyList<PersonMatch> Items, int Page, int PageSize, int TotalCount);

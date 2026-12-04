@@ -111,6 +111,7 @@ Table identity_access.user {
   account_ends_on date [note: 'Last usable day; null is open-ended']
   username varchar(100) [not null, unique]
   display_name varchar(200) [not null, note: 'As held by the directory (internal) or as registered (external)']
+  display_name_en varchar(200) [note: 'English version of the field; a screen in English shows it, else the field (4 Dec 2026)']
   email varchar(200) [not null, unique]
   mobile_number varchar(20) [note: 'E.164 (ADR-004)']
   mobile_verified_at timestamptz [note: 'Verification step before SMS delivery (ADR-004)']

@@ -16,6 +16,7 @@ internal sealed class UserImportRegister(IUserAdministrationService users, IUser
     private const string UserTypeColumn = "user_type";
     private const string UsernameColumn = "username";
     private const string DisplayNameColumn = "display_name";
+    private const string DisplayNameEnColumn = "display_name_en";
     private const string EmailColumn = "email";
     private const string MobileNumberColumn = "mobile_number";
     private const string LanguageColumn = "preferred_language";
@@ -24,7 +25,11 @@ internal sealed class UserImportRegister(IUserAdministrationService users, IUser
     private const string EntityColumn = "external_entity_code";
     private const string StatusColumn = "status";
 
-    private static readonly Dictionary<string, string> ColumnOfField = new(StringComparer.Ordinal) { ["externalEntityId"] = EntityColumn };
+    private static readonly Dictionary<string, string> ColumnOfField = new(StringComparer.Ordinal)
+    {
+        ["externalEntityId"] = EntityColumn,
+        ["displayNameEn"] = DisplayNameEnColumn,
+    };
 
     public string Code => ImportRegisterCodes.User;
 
@@ -35,7 +40,13 @@ internal sealed class UserImportRegister(IUserAdministrationService users, IUser
         ImportColumn.ChoiceOf(UserTypeColumn, required: true, "INTERNAL for an AHDA employee in the directory, EXTERNAL for an entity's user.",
             "INTERNAL لموظف الهيئة في الدليل، وEXTERNAL لمستخدم جهة خارجية.", UserType.Internal, UserType.External),
         new(UsernameColumn, ImportValueKind.Text, Required: true, "The sign-in name, unique.", "اسم الدخول، فريد.") { MaxLength = 100 },
-        new(DisplayNameColumn, ImportValueKind.Text, Required: true, "The name shown on the platform.", "الاسم الظاهر في المنصة."),
+        new(DisplayNameColumn, ImportValueKind.Text, Required: true, "The name shown on the platform.", "الاسم الظاهر في المنصة.") { Language = Language.Ar },
+        new(DisplayNameEnColumn, ImportValueKind.Text, Required: true, "The full name in English, shown on screens in English.", "الاسم الكامل بالإنجليزية، تعرضه الشاشات بالإنجليزية.")
+        {
+            MaxLength = 200,
+            Language = Language.En,
+            Script = TextScript.English,
+        },
         new(EmailColumn, ImportValueKind.Email, Required: true, "The e-mail address.", "البريد الإلكتروني."),
         new(MobileNumberColumn, ImportValueKind.PhoneNumber, Required: false,
             "The mobile number in E.164 (+9665…). SMS is sent only once its holder has verified it.", "رقم الجوال بصيغة E.164 (+9665…). لا تُرسل رسائل إلا بعد أن يتحقق منه صاحبه."),
@@ -87,13 +98,14 @@ internal sealed class UserImportRegister(IUserAdministrationService users, IUser
         UserDraft draft = new(
             userType,
             record.Text(UsernameColumn)!,
-            record.Text(DisplayNameColumn)!,
+            record.Text(DisplayNameColumn) ?? record.Text(DisplayNameEnColumn)!,
             record.Text(EmailColumn)!,
             record.Text(MobileNumberColumn),
             record.Text(LanguageColumn) is { } language ? LanguageCode.Parse(language) : Language.Ar,
             record.Text(DirectorySubjectColumn),
             record.Text(JobTitleColumn),
-            entityId);
+            entityId,
+            DisplayNameEn: record.Text(DisplayNameEnColumn));
         AdministrationResult<Versioned<UserDetail>> created = await users.CreateAsync(context.ActorId, draft, cancellationToken).ConfigureAwait(false);
         if (!created.Succeeded)
         {

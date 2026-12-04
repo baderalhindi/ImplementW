@@ -11,10 +11,11 @@ public sealed record DisplayNameQuery(IReadOnlyCollection<Guid> UserIds)
 /// <summary>The names the caller may be told, in the order of the ids asked for; an id that names nobody, or nobody the caller may know, is left out.</summary>
 public sealed record DisplayNames(IReadOnlyList<PersonName> Users);
 
-public sealed record PersonName(Guid Id, string DisplayName);
+/// <summary>A person's display name and English full name (4 Dec 2026): a screen in English shows the English name when there is one.</summary>
+public sealed record PersonName(Guid Id, string DisplayName, string? DisplayNameEn = null);
 
 /// <summary>A user's display name and the entity an external user belongs to.</summary>
-public sealed record UserName(Guid Id, string DisplayName, Guid? ExternalEntityId);
+public sealed record UserName(Guid Id, string DisplayName, Guid? ExternalEntityId, string? DisplayNameEn = null);
 
 /// <summary>A department or an external entity as a screen names and offers it: its code, its bilingual name and whether it is active.</summary>
 public sealed record OrganizationUnit(Guid Id, string Code, BilingualLabel Name, bool IsActive);

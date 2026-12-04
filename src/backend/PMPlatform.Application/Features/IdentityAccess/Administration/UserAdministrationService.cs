@@ -109,6 +109,7 @@ internal sealed partial class UserAdministrationService(
             DirectorySubjectId = draft.DirectorySubjectId,
             Username = draft.Username,
             DisplayName = draft.DisplayName,
+            DisplayNameEn = draft.DisplayNameEn,
             Email = draft.Email,
             MobileNumber = draft.MobileNumber,
             NationalIdSealed = draft.NationalId is null ? null : nationalIds.Seal(draft.NationalId),
@@ -175,6 +176,7 @@ internal sealed partial class UserAdministrationService(
         [
             AuditAttribute.Change("username", user.Username, changes.Username),
             AuditAttribute.Change("display_name", user.DisplayName, changes.DisplayName),
+            AuditAttribute.Change("display_name_en", user.DisplayNameEn, changes.DisplayNameEn),
             AuditAttribute.WithheldChange("email", user.Email, changes.Email),
             AuditAttribute.WithheldChange("mobile_number", user.MobileNumber, changes.MobileNumber),
             AuditAttribute.Change("preferred_language", user.PreferredLanguage, changes.PreferredLanguage),
@@ -184,6 +186,7 @@ internal sealed partial class UserAdministrationService(
 
         user.Username = changes.Username;
         user.DisplayName = changes.DisplayName;
+        user.DisplayNameEn = changes.DisplayNameEn;
         user.Email = changes.Email;
         user.MobileNumber = changes.MobileNumber;
         user.PreferredLanguage = changes.PreferredLanguage;

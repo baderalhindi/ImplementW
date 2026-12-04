@@ -37824,6 +37824,12 @@
                 "$ref": "#/components/schemas/BilingualLabel"
               }
             ]
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -37881,8 +37887,15 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
-        }
+        },
+        "description": "A person's display name and English full name (4 Dec 2026): a screen in English shows the English name when there is one."
       },
       "PortfolioAxes": {
         "required": [
@@ -50636,6 +50649,13 @@
             "items": {
               "$ref": "#/components/schemas/RoleAssignmentSummary"
             }
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English full name (4 Dec 2026); a screen in English shows it, else the display name."
           }
         }
       },
@@ -52183,6 +52203,12 @@
               "null",
               "string"
             ]
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "ADM-004 Create User. An internal user is linked to the directory by string? UserCreateRequest.DirectorySubjectId, which sign-in\nmatches (ADR-007); an external user belongs to Guid? UserCreateRequest.ExternalEntityId (ADR-013). string? UserCreateRequest.PreferredLanguage\ndefaults to `ar`. string? UserCreateRequest.MobileNumber and string? UserCreateRequest.NationalId (National ID or Iqama number) are required."
@@ -52340,6 +52366,13 @@
               "null",
               "string"
             ]
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English full name (4 Dec 2026); a screen in English shows it, else the display name."
           },
           "temporaryPassword": {
             "type": [
@@ -52663,6 +52696,12 @@
           },
           "accountSource": {
             "$ref": "#/components/schemas/AccountSource"
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A row of ADM-002 User List."
@@ -52724,6 +52763,12 @@
             ]
           },
           "jobTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "displayNameEn": {
             "type": [
               "null",
               "string"

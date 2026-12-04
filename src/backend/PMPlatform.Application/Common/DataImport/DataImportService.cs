@@ -68,7 +68,7 @@ internal sealed partial class DataImportService(
         }
 
         IReadOnlyDictionary<string, IReadOnlyList<ImportReferenceValue>> references = await register.ReferenceValuesAsync(actorId, cancellationToken).ConfigureAwait(false);
-        return workbook.WriteTemplate([.. ColumnsOf(register).Where(c => c.InTemplate && (c.Language is null || c.Language == language))], references, language);
+        return workbook.WriteTemplate(ImportColumn.TemplateFor(ColumnsOf(register), language), references, language);
     }
 
     public async Task<DataImportResult<ImportReport>> ImportAsync(

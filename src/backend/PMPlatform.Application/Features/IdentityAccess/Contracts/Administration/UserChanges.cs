@@ -13,4 +13,5 @@ public sealed record UserChanges(
     string? MobileNumber,
     Language PreferredLanguage,
     string? DirectorySubjectId,
-    string? JobTitle);
+    string? JobTitle,
+    string? DisplayNameEn = null);

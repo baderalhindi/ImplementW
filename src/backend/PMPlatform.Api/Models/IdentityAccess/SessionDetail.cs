@@ -29,5 +29,8 @@ public sealed record SessionDetail(
             session.User.AuthenticationMethod,
             session.User.MultiFactorAuthenticated,
             session.User.AuthenticatedAt,
-            [.. session.User.RoleAssignments.Select(a => new RoleAssignmentSummary(a.RoleCode, a.PermissionProfileVersionId, a.DepartmentId, a.ExternalEntityId, a.ProjectId))]));
+            [.. session.User.RoleAssignments.Select(a => new RoleAssignmentSummary(a.RoleCode, a.PermissionProfileVersionId, a.DepartmentId, a.ExternalEntityId, a.ProjectId))])
+        {
+            DisplayNameEn = session.User.DisplayNameEn,
+        });
 }

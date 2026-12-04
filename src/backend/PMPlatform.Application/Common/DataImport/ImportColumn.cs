@@ -76,6 +76,33 @@ public sealed record ImportColumn(string Key, ImportValueKind Kind, bool Require
         return english && !arabic ? Domain.Common.Language.En : Domain.Common.Language.Ar;
     }
 
+    /// <summary>
+    /// The columns of the template in <paramref name="language"/> (4 Dec 2026): those of the other language left out, and in the English
+    /// template an English-script column put before the Arabic-script column it follows, so a pair such as name_ar, name_en reads
+    /// name_en, name_ar there. Both of such a pair stay: a name held in both languages needs both.
+    /// </summary>
+    public static IReadOnlyList<ImportColumn> TemplateFor(IEnumerable<ImportColumn> columns, Language language)
+    {
+        List<ImportColumn> template = [.. columns.Where(c => c.InTemplate && (c.Language is null || c.Language == language))];
+        if (language == Domain.Common.Language.En)
+        {
+            for (int i = 1; i < template.Count; i++)
+            {
+                if (IsPair(template[i - 1], template[i]))
+                {
+                    (template[i - 1], template[i]) = (template[i], template[i - 1]);
+                    i++;
+                }
+            }
+        }
+
+        return template;
+    }
+
+    /// <summary>An Arabic-script column and the English-script one after it, both in every template: one text held in both languages.</summary>
+    private static bool IsPair(ImportColumn arabic, ImportColumn english) =>
+        arabic is { Script: TextScript.Arabic, Language: null } && english is { Script: TextScript.English, Language: null };
+
     /// <summary>The values a <see cref="ImportValueKind.Choice"/> column accepts, as the template lists them.</summary>
     public IReadOnlyList<string> Choices { get; init; } = [];
 

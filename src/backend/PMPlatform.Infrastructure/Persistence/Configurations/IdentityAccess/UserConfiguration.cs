@@ -20,6 +20,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(e => e.Username).HasMaxLength(100);
         builder.HasIndex(e => e.Username).IsUnique();
         builder.Property(e => e.DisplayName).HasMaxLength(200);
+        builder.Property(e => e.DisplayNameEn).HasMaxLength(200);
         builder.Property(e => e.Email).HasMaxLength(200);
         builder.HasIndex(e => e.Email).IsUnique();
         builder.Property(e => e.MobileNumber).HasMaxLength(20);

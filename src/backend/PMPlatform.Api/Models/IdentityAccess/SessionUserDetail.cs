@@ -12,4 +12,8 @@ public sealed record SessionUserDetail(
     AuthenticationMethod AuthenticationMethod,
     bool MultiFactorAuthenticated,
     DateTimeOffset AuthenticatedAt,
-    IReadOnlyList<RoleAssignmentSummary> RoleAssignments);
+    IReadOnlyList<RoleAssignmentSummary> RoleAssignments)
+{
+    /// <summary>The English full name (4 Dec 2026); a screen in English shows it, else the display name.</summary>
+    public string? DisplayNameEn { get; init; }
+}

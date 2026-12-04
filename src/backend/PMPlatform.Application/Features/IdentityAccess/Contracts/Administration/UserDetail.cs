@@ -35,6 +35,9 @@ public sealed record UserDetail(
     DateOnly? AccountEndsOn = null,
     string? NationalIdMasked = null)
 {
+    /// <summary>The English full name (4 Dec 2026); a screen in English shows it, else the display name.</summary>
+    public string? DisplayNameEn { get; init; }
+
     /// <summary>A generated or reset temporary password, in the one response that set it; never read back.</summary>
     public string? TemporaryPassword { get; init; }
 }
