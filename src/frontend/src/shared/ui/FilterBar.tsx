@@ -132,6 +132,7 @@ export function FilterBar({
   const panelId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
+  const moreRow = useRef<HTMLDivElement>(null);
   const openKey = storageKey(session?.user.id ?? 'anonymous', pageKey ?? window.location.pathname);
   const shown = fields.filter(
     (field) => field.options.length > 0 || values[field.name] !== undefined,
@@ -268,6 +269,10 @@ export function FilterBar({
                 aria-controls={moreId}
                 onClick={() => {
                   setMoreOpen(true);
+                  // The row's first filter takes the focus, as the button that had it is gone.
+                  window.requestAnimationFrame(() =>
+                    moreRow.current?.querySelector<HTMLElement>('select, input, button')?.focus(),
+                  );
                 }}
               >
                 <span aria-hidden="true">+</span>
@@ -280,6 +285,7 @@ export function FilterBar({
         )}
         {secondary.length > 0 && (
           <div
+            ref={moreRow}
             id={moreId}
             className="filter-bar__more-row"
             role="group"
