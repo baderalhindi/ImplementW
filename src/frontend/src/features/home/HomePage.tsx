@@ -11,21 +11,14 @@ import { LoadingState } from '@/shared/ui/States.tsx';
 import { BannerBackdrop } from './banner/BannerBackdrop.tsx';
 import { BannerCustomizer } from './banner/BannerCustomizer.tsx';
 import { useBanner } from './banner/useBanner.ts';
-import { ManagedProjects } from './managed/ManagedProjects.tsx';
-import { EntityProjects } from './MyProjects.tsx';
 import { MyWork } from './MyWork.tsx';
 import { QuickActions } from './quickActions/QuickActions.tsx';
-import { PlatformHealth } from './PlatformHealth.tsx';
-import { PortfolioSnapshot } from './PortfolioSnapshot.tsx';
 
 /**
- * The Home (Blueprint §20.1 "Home"). The 24 Oct 2026 review (H2) gave it the person's own work — what waits for them, what they
- * submitted, what is due; the 27 Oct 2026 review asked for more meaning: a welcome banner with the ways in, and for the Portfolio
- * Dashboard's audience a snapshot of the portfolio — its headline figures and where its projects are — above their work. The full
- * analysis stays the Portfolio menu's (/dashboards). Someone who administers the platform and holds no business data, R01, sees the
- * platform's health instead (M-1), under the same welcome banner and quick actions (their default set is the administration's ways in). `menuOverview` is the shell's map
- * of the screens this person can open, directly under the banner; since the 13 Nov 2026 review only the administrator sees it, and
- * everyone else reaches the screens from the side menu.
+ * The Home (Blueprint §20.1 "Home"): a welcome banner with the ways in, then the person's own work — what waits for them, what they
+ * submitted, what is due (the 24 Oct 2026 review, H2) — then `menuOverview`, the shell's map of the screens this person can open.
+ * Since the 1 Dec 2026 review that is all of it, for every role: the portfolio's figures, the projects lists, the locations map and
+ * the platform's health are the menus' screens, not the Home's.
  */
 export function HomePage({ menuOverview }: { menuOverview: ReactNode }): ReactElement {
   const { t, language } = useI18n();
@@ -48,16 +41,10 @@ export function HomePage({ menuOverview }: { menuOverview: ReactNode }): ReactEl
     );
   }
 
-  const administers =
-    permissions.can('USER_VIEW', 'INTEGRATION_VIEW') && !permissions.can('PROJECT_VIEW');
   // Review round 8, point 10: the line under the welcome is the person's main role's — the role they land as.
   const role = landingRole(session.user);
   const roleLine =
-    role === null
-      ? administers
-        ? 'home.health.description'
-        : 'home.description'
-      : (ROLE_LANDINGS[role]?.homeLine ?? 'home.description');
+    role === null ? 'home.description' : (ROLE_LANDINGS[role]?.homeLine ?? 'home.description');
   return (
     <div className="home">
       <header
@@ -85,17 +72,9 @@ export function HomePage({ menuOverview }: { menuOverview: ReactNode }): ReactEl
           failed={banner.failed}
         />
       </header>
-      {administers && menuOverview}
-      {administers ? (
-        <PlatformHealth />
-      ) : (
-        <>
-          <PortfolioSnapshot />
-          {session.user.userType === 'EXTERNAL' && <EntityProjects />}
-          {permissions.can('PROJECT_VIEW') && <ManagedProjects userId={session.user.id} />}
-          <MyWork user={session.user} />
-        </>
-      )}
+      {/* The 1 Dec 2026 review: the Home is the person's work, then the screens they may open; nothing else. */}
+      <MyWork user={session.user} />
+      {menuOverview}
     </div>
   );
 }

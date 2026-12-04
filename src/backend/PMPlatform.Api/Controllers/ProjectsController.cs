@@ -30,7 +30,8 @@ public sealed class ProjectsController(IProjectService projects, IProjectFollowU
     private const int QueryTextLength = 200;
 
     /// <summary>
-    /// SCR-025: only projects the caller may see. Filters: <c>status</c> (a set), <c>departmentId</c>, <c>externalEntityId</c>,
+    /// SCR-025: only projects the caller may see. Filters: <c>status</c> (a set; every grouping filter below but <c>projectManagerUserId</c> is a
+    /// comma-separated set too, a project matching any of its values: a pie's "others" opens its groups together, 4 Dec 2026), <c>departmentId</c>, <c>externalEntityId</c>,
     /// <c>projectManagerUserId</c> (SCR-026 My Projects), <c>q</c> (title, Formal Project ID or legacy reference), and the filter bar's
     /// <c>classificationItemId</c>, <c>strategicPortfolioItemId</c>, <c>strategicInitiativeItemId</c>, <c>priorityItemId</c>,
     /// <c>regionItemId</c>, <c>cityItemId</c> and <c>period</c>, a year the planned period touches (the 2 Nov 2026 review). Review round 8, point 01,
@@ -42,40 +43,37 @@ public sealed class ProjectsController(IProjectService projects, IProjectFollowU
     [ProducesResponseType<ProjectPage>(StatusCodes.Status200OK, "application/json")]
     [EndpointName("Project_ListProjects")]
     public async Task<IActionResult> List(
-        [FromQuery] string? status, [FromQuery] Guid? departmentId, [FromQuery] Guid? externalEntityId, [FromQuery] Guid? projectManagerUserId,
+        [FromQuery] string? status, [FromQuery] string? departmentId, [FromQuery] string? externalEntityId, [FromQuery] Guid? projectManagerUserId,
         [FromQuery] string? q, [FromQuery] int? page, [FromQuery] int? pageSize, CancellationToken cancellationToken,
-        [FromQuery] Guid? classificationItemId = null, [FromQuery] Guid? strategicPortfolioItemId = null, [FromQuery] Guid? strategicInitiativeItemId = null,
-        [FromQuery] Guid? priorityItemId = null, [FromQuery] Guid? regionItemId = null, [FromQuery] Guid? cityItemId = null,
+        [FromQuery] string? classificationItemId = null, [FromQuery] string? strategicPortfolioItemId = null, [FromQuery] string? strategicInitiativeItemId = null,
+        [FromQuery] string? priorityItemId = null, [FromQuery] string? regionItemId = null, [FromQuery] string? cityItemId = null,
         [FromQuery] int? period = null,
         [FromQuery] string? sort = null,
         [FromQuery] bool registered = false, [FromQuery] string? stage = null, [FromQuery] string? onPlan = null, [FromQuery] bool measured = false)
     {
         List<FieldError> errors = [];
         RequestValidation.Optional(q, "q", QueryTextLength, errors);
-        if (stage is not null)
-        {
-            RequestValidation.Code(stage, "stage", errors);
-        }
-
         if (period is < 1900 or > 2200)
         {
             errors.Add(new FieldError("period", FieldError.OutOfRange));
         }
 
         ProjectQuery query = new(
-            QueryParameters.EnumSet<ProjectLifecycleState>(status, "status", errors), departmentId, externalEntityId, projectManagerUserId, q,
-            QueryParameters.Page(page, pageSize, errors))
+            QueryParameters.EnumSet<ProjectLifecycleState>(status, "status", errors),
+            QueryParameters.GuidSet(departmentId, "departmentId", errors),
+            QueryParameters.GuidSet(externalEntityId, "externalEntityId", errors),
+            projectManagerUserId, q, QueryParameters.Page(page, pageSize, errors))
         {
-            ClassificationItemId = classificationItemId,
-            StrategicPortfolioItemId = strategicPortfolioItemId,
-            StrategicInitiativeItemId = strategicInitiativeItemId,
-            PriorityItemId = priorityItemId,
-            RegionItemId = regionItemId,
-            CityItemId = cityItemId,
+            ClassificationItemIds = QueryParameters.GuidSet(classificationItemId, "classificationItemId", errors),
+            StrategicPortfolioItemIds = QueryParameters.GuidSet(strategicPortfolioItemId, "strategicPortfolioItemId", errors),
+            StrategicInitiativeItemIds = QueryParameters.GuidSet(strategicInitiativeItemId, "strategicInitiativeItemId", errors),
+            PriorityItemIds = QueryParameters.GuidSet(priorityItemId, "priorityItemId", errors),
+            RegionItemIds = QueryParameters.GuidSet(regionItemId, "regionItemId", errors),
+            CityItemIds = QueryParameters.GuidSet(cityItemId, "cityItemId", errors),
             PeriodYear = period,
             Sort = QueryParameters.ProjectSortOf(sort, errors),
             Registered = registered,
-            CurrentStage = stage,
+            CurrentStages = QueryParameters.CodeSet(stage, "stage", errors),
             OnPlan = QueryParameters.OneEnum<ProjectOnPlanFilter>(onPlan, "onPlan", errors),
             Measured = measured,
         };

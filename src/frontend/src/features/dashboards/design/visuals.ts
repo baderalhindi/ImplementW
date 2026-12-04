@@ -405,6 +405,25 @@ export function autoTitle(
   return title.replace(/[\u2068\u2069]/g, '');
 }
 
+/** A visual's own title in `language`, trimmed: empty when it has none (1 Dec 2026: "the naming of the visual is optional"). */
+export function shownTitle(
+  visual: { title: { ar: string; en: string } },
+  language: Language,
+): string {
+  return visual.title[language].trim();
+}
+
+/** What a visual is called where it must be named (a region, a handle, a table's caption): its title, or its type's name when it has none. */
+export function visualName(
+  visual: { title: { ar: string; en: string }; visualType: string },
+  language: Language,
+): string {
+  return (
+    shownTitle(visual, language) ||
+    translate(language, `dashboards.designer.type.${visual.visualType}` as TranslationKey)
+  );
+}
+
 /** Both titles of a visual follow its measures and grouping while they are still the automatic ones. */
 export function retitled(before: Visual, after: Visual): Visual {
   const follows = (language: Language) => before.title[language] === autoTitle(before, language);
@@ -779,6 +798,26 @@ export function drillPath(
   }
 }
 
+/**
+ * The register with several groups at once, as a pie's "others" opens its groups together (4 Dec 2026): the register takes a set of values in
+ * each grouping filter, so the link keeps the projects of any of them. None where the list cannot hold such a set: the Follow-up list's filters
+ * take one value, the on-plan filter one label, and a group of projects naming no item (no city, no priority) is no value a filter can name.
+ */
+export function drillSetPath(
+  measure: Measure,
+  groupBy: GroupBy,
+  keys: readonly (string | null)[],
+  filters: PortfolioFilters,
+): string | undefined {
+  if (groupBy === 'NONE' || groupBy === 'ON_PLAN' || countsFollowUp(measure) || keys.length === 0) {
+    return undefined;
+  }
+  const values = keys.map((key) => key ?? (groupBy === 'STAGE' ? NO_STAGE : null));
+  return values.every((value) => value !== null)
+    ? drillPath(measure, groupBy, values.join(','), filters)
+    : undefined;
+}
+
 /** A box kept inside the grid: one to twelve columns starting within it, one to twenty-four rows from the top, each to a tenth. */
 export function clamped(box: Box): Box {
   const width = Math.min(COLUMNS, Math.max(1, tenth(box.layoutWidth)));
@@ -879,6 +918,52 @@ export function shiftedTogether<T extends Box>(
 /** The visuals top to bottom, then from the reading start. */
 export function inReadingOrder<T extends Box>(visuals: T[]): T[] {
   return [...visuals].sort((a, b) => a.layoutRow - b.layoutRow || a.layoutColumn - b.layoutColumn);
+}
+
+/**
+ * The room a visual the caller may not see leaves in its row, given to the visuals left in that row (the user, 28 Nov 2026: the Viewer's
+ * dashboard should not leave white space where a card it may not see was). A row is the visuals that share a top and a height, with no other
+ * visual crossing those rows; the ones left share the row's span, in their order, each widened in proportion to its width. A row with nothing
+ * left out, or one a taller visual crosses, stays as the designer placed it, and so does room the designer left empty beside the row.
+ */
+export function widenedIntoHidden<T extends Box>(visible: T[], hidden: Box[]): T[] {
+  const rowKey = (box: Box) =>
+    `${String(tenths(box.layoutRow))}:${String(tenths(box.layoutHeight))}`;
+  const crosses = (a: Box, b: Box) =>
+    tenths(a.layoutRow) < tenths(b.layoutRow) + tenths(b.layoutHeight) &&
+    tenths(b.layoutRow) < tenths(a.layoutRow) + tenths(a.layoutHeight);
+  const everything: Box[] = [...visible, ...hidden];
+  const widened = new Map<T, Box>();
+  for (const left of hidden) {
+    const key = rowKey(left);
+    const row = everything.filter((box) => rowKey(box) === key);
+    const shown = visible
+      .filter((box) => rowKey(box) === key)
+      .sort((a, b) => a.layoutColumn - b.layoutColumn);
+    if (shown.length === 0 || shown.some((box) => widened.has(box))) {
+      continue;
+    }
+    if (everything.some((box) => rowKey(box) !== key && crosses(box, left))) {
+      continue;
+    }
+    // The span, in tenths of a column, from the row's first column to its last visual's end.
+    const start = Math.min(...row.map((box) => tenths(box.layoutColumn)));
+    const end = Math.max(...row.map((box) => tenths(box.layoutColumn) + tenths(box.layoutWidth)));
+    const total = shown.reduce((sum, box) => sum + tenths(box.layoutWidth), 0);
+    let column = start;
+    shown.forEach((box, at) => {
+      const width =
+        at === shown.length - 1
+          ? end - column
+          : Math.round((tenths(box.layoutWidth) * (end - start)) / total);
+      widened.set(box, { ...box, layoutColumn: column / 10, layoutWidth: width / 10 });
+      column += width;
+    });
+  }
+  return visible.map((box) => {
+    const place = widened.get(box);
+    return place === undefined ? box : { ...box, ...place };
+  });
 }
 
 /**

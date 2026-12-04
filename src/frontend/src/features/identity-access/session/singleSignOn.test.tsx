@@ -15,6 +15,12 @@ import { identityProviderRedirect, ssoTransaction } from './ssoTransaction.ts';
 const en = (key: string) => translate('en', key);
 const microsoftButton = (name = en('identityAccess.signIn.microsoft.submit')) =>
   screen.findByRole('button', { name: new RegExp(name) });
+/** The Regular account tab opens first; the Microsoft button sits on the Microsoft tab. */
+const openMicrosoftTab = async () => {
+  await userEvent.click(
+    await screen.findByRole('tab', { name: en('identityAccess.signIn.tabs.microsoft') }),
+  );
+};
 const offerSingleSignOn = (api: MockApi) =>
   api.on('GET', /^\/sessions\/sign-in-options$/, { body: { singleSignOnAvailable: true } });
 
@@ -34,9 +40,13 @@ describe('the Microsoft button', () => {
   test('stays disabled and says "Coming soon" where single sign-on is not configured', async () => {
     const api = mockApi();
     renderApp({ path: '/sign-in' });
+    await openMicrosoftTab();
 
-    expect(await screen.findByText(en('identityAccess.signIn.comingSoon'))).toBeTruthy();
-    expect(((await microsoftButton()) as HTMLButtonElement).disabled).toBe(true);
+    const button = await microsoftButton();
+    await waitFor(() => {
+      expect(button.textContent).toContain(en('identityAccess.signIn.comingSoon'));
+    });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
     expect(api.requestsTo('GET', /sso-authorization/)).toHaveLength(0);
   });
 
@@ -45,6 +55,7 @@ describe('the Microsoft button', () => {
       body: { authorizationUrl: 'https://idp.example.test/authorize?x=1', transaction: 'sealed' },
     });
     renderApp({ path: '/sign-in' });
+    await openMicrosoftTab();
     const button = await microsoftButton();
     await waitFor(() => {
       expect((button as HTMLButtonElement).disabled).toBe(false);
@@ -67,6 +78,7 @@ describe('the Microsoft button', () => {
       problem(503, 'UNAVAILABLE'),
     );
     renderApp({ path: '/sign-in' });
+    await openMicrosoftTab();
     const button = await microsoftButton();
     await waitFor(() => {
       expect((button as HTMLButtonElement).disabled).toBe(false);

@@ -15,13 +15,6 @@
   "work": {
     "title": "My work"
   },
-  "portfolio": {
-    "title": "Portfolio at a glance",
-    "open": "Open the Portfolio Dashboard",
-    "projects": "Projects",
-    "active": "Active projects",
-    "openRisks": "Open risks"
-  },
   "unavailable": "This list cannot be shown now. Open it from the menu to try again.",
   "dueAt": "Due {date}",
   "dueOn": "Due {date}",
@@ -56,59 +49,7 @@
     "none": "You have read everything."
   },
   "health": {
-    "title": "Platform health",
-    "description": "The state of the platform's integrations, audit pipeline and people, and the administration you may start from here.",
-    "createUser": "Create a user",
-    "integrations": {
-      "title": "Integrations down",
-      "all": "Open the integrations overview",
-      "allUp": "Every enabled integration is up.",
-      "counts": "{down} down · {stale} with stale data · {alerts} open alerts"
-    },
-    "audit": {
-      "title": "Audit messages failing",
-      "all": "Open the system event logs",
-      "healthy": "No audit message is failing.",
-      "backlog": "{pending} waiting · Activity {lag} behind"
-    },
-    "people": {
-      "title": "Active people",
-      "all": "Open the users list",
-      "none": "No active person yet.",
-      "counts": "{internal} internal · {external} external · {disabled} disabled"
-    }
-  },
-  "managed": {
-    "title": "Projects you manage",
-    "nextActionDue": "Next action due",
-    "requestsWaiting": "Update requests waiting",
-    "all": "See all {count}",
-    "needsAction": "Needs action",
-    "attentionUnknown": "Not available",
-    "updateDue": "Update due {date}",
-    "overdueTasks": "{count} overdue tasks",
-    "overdueMilestones": "{count} overdue milestones",
-    "nothingDue": "Nothing this month",
-    "chipsLabel": "Filter the projects",
-    "chips": {
-      "needsAction": "Needs action this month",
-      "lateOrStalled": "Late / stalled",
-      "noStagePlan": "No stage plan"
-    },
-    "searchLabel": "Search your projects",
-    "searchPlaceholder": "Search by project name or number",
-    "attentionUnavailable": "What needs action on each project could not be read, so \"Needs action this month\" does not work now. Reload the page later.",
-    "showing": "Showing {shown} of {total}",
-    "noMatch": "No project matches the filters or the search.",
-    "requestsWaitingHint": "The update requests waiting on you for this project"
-  },
-  "entity": {
-    "title": "Your entity's projects",
-    "none": "None",
-    "noProjects": "Your entity has no projects yet. The projects registered to your entity show here; if you expect to see some, contact AHDA’s project management office.",
-    "lastUpdate": "Last update submitted",
-    "nextDue": "Next one due",
-    "openWindow": "Open the monthly update: {projects}"
+    "createUser": "Create a user"
   },
   "banner": {
     "customize": "Welcome appearance",

@@ -118,6 +118,11 @@ const DISMISS = new Set([
   en('milestones.actions.close'),
 ]);
 
+/** A control's name: its label where it has one (an icon's), else its words. */
+function nameOf(element: HTMLElement): string {
+  return (element.getAttribute('aria-label') ?? element.textContent).trim();
+}
+
 /**
  * The controls that start a change: enabled buttons and button-styled links. The filter bar's controls and a table's
  * paging only change what is shown; a record's title opens its detail; a dialog's close only closes it.
@@ -134,8 +139,8 @@ function writeControls(container: HTMLElement): string[] {
         element.closest(
           '.filters, .filter-bar__toggle, .filter-bar__body, .pagination, nav, .help-tip',
         ) === null &&
-        !DISMISS.has(element.textContent.trim()) &&
-        !READS.has(element.textContent.trim()) &&
+        !DISMISS.has(nameOf(element)) &&
+        !READS.has(nameOf(element)) &&
         !(element instanceof HTMLButtonElement && element.disabled),
     )
     .map((element) => `${element.tagName.toLowerCase()} "${element.textContent.trim()}"`);

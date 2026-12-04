@@ -8,6 +8,7 @@ import { dateKeyText, formatDayNumber } from './fields.ts';
 import {
   autoTitle,
   drillPath,
+  drillSetPath,
   fits,
   freePlace,
   gridPlace,
@@ -19,6 +20,7 @@ import {
   settled,
   shiftedTogether,
   tenth,
+  widenedIntoHidden,
   withoutEmptyRows,
   withType,
 } from './visuals.ts';
@@ -102,6 +104,28 @@ describe('round 8, point 01: a figure opens its records', () => {
   test('none where no list can filter by it', () => {
     expect(drillPath('PROJECTS', 'PORTFOLIO', null, {})).toBeUndefined();
     expect(drillPath('OVERDUE_ACTIONS', 'NONE', null, {})).toBeUndefined();
+  });
+});
+
+describe('a pie\'s "others" opens its groups together (4 Dec 2026)', () => {
+  test("the register with a set of the groups' values, no stage among them", () => {
+    expect(
+      new URLSearchParams(
+        drillSetPath('PROJECTS', 'CITY', ['c1', 'c2'], { period: '2026' })?.split('?')[1],
+      ).get('cityItemId'),
+    ).toBe('c1,c2');
+    expect(
+      new URLSearchParams(
+        drillSetPath('PROJECTS', 'STAGE', ['DESIGN', null], {})?.split('?')[1],
+      ).get('stage'),
+    ).toBe('DESIGN,NONE');
+  });
+
+  test('none where the list takes one value or a group names no value', () => {
+    expect(drillSetPath('NEEDING_FOLLOW_UP', 'CITY', ['c1', 'c2'], {})).toBeUndefined();
+    expect(drillSetPath('FOLLOW_UP_LATE', 'CITY', ['c1', 'c2'], {})).toBeUndefined();
+    expect(drillSetPath('PROJECTS', 'ON_PLAN', ['LATE', 'STALLED'], {})).toBeUndefined();
+    expect(drillSetPath('PROJECTS', 'CITY', ['c1', null], {})).toBeUndefined();
   });
 });
 
@@ -376,6 +400,59 @@ describe('decimal places and sizes (20 Nov 2026, decimal layout contract)', () =
       [4.5, 0.5, 4, 1.5],
       [0, 2.5, 6, 2],
       [0, 4.5, 4, 1],
+    ]);
+  });
+});
+
+describe('a visual the caller may not see leaves no room in its row (28 Nov 2026)', () => {
+  const at = (column: number, row: number, width = 4, height = 2) => ({
+    ...card,
+    layoutColumn: column,
+    layoutRow: row,
+    layoutWidth: width,
+    layoutHeight: height,
+  });
+  const places = (visuals: Visual[]) =>
+    visuals.map((v) => [v.layoutColumn, v.layoutRow, v.layoutWidth, v.layoutHeight]);
+
+  test('the two cards left of three share the row', () => {
+    // The Viewer may not see the Total value card between Registered projects and Average planned.
+    expect(places(widenedIntoHidden([at(0, 0), at(8, 0)], [at(4, 0)]))).toEqual([
+      [0, 0, 6, 2],
+      [6, 0, 6, 2],
+    ]);
+  });
+
+  test('a chart left alone takes the whole row, and the next row keeps its place', () => {
+    expect(
+      places(
+        widenedIntoHidden([at(0, 9, 6, 5), at(0, 14, 6, 5), at(6, 14, 6, 5)], [at(6, 9, 6, 5)]),
+      ),
+    ).toEqual([
+      [0, 9, 12, 5],
+      [0, 14, 6, 5],
+      [6, 14, 6, 5],
+    ]);
+  });
+
+  test('the visuals left keep their proportions, to a tenth, across the span the row had', () => {
+    expect(places(widenedIntoHidden([at(0, 0, 2), at(5, 0, 4)], [at(2, 0, 3)]))).toEqual([
+      [0, 0, 3, 2],
+      [3, 0, 6, 2],
+    ]);
+  });
+
+  test('a row with nothing left out keeps the room the designer left', () => {
+    expect(places(widenedIntoHidden([at(0, 0), at(8, 0)], [at(0, 4)]))).toEqual([
+      [0, 0, 4, 2],
+      [8, 0, 4, 2],
+    ]);
+  });
+
+  test('a row a taller visual crosses stays as placed', () => {
+    expect(places(widenedIntoHidden([at(0, 0), at(8, 0, 4, 4)], [at(4, 0)]))).toEqual([
+      [0, 0, 4, 2],
+      [8, 0, 4, 4],
     ]);
   });
 });

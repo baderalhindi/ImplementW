@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactElement, useEffect, useRef, useState } fr
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { useRailImage } from '@/features/home/banner/useRailImage.ts';
+import { HoverTipLayer } from '@/shared/ui/HoverTip.tsx';
 import { OneLineTabs } from '@/shared/ui/OneLineTabs.tsx';
 import { usePopover } from '@/shared/ui/usePopover.ts';
 
@@ -769,6 +770,7 @@ export function AppLayout(): ReactElement {
   ) : (
     <PermissionsProvider>
       <SignedInLayout user={session.user} />
+      <HoverTipLayer />
     </PermissionsProvider>
   );
 }

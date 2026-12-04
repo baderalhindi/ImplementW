@@ -1,6 +1,7 @@
 import { type ReactElement } from 'react';
 
 import { useI18n } from '@/shared/i18n/i18n.ts';
+import { hintTip } from '@/shared/ui/hoverTip.ts';
 
 import { sarCompact, sarExactLabel } from './money.ts';
 
@@ -14,7 +15,7 @@ export function SarAmount({
 }): ReactElement {
   const { t } = useI18n();
   return (
-    <span className={className} title={sarExactLabel(amount, t)}>
+    <span className={className} {...hintTip(sarExactLabel(amount, t))}>
       {sarCompact(amount, t)}
     </span>
   );

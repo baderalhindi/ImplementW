@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactElement, useState } from 'react';
 
 import { OverriddenBadge } from '@/features/progress/components/ProgressBadges.tsx';
+import { hintTip } from '@/shared/ui/hoverTip.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { type StatusTone } from '@/shared/ui/StatusBadge.tsx';
 import { ValueStateFlag } from '@/shared/ui/ValueState.tsx';
@@ -32,6 +33,8 @@ interface BodyProps {
   title: string;
   /** Where a value opens the records it counts, if anywhere (review round 8, point 01). */
   linkOf?: ((key: string, count: number) => { href: string; hint: string } | null) | undefined;
+  /** Whether a donut draws its legend (a designed visual's "Show the legend"); on by default. */
+  legend?: boolean | undefined;
 }
 
 /** One figure's value, or its state in words. */
@@ -52,7 +55,7 @@ export function FigureValue({ figure }: { figure: WidgetFigure }): ReactElement 
     <span
       className="figure"
       dir={amount ? undefined : 'ltr'}
-      title={amount && figure.value !== null ? sarExactLabel(figure.value, t) : undefined}
+      {...hintTip(amount && figure.value !== null ? sarExactLabel(figure.value, t) : undefined)}
     >
       {formatted}
     </span>
@@ -142,6 +145,7 @@ export function DistributionBody({
   data,
   title,
   linkOf,
+  legend = true,
 }: BodyProps): ReactElement {
   const { t, language } = useI18n();
   const [active, setActive] = useState<string | null>(null);
@@ -175,6 +179,7 @@ export function DistributionBody({
           totalLabel={t('dashboards.distribution.total')}
           active={active}
           onActive={setActive}
+          legend={legend}
         />
       )}
       {buckets.length > 0 && form !== 'donut' && (

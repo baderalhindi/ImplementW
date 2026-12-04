@@ -102,10 +102,10 @@ SELECT v.id::uuid, v.code, v.name_ar, v.name_en, true, v.is_external_eligible, v
 FROM (VALUES
     ('00000000-0000-4000-8000-000000000001', 'R01', 'مدير النظام',      'System Administrator', false, '{ALL,DEPARTMENT,PROJECT}', 'GOVERNANCE'),
     ('00000000-0000-4000-8000-000000000002', 'R02', 'مدير المحفظة',     'Portfolio Manager',    false, '{ALL,DEPARTMENT,PROJECT}', 'PORTFOLIO'),
-    ('00000000-0000-4000-8000-000000000003', 'R03', 'مدير القطاع',      'Sector Manager',       false, '{DEPARTMENT}', 'PORTFOLIO'),
+    ('00000000-0000-4000-8000-000000000003', 'R03', 'مدير الإدارة',     'Sector Manager',       false, '{DEPARTMENT}', 'PORTFOLIO'),
     ('00000000-0000-4000-8000-000000000004', 'R04', 'مدير المشروع',     'Project Manager',      true, '{ALL,DEPARTMENT,PROJECT,ENTITY}', 'GOVERNANCE'),
     ('00000000-0000-4000-8000-000000000005', 'R05', 'ضابط الاتصال',     'Liaison',              false, '{PROJECT}', 'GOVERNANCE'),
-    ('00000000-0000-4000-8000-000000000006', 'R06', 'مستعرض',           'Viewer',               false, '{DEPARTMENT,PROJECT}', 'PORTFOLIO'),
+    ('00000000-0000-4000-8000-000000000006', 'R06', 'مستخدم اطلاع',      'Viewer',               false, '{DEPARTMENT,PROJECT}', 'PORTFOLIO'),
     ('00000000-0000-4000-8000-000000000007', 'R07', 'تنفيذي',           'Executive',            false, '{ALL,DEPARTMENT,PROJECT}', 'PORTFOLIO'),
     ('00000000-0000-4000-8000-000000000008', 'R08', 'مستخدم جهة خارجية', 'External Entity User', true, '{ALL,ENTITY,PROJECT}', 'PROJECT')
 ) AS v (id, code, name_ar, name_en, is_external_eligible, allowed_scopes, landing)
@@ -115,6 +115,18 @@ ON CONFLICT (code) DO UPDATE SET
     updated_at = EXCLUDED.updated_at,
     updated_by = EXCLUDED.updated_by
 WHERE (r.is_system, r.is_external_eligible) IS DISTINCT FROM (EXCLUDED.is_system, EXCLUDED.is_external_eligible);
+
+-- The permission matrix review (Nov 2026) names R03 مدير الإدارة and R06 مستخدم اطلاع. An existing environment still holding the
+-- previous shipped name takes the new one, with its shipped-default profile; a name an administrator changed stands.
+UPDATE identity_access.role r
+SET name_ar = v.new_name, updated_at = now(), updated_by = '00000000-0000-4000-8000-0000000000ff'
+FROM (VALUES ('R03', 'مدير القطاع', 'مدير الإدارة'), ('R06', 'مستعرض', 'مستخدم اطلاع')) AS v (code, old_name, new_name)
+WHERE r.code = v.code AND r.name_ar = v.old_name;
+
+UPDATE identity_access.permission_profile p
+SET name_ar = v.new_name || ' — الملف الافتراضي', updated_at = now(), updated_by = '00000000-0000-4000-8000-0000000000ff'
+FROM (VALUES ('R03', 'مدير القطاع', 'مدير الإدارة'), ('R06', 'مستعرض', 'مستخدم اطلاع')) AS v (code, old_name, new_name)
+WHERE p.code = v.code || '-DEFAULT' AND p.name_ar = v.old_name || ' — الملف الافتراضي';
 
 -- The shipped-default profile of each role: code <role>-DEFAULT, id = the role's id with the second group 0001.
 INSERT INTO identity_access.permission_profile AS p (id, code, name_ar, name_en, base_role_id, is_shipped_default, created_at, created_by, updated_at, updated_by)
@@ -804,6 +816,17 @@ FROM (VALUES
 JOIN dashboards.dashboard_definition d ON d.code = v.code AND d.version_no = 1 AND d.created_by = '00000000-0000-4000-8000-0000000000ff'
 JOIN identity_access.role r ON r.code = v.role_code
 WHERE NOT EXISTS (SELECT 1 FROM dashboards.dashboard_audience_role a WHERE a.dashboard_definition_id = d.id)
+ON CONFLICT (dashboard_definition_id, role_id) DO NOTHING;
+
+-- 2 Dec 2026 (the user): the Project Manager (R04) is given the Portfolio Dashboard too — its menu, and the designer for a design of their own
+-- — reversing the 24 Oct 2026 review's finding 1b; R04 still lands on Governance. Added to the seeded version 1 where it is missing, as only the
+-- seed writes a PUBLISHED version's content; a database seeded before reads it on its next seed.
+INSERT INTO dashboards.dashboard_audience_role (id, dashboard_definition_id, role_id, is_default_landing, created_at, created_by, updated_at, updated_by)
+SELECT md5('dashboard_audience_role:PORTFOLIO:1:R04')::uuid, d.id, r.id, false,
+       now(), '00000000-0000-4000-8000-0000000000ff', now(), '00000000-0000-4000-8000-0000000000ff'
+FROM dashboards.dashboard_definition d
+JOIN identity_access.role r ON r.code = 'R04'
+WHERE d.code = 'PORTFOLIO' AND d.version_no = 1 AND d.created_by = '00000000-0000-4000-8000-0000000000ff'
 ON CONFLICT (dashboard_definition_id, role_id) DO NOTHING;
 
 -- The widgets of version 1, likewise. Each names a registered projection; its layout is a twelve-column grid, one row high.

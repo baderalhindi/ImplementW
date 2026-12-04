@@ -1,10 +1,10 @@
 import { type ReactElement, useCallback, useState } from 'react';
 import { Link } from 'react-router';
 
-import { usePermissions } from '@/features/identity-access/permissions/permissions.ts';
 import { ApiError } from '@/shared/api/httpClient.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
+import { DesignIcon, RefreshIcon } from '@/shared/ui/ActionIcons.tsx';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States.tsx';
 
 import { dashboardsApi, type PortfolioFilters } from './api/dashboardsApi.ts';
@@ -74,7 +74,6 @@ export function HostedDashboard({
   onClearFilters: () => void;
 }): ReactElement {
   const { t, formatDateTime } = useI18n();
-  const permissions = usePermissions();
   const {
     departmentId,
     externalEntityId,
@@ -146,12 +145,25 @@ export function HostedDashboard({
               <span>
                 {t('dashboards.refreshedAt', { date: formatDateTime(view.data.refreshedAt) })}
               </span>
-              <button type="button" className="button button--quiet" onClick={view.reload}>
-                {t('dashboards.actions.refresh')}
+              {/* Icons, each named for a screen reader and on hover (2 Dec 2026). */}
+              <button
+                type="button"
+                className="button button--icon"
+                aria-label={t('dashboards.actions.refresh')}
+                title={t('dashboards.actions.refresh')}
+                onClick={view.reload}
+              >
+                <RefreshIcon />
               </button>
-              {entry.code === 'PORTFOLIO' && permissions.can('DASHBOARD_DESIGN') && (
-                <Link className="button" to={DASHBOARD_DESIGNER_PATH}>
-                  {t('dashboards.designer.open')}
+              {/* Everyone the Portfolio dashboard is offered to designs it: the Portfolio Manager for everyone, the others for themselves (2 Dec 2026). */}
+              {entry.code === 'PORTFOLIO' && (
+                <Link
+                  className="button button--icon"
+                  to={DASHBOARD_DESIGNER_PATH}
+                  aria-label={t('dashboards.designer.open')}
+                  title={t('dashboards.designer.open')}
+                >
+                  <DesignIcon />
                 </Link>
               )}
             </p>

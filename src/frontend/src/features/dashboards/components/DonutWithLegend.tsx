@@ -1,18 +1,33 @@
-import { type CSSProperties, type ReactElement, useRef } from 'react';
+import {
+  type CSSProperties,
+  type ReactElement,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Link } from 'react-router';
 
 import { useI18n } from '@/shared/i18n/i18n.ts';
+import { hoverTip } from '@/shared/ui/hoverTip.ts';
 
 import { type ChartBucket } from '../charts.ts';
 
 import { DonutChart } from './Charts.tsx';
-import { useDonutSize } from './donutSize.ts';
+import { donutGroupOf, DonutSizesContext } from './donutSizeContext.ts';
+import { useDonutLayout } from './donutSize.ts';
+
+/** The least ring whose centre still writes the word under its total; a smaller one shows the total alone. */
+const LABELLED_RING_PX = 160;
 
 /**
  * Every donut and pie of the dashboards in one design (the user, 20 Nov 2026: "all the donut charts the same, with the legends"): the ring
  * (or disc) with its total in the centre, and beside it the legend as a table — each value with its colour key, the count (or its
  * formatted value), and the value's link where it opens records. Hovering a row lifts its segment, and the reverse. The governed widgets and
- * the designed visuals both draw it.
+ * the designed visuals both draw it. A designed visual whose legend is off draws the ring alone, as large as its room: the legend stays for a
+ * screen reader; hovering a segment shows its value's name, figure and share (DonutChart's tooltip, 1 Dec 2026).
  */
 export function DonutWithLegend({
   buckets,
@@ -22,6 +37,7 @@ export function DonutWithLegend({
   active,
   onActive,
   pie = false,
+  legend = true,
 }: {
   buckets: ChartBucket[];
   /** The table's name for a screen reader: the chart's title. */
@@ -33,17 +49,45 @@ export function DonutWithLegend({
   active: string | null;
   onActive: (key: string | null) => void;
   pie?: boolean;
+  /** Whether the legend is drawn (a designed visual's "Show the legend"); without it, the ring alone in a visual, its values named on hover. */
+  legend?: boolean;
 }): ReactElement {
   const { t } = useI18n();
   const lift = (key: string) => (active === null ? '' : active === key ? 'is-active' : 'is-dimmed');
-  // The ring grows with the room it is given (a visual made larger), as long as the legend keeps its own room beside it (20 Nov 2026).
+  // The ring grows with the room it is given (a visual made larger), its legend beside it or under it, whichever draws it larger (1 Dec 2026).
   // Only in a designed visual, which gives the donut its room; elsewhere a donut keeps its usual size.
   const box = useRef<HTMLDivElement>(null);
-  const size = useDonutSize(box);
+  const layout = useDonutLayout(box, legend);
+  // Donuts in visuals of one width on a page draw one ring, the least their rooms give (DonutSizesProvider, 2 Dec 2026).
+  const sizes = useContext(DonutSizesContext);
+  const id = useId();
+  const [group, setGroup] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    setGroup(donutGroupOf(box.current));
+  }, []);
+  const own = layout?.size ?? null;
+  const report = sizes?.report;
+  useEffect(() => {
+    if (report === undefined || group === null) {
+      return undefined;
+    }
+    report(id, group, own);
+    return () => {
+      report(id, group, null);
+    };
+  }, [report, id, group, own]);
+  const shared = group === null ? undefined : sizes?.least(group);
+  const size = own === null ? null : Math.min(own, shared ?? own);
+  const ringOnly = layout?.place === 'ring';
   return (
     <div
       ref={box}
-      className="distribution distribution--donut"
+      className={
+        ringOnly && size !== null && size < LABELLED_RING_PX
+          ? 'distribution distribution--donut is-unlabelled'
+          : 'distribution distribution--donut'
+      }
+      data-layout={layout?.place}
       style={size === null ? undefined : ({ '--donut-size': `${String(size)}px` } as CSSProperties)}
     >
       <DonutChart
@@ -78,9 +122,21 @@ export function DonutWithLegend({
               <th scope="row">
                 <span className="distribution__key" aria-hidden="true" />
                 {bucket.href === undefined ? (
-                  bucket.text
+                  bucket.members === undefined ? (
+                    bucket.text
+                  ) : (
+                    <span {...hoverTip({ name: bucket.text, list: bucket.members })}>
+                      {bucket.text}
+                    </span>
+                  )
                 ) : (
-                  <Link className="drill-link" to={bucket.href} title={bucket.hint}>
+                  <Link
+                    className="drill-link"
+                    to={bucket.href}
+                    {...(bucket.hint === undefined && bucket.members === undefined
+                      ? {}
+                      : hoverTip({ name: bucket.text, detail: bucket.hint, list: bucket.members }))}
+                  >
                     {bucket.text}
                   </Link>
                 )}

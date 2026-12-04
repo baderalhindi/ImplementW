@@ -95,11 +95,18 @@ export interface UserCreateRequest {
   /** LOCAL only; null has the platform generate one. */
   temporaryPassword?: string | null;
   mustChangePassword?: boolean;
+  /** National ID or Iqama number; required at creation, set later through its own endpoint. */
+  nationalId: string;
 }
 
 export type UserUpdateRequest = Omit<
   UserCreateRequest,
-  'userType' | 'externalEntityId' | 'accountSource' | 'temporaryPassword' | 'mustChangePassword'
+  | 'userType'
+  | 'externalEntityId'
+  | 'accountSource'
+  | 'temporaryPassword'
+  | 'mustChangePassword'
+  | 'nationalId'
 >;
 
 export interface RoleSummary {

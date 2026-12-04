@@ -12235,7 +12235,7 @@
         "tags": [
           "Project"
         ],
-        "summary": "The data catalogue a visual may draw, group by and filter on (the 18 Nov 2026 data fields): every project-grain field of the projection register of\na type a visual calculates with, and the aggregations its type allows. A value is still read under its own projection's permission. With\n`source=RISKS` (the 20 Nov 2026 record sources), the risk fields instead, each read under `RISK_VIEW`.",
+        "summary": "The data catalogue a visual may draw, group by and filter on (the 18 Nov 2026 data fields): every project-grain field of the projection register of\na type a visual calculates with, and the aggregations its type allows. A value is still read under its own projection's permission. With\n`source=RISKS` (the 20 Nov 2026 record sources), the risk fields instead, each read under `RISK_VIEW`. The designer's: the Portfolio Manager's\n(`DASHBOARD_DESIGN`) or anyone's the Portfolio dashboard is offered to, for their own design (2 Dec 2026).",
         "operationId": "Project_GetPortfolioDesignFields",
         "parameters": [
           {
@@ -12265,7 +12265,7 @@
         "tags": [
           "Project"
         ],
-        "summary": "A design being edited, with the caller's figures, not saved.",
+        "summary": "A design being edited, with the caller's figures, not saved: the shared one under `DASHBOARD_DESIGN`, or the caller's own as one the Portfolio dashboard\nis offered to (2 Dec 2026).",
         "operationId": "Project_PreviewPortfolioDesign",
         "parameters": [
           {
@@ -12382,6 +12382,59 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/portfolio-insights/design/mine": {
+      "put": {
+        "tags": [
+          "Project"
+        ],
+        "summary": "Saves the caller's own design (2 Dec 2026, a design per user): only they see it, in place of the shared one, until they delete it. For anyone the Portfolio\ndashboard is offered to.",
+        "operationId": "Project_SaveOwnPortfolioDesign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioDesignRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioDesignRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortfolioDesignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioDesignView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Project"
+        ],
+        "summary": "Deletes the caller's own design, so they see the shared one again (2 Dec 2026). One that is not there is not an error.",
+        "operationId": "Project_DeleteOwnPortfolioDesign",
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -14576,7 +14629,7 @@
         "tags": [
           "Project"
         ],
-        "summary": "SCR-025: only projects the caller may see. Filters: `status` (a set), `departmentId`, `externalEntityId`,\n`projectManagerUserId` (SCR-026 My Projects), `q` (title, Formal Project ID or legacy reference), and the filter bar's\n`classificationItemId`, `strategicPortfolioItemId`, `strategicInitiativeItemId`, `priorityItemId`,\n`regionItemId`, `cityItemId` and `period`, a year the planned period touches (the 2 Nov 2026 review). Review round 8, point 01,\nadds what the portfolio dashboard counts by: `registered` (past registration), `stage` (a current stage's code, or `NONE`),\n`onPlan` (ON_TRACK, LATE, STALLED or NOT_MEASURED), `measured`, and the sort `value:desc`. Most recently changed first.",
+        "summary": "SCR-025: only projects the caller may see. Filters: `status` (a set; every grouping filter below but `projectManagerUserId` is a\ncomma-separated set too, a project matching any of its values: a pie's \"others\" opens its groups together, 4 Dec 2026), `departmentId`, `externalEntityId`,\n`projectManagerUserId` (SCR-026 My Projects), `q` (title, Formal Project ID or legacy reference), and the filter bar's\n`classificationItemId`, `strategicPortfolioItemId`, `strategicInitiativeItemId`, `priorityItemId`,\n`regionItemId`, `cityItemId` and `period`, a year the planned period touches (the 2 Nov 2026 review). Review round 8, point 01,\nadds what the portfolio dashboard counts by: `registered` (past registration), `stage` (a current stage's code, or `NONE`),\n`onPlan` (ON_TRACK, LATE, STALLED or NOT_MEASURED), `measured`, and the sort `value:desc`. Most recently changed first.",
         "operationId": "Project_ListProjects",
         "parameters": [
           {
@@ -14590,16 +14643,14 @@
             "name": "departmentId",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
             "name": "externalEntityId",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -14645,48 +14696,42 @@
             "name": "classificationItemId",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
             "name": "strategicPortfolioItemId",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
             "name": "strategicInitiativeItemId",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
             "name": "priorityItemId",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
             "name": "regionItemId",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
             "name": "cityItemId",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           },
           {
@@ -38192,6 +38237,25 @@
         },
         "description": "The fields the designer offers, in the register's order."
       },
+      "PortfolioDesignPage": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BilingualLabel"
+              }
+            ]
+          }
+        },
+        "description": "One page of a design (the 1 Dec 2026 pages): the names its designer gave it in Arabic and English (2 Dec 2026), trimmed, or null for an unnamed page,\nwhich the dashboard calls \"Page n\"."
+      },
       "PortfolioDesignRequest": {
         "required": [
           "visuals"
@@ -38206,15 +38270,25 @@
             "items": {
               "$ref": "#/components/schemas/PortfolioVisualRequest"
             }
+          },
+          "pages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioPageRequest"
+            }
           }
         },
-        "description": "The Portfolio dashboard's design as a whole, in reading order (the 17 Nov 2026 designer). Each field is required here; how they fit together — a grouping\nthe type takes, a place on the grid no other visual holds — is checked by the service (422 `PROJECT_PORTFOLIO_DESIGN_INVALID`). A container's\n`children` (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 60."
+        "description": "The Portfolio dashboard's design as a whole, in reading order (the 17 Nov 2026 designer). Each field is required here; how they fit together — a grouping\nthe type takes, a place on the grid no other visual holds — is checked by the service (422 `PROJECT_PORTFOLIO_DESIGN_INVALID`). A container's\n`children` (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 60. Its `pages` (the 1 Dec 2026 pages) are named\nin order; absent or null is one unnamed page, and each top-level visual names its `page`."
       },
       "PortfolioDesignView": {
         "required": [
           "isStandard",
           "updatedAt",
-          "visuals"
+          "visuals",
+          "pages"
         ],
         "type": "object",
         "properties": {
@@ -38233,9 +38307,19 @@
             "items": {
               "$ref": "#/components/schemas/PortfolioVisualResult"
             }
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortfolioDesignPage"
+            }
+          },
+          "isPersonal": {
+            "type": "boolean",
+            "default": false
           }
         },
-        "description": "The Portfolio dashboard's design with its figures. bool PortfolioDesignView.IsStandard is true while nobody has saved a design."
+        "description": "The Portfolio dashboard's design with its figures. bool PortfolioDesignView.IsStandard is true while nobody has saved a design. IReadOnlyList&lt;PortfolioDesignPage&gt; PortfolioDesignView.Pages lists the design's\npages in order, at least one (the 1 Dec 2026 pages). bool PortfolioDesignView.IsPersonal is true for the caller's own design (2 Dec 2026), which only they see."
       },
       "PortfolioFieldAggregation": {
         "enum": [
@@ -38888,6 +38972,22 @@
             "format": "int32"
           }
         }
+      },
+      "PortfolioPageRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BilingualLabelRequest"
+              }
+            ]
+          }
+        },
+        "description": "One page of the design (the 1 Dec 2026 pages): its names in Arabic and English (2 Dec 2026), both or neither; absent, null or both blank for an unnamed\npage. The length (40) is checked by the service."
       },
       "PortfolioRecordSource": {
         "enum": [
@@ -39871,6 +39971,21 @@
                 "$ref": "#/components/schemas/PortfolioHeatmapLabelsRequest"
               }
             ]
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "showLegend": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -39889,7 +40004,14 @@
         "type": "object",
         "properties": {
           "title": {
-            "$ref": "#/components/schemas/BilingualLabel"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BilingualLabel"
+              }
+            ]
           },
           "visualType": {
             "$ref": "#/components/schemas/PortfolioVisualType"
@@ -40100,6 +40222,21 @@
               {
                 "$ref": "#/components/schemas/PortfolioHeatmapLabels"
               }
+            ]
+          },
+          "page": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "showLegend": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         },
@@ -51547,9 +51684,15 @@
               "null",
               "boolean"
             ]
+          },
+          "nationalId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
-        "description": "ADM-004 Create User. An internal user is linked to the directory by string? UserCreateRequest.DirectorySubjectId, which sign-in\nmatches (ADR-007); an external user belongs to Guid? UserCreateRequest.ExternalEntityId (ADR-013). string? UserCreateRequest.PreferredLanguage\ndefaults to `ar`."
+        "description": "ADM-004 Create User. An internal user is linked to the directory by string? UserCreateRequest.DirectorySubjectId, which sign-in\nmatches (ADR-007); an external user belongs to Guid? UserCreateRequest.ExternalEntityId (ADR-013). string? UserCreateRequest.PreferredLanguage\ndefaults to `ar`. string? UserCreateRequest.MobileNumber and string? UserCreateRequest.NationalId (National ID or Iqama number) are required."
       },
       "UserDetail": {
         "required": [

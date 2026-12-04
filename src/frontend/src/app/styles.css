@@ -1401,6 +1401,18 @@ h3 {
   border-color: transparent;
 }
 
+/* An icon-only action (2 Dec 2026): a square the height of a button, its name read by a screen reader and shown on hover. */
+.button--icon {
+  inline-size: 2.75rem;
+  padding: 0;
+  color: var(--color-text-muted);
+}
+
+.button--icon:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
 .button--link {
   min-block-size: auto;
   padding: var(--space-1) 0;
@@ -1734,14 +1746,90 @@ select.field__input {
 }
 
 .picker__results {
-  margin: 0;
-  padding-inline-start: var(--space-4);
+  max-block-size: 20rem;
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--color-background);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
+}
+
+.picker__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+}
+
+.picker__option:hover,
+.picker__option:focus-visible {
+  background: var(--color-primary-tint);
+}
+
+.picker__option:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.picker__avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  font-size: var(--font-size-sm, 0.875rem);
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-tint);
+  border-radius: 50%;
+}
+
+.picker__option:hover .picker__avatar,
+.picker__option:focus-visible .picker__avatar {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+}
+
+.picker__chosen {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.picker__text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.picker__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.picker__username {
+  font-weight: 400;
+  white-space: nowrap;
+  color: var(--color-text-muted);
 }
 
 .picker__detail {
   display: block;
   font-size: var(--font-size-sm, 0.875rem);
-  color: var(--color-text-muted, inherit);
+  color: var(--color-text-muted);
 }
 
 .picker__selected {
@@ -6049,14 +6137,12 @@ path.trend__line--ACTUAL_PERCENT {
   }
 }
 
-/* The portfolio snapshot: headline figures as tiles, health tiles marked by their tone on the start edge. */
-.home__portfolio,
+/* The person's work; the tiles below are shared by the screens that show headline figures, health tiles marked by their tone on the start edge. */
 .home__work {
   display: grid;
   gap: var(--space-4);
 }
 
-.home__portfolio h2,
 .home__work h2 {
   margin: 0;
 }
@@ -6096,53 +6182,12 @@ path.trend__line--ACTUAL_PERCENT {
   border-inline-start-color: var(--chart-negative);
 }
 
-/*
- * The Home's two rows, sized by the section's own width: the counts run six, three or two a row and the money two or one, so every
- * tile in a row matches. The bases only decide how many fit; the tiles then grow equally, so a missing tile leaves no empty column.
- */
-.home__portfolio {
-  container: home-portfolio / inline-size;
-}
-
-.home__tiles--counts .home__tile {
-  flex-basis: 40%;
-}
-
-.home__tiles--money .home__tile {
-  flex-basis: 100%;
-}
-
-/* The money row sits the same distance below the counts as the tiles sit from each other. */
-.home__tiles + .home__tiles {
-  margin-block-start: calc(var(--space-3) - var(--space-4));
-}
-
-@container home-portfolio (min-width: 36rem) {
-  .home__tiles--counts .home__tile {
-    flex-basis: 30%;
-  }
-
-  .home__tiles--money .home__tile {
-    flex-basis: 40%;
-  }
-}
-
-@container home-portfolio (min-width: 60rem) {
-  .home__tiles--counts .home__tile {
-    flex-basis: 15%;
-  }
-}
-
 /* A figure reads left to right in Arabic too, yet sits on the same edge as its label. */
 .home__tile-value {
   align-self: flex-start;
   font-size: clamp(1.125rem, 0.8rem + 0.8vw, 1.5rem);
   font-weight: 700;
   line-height: 1.2;
-}
-
-.home__tiles--money .home__tile-value {
-  overflow-wrap: break-word;
 }
 
 .home__tile-label {
@@ -6436,31 +6481,115 @@ path.trend__line--ACTUAL_PERCENT {
   box-shadow: none;
 }
 
+/*
+ * The drop-downs in even columns (2 Dec 2026, "make the filter boxes a better UI"): each box as wide as its neighbours, the row filled edge to
+ * edge, as many to a row as fit at 14rem; a long choice is cut short with an ellipsis, its whole words in the option list.
+ */
 .filter-bar__row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-3);
 }
 
 .filter-bar__row[hidden] {
   display: none;
 }
 
-/* As wide as the choice it shows ("Owning department: Any" in full), never narrower than before nor wider than the row. */
+/* A box with its own chevron, the same in every browser; one with a value chosen is ringed in the primary colour. */
 .filter-bar__select {
-  field-sizing: content;
-  inline-size: auto;
-  min-inline-size: 12.5rem;
-  max-inline-size: 100%;
+  inline-size: 100%;
+  min-inline-size: 0;
   min-block-size: 2.75rem;
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-3) 2.25rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background: var(--color-background);
+  background: var(--color-background)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%2366707a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right var(--space-3) center / 1rem;
   color: inherit;
   font: inherit;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  appearance: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+[dir='rtl'] .filter-bar__select {
+  background-position: left var(--space-3) center;
+}
+
+.filter-bar__select:hover {
+  border-color: var(--color-text-muted);
+}
+
+.filter-bar__select.is-set {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+/* "More filters": a box of the row's height, dashed, so it reads as a way to more boxes rather than one of them. */
+.filter-bar__more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-bar__more:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-tint);
+}
+
+/* The filters "More filters" opened: under a divider, the round × that folds them beside their last box, in its cell. */
+.filter-bar__more-row {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px dashed var(--color-border-subtle);
+}
+
+.filter-bar__more-row[hidden] {
+  display: none;
+}
+
+.filter-bar__last {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.filter-bar__last > .filter-bar__select {
+  flex: 1;
+}
+
+.filter-bar__less {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-background);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.filter-bar__less:hover {
+  border-color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
 .filter-bar__chips {
@@ -6486,12 +6615,6 @@ path.trend__line--ACTUAL_PERCENT {
   font: inherit;
   cursor: pointer;
   unicode-bidi: isolate;
-}
-
-@media (max-width: 40rem) {
-  .filter-bar__select {
-    inline-size: 100%;
-  }
 }
 
 /* A value the platform cannot show, said in words rather than as 0 (R3-3). */
@@ -7192,6 +7315,20 @@ tr[data-flagged='true'] {
   z-index: 1;
 }
 
+/*
+ * A linked visual's body (a card's or gauge's figure) is drawn in a layer of its own (.visual__body), over the title's stretched link: the pointer
+ * passes through it to the link, so the whole card opens what it counts (2 Dec 2026: "why I can't press this card"); a link of its own in the body
+ * (a second figure's, a coverage line's) still takes its own click.
+ */
+.home__tile--linked .visual__body,
+.home__tile--linked .visual__fit {
+  pointer-events: none;
+}
+
+.home__tile--linked .visual__body a {
+  pointer-events: auto;
+}
+
 .home__tile--linked:has(.home__tile-link:focus-visible) {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
@@ -7719,62 +7856,6 @@ tr[data-flagged='true'] {
   color: var(--color-primary, currentColor);
 }
 
-/* The Project Manager's projects: the chips and the search above the table, wrapping on a narrow window. */
-.managed__controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  margin-block-end: var(--space-3);
-}
-
-.managed__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.chip-toggle {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  min-block-size: 2.25rem;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.chip-toggle[aria-pressed='true'] {
-  border-color: var(--color-primary, var(--color-border));
-  background: var(--color-primary, var(--color-surface));
-  color: var(--color-on-primary);
-}
-
-.chip-toggle__count {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.8;
-}
-
-.managed__search {
-  flex: 0 1 20rem;
-}
-
-.home__actions-due a {
-  white-space: nowrap;
-}
-
-/* The project's number under its name, so the two never run together. */
-.managed__number {
-  display: block;
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
-}
-
 /* Review round 8, point 14: the Executive's dashboard — five headline figures, then the top risks beside the decisions waiting. */
 .executive__pair {
   display: inline-flex;
@@ -8217,6 +8298,11 @@ tr[data-flagged='true'] {
   gap: var(--space-1);
 }
 
+/* A card's body fills the room under its title, so its figure's tooltip answers anywhere on it. */
+.visual-card {
+  min-block-size: 100%;
+}
+
 .visual-gauge {
   align-items: center;
 }
@@ -8368,6 +8454,66 @@ tr[data-flagged='true'] {
 
 .designer__canvas-frame {
   min-inline-size: 0;
+}
+
+/*
+ * A design's pages (1 Dec 2026, dashboard-designer-pages.md): tabs along the top, as Power BI's, the current one underlined; in the designer,
+ * Rename, Delete and "+ Add page" at the row's end. The row wraps on a narrow screen.
+ */
+.page-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block-end: var(--space-4);
+  border-block-end: 1px solid var(--color-border-subtle);
+}
+
+.page-tabs__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.page-tabs__tab {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-block-end: 3px solid transparent;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.page-tabs__tab:hover {
+  background: var(--color-neutral-surface);
+}
+
+.page-tabs__tab[aria-selected='true'] {
+  border-block-end-color: var(--color-primary);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.page-tabs__name {
+  inline-size: 14rem;
+  max-inline-size: 100%;
+  margin-block-end: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius);
+  background: var(--color-background);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.page-tabs__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block-end: var(--space-1);
 }
 
 /* The empty grid shows its columns and rows, so a visual's place reads before it is dropped. */
@@ -9147,6 +9293,8 @@ tr[data-flagged='true'] {
   grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto;
   grid-template-rows: repeat(var(--bar-rows, 1), minmax(1.5rem, 1fr)) auto auto;
   row-gap: var(--space-2);
+  /* Room for the scroll bar a long list scrolls with: an overlay scroll bar (macOS) is drawn over the figures otherwise (4 Dec 2026). */
+  padding-inline-end: var(--space-4);
   font-size: 0.875rem;
 }
 
@@ -9688,6 +9836,92 @@ tr[data-flagged='true'] {
 }
 
 /*
+ * In a visual, DonutWithLegend puts the legend beside the ring or under it, whichever draws the larger ring (data-layout, 1 Dec 2026: a tall
+ * visual left empty room above and below).
+ */
+.distribution--donut[data-layout='beside'] {
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: stretch;
+}
+
+.distribution--donut[data-layout='stacked'] {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: safe center;
+  justify-items: center;
+}
+
+/*
+ * Too small for a ring with its legend, the ring is drawn alone in the middle of its room (1 Dec 2026). The legend keeps its layout (so it is
+ * measured as it would be drawn under the ring) and stays for a screen reader, clipped out of sight; hovering a segment opens its tooltip.
+ */
+.distribution--donut[data-layout='ring'] {
+  position: relative;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  place-content: center;
+  justify-items: center;
+}
+
+.distribution--donut[data-layout='ring'] > .widget__distribution {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.distribution--donut.is-unlabelled .donut__label {
+  display: none;
+}
+
+.distribution--donut.is-unlabelled .donut__value {
+  font-size: calc(var(--donut-size) / 4.5);
+}
+
+/* The one tooltip (HoverTip): the hovered mark's colour key and name, its figure, then a further line; it opens towards the window's middle. */
+.chart-tip {
+  position: fixed;
+  z-index: 1000;
+  display: grid;
+  gap: 2px;
+  inline-size: max-content;
+  max-inline-size: min(18rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius);
+  background: var(--color-background);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.chart-tip__name {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.chart-tip__figure {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.chart-tip__detail {
+  color: var(--color-text-muted);
+}
+
+/* What a mark puts together, one per line: the groups of a pie's "others" (4 Dec 2026). */
+.chart-tip__list {
+  display: grid;
+  gap: 1px;
+  padding-block: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
  * A card inside a container reads as the On-plan indicator's boxes do (20 Nov 2026, dashboard-designer-box-sections.md): its title the box's
  * label (small, muted, wrapping), its figure the box's count under it. In the designer its move handle and pencil sit over the title's end
  * corner, shown while the pointer is on the card, it has the focus or it is selected, so a narrow card keeps its whole label.
@@ -9795,7 +10029,13 @@ tr[data-flagged='true'] {
   overflow: auto;
 }
 
+/*
+ * A text box on the dashboard is a column whose body takes the box's whole height, as in the designer, so its words sit at the top, middle
+ * or bottom the designer chose (1 Dec 2026: a box set to the middle drew its words at the top on the dashboard).
+ */
 .visual--text {
+  display: flex;
+  flex-direction: column;
   padding: var(--space-2) var(--space-1);
   border: 0;
   background: transparent;
@@ -10278,7 +10518,8 @@ tr[data-flagged='true'] {
  * A heatmap of risks by probability and impact (RiskMatrixVisual, 24 Nov 2026, as the risk methodology guide draws its matrix): each cell its
  * rating's colour with only its number; "(5) Likely" down the side with the word Probability on its side, "(1) Negligible" along the bottom with
  * the word Impact under it; the ratings' legend last. It fills its visual whatever size it is given: the table takes the room left by the axes'
- * words, and its words, numbers and gaps scale with the box (container units).
+ * words, and its words, numbers and gaps scale with the box (container units); a level's name breaks between its words, never inside one
+ * (1 Dec 2026).
  */
 .visual__risk-matrix {
   container-type: size;
@@ -10288,6 +10529,9 @@ tr[data-flagged='true'] {
 }
 
 .risk-grid {
+  /* The row names' share of the grid's width: enough for "(5) Almost certain" on two lines at the names' size. */
+  --risk-grid-names: 18%;
+
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto auto;
   gap: clamp(2px, 1cqmin, 8px);
@@ -10322,44 +10566,72 @@ tr[data-flagged='true'] {
 
 /* Impact under the cells, from the end of the row names' column. */
 .risk-grid__axis--impact {
-  margin-inline-start: calc(22% + 1.5rem);
+  margin-inline-start: calc(var(--risk-grid-names) + 1.5rem);
   padding: clamp(1px, 0.8cqmin, 6px);
 }
 
+/*
+ * The cells: a grid with the table's roles. The row names' column, then one even column per impact level; one even row per probability level
+ * and the impact levels' row under them, so the rows share the whole room left by the axes' words, in every browser (1 Dec 2026).
+ */
 .risk-grid__table {
+  --risk-gap: clamp(1px, 0.6cqmin, 4px);
+
+  display: grid;
   flex: 1;
-  inline-size: 100%;
+  grid-template-columns: var(--risk-grid-names) repeat(var(--risk-columns, 5), minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--risk-gap);
+  min-inline-size: 0;
   block-size: 100%;
-  border-collapse: separate;
-  border-spacing: clamp(1px, 0.6cqmin, 4px);
-  table-layout: fixed;
+}
+
+.risk-grid__rows {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--risk-gap);
+  min-block-size: 0;
+}
+
+.risk-grid__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  min-block-size: 0;
 }
 
 .risk-grid__level {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
   padding: clamp(1px, 0.8cqmin, 6px);
   color: var(--color-text);
   font-size: clamp(0.55rem, 2.8cqmin, 0.95rem);
   font-weight: 700;
+  line-height: 1.25;
   text-align: start;
-  overflow-wrap: anywhere;
-}
-
-tbody .risk-grid__level {
-  inline-size: 22%;
+  overflow-wrap: normal;
+  hyphens: none;
 }
 
 .risk-grid__level--impact {
+  justify-content: center;
   text-align: center;
 }
 
 .risk-grid__cell {
+  display: grid;
+  place-items: center;
+  min-block-size: 0;
   padding: 0;
   border-radius: var(--radius);
   font-size: clamp(0.7rem, 4.5cqmin, 1.6rem);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
+  line-height: 1;
   text-align: center;
-  vertical-align: middle;
 }
 
 .risk-grid__legend {
@@ -10387,6 +10659,21 @@ tbody .risk-grid__level {
 @container (max-block-size: 12rem) {
   .risk-grid__axis {
     display: none;
+  }
+}
+
+/* A narrow one names its levels by their numbers only, and gives their column less room. */
+@container (max-inline-size: 24rem) {
+  .risk-grid {
+    --risk-grid-names: 2.5em;
+  }
+
+  .risk-grid__level-name {
+    display: none;
+  }
+
+  .risk-grid__axis--impact {
+    margin-inline-start: calc(var(--risk-grid-names) + 1.5rem);
   }
 }
 
@@ -10512,4 +10799,96 @@ tbody .risk-grid__level {
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+
+/* A visual with no title (1 Dec 2026): the designer's bar says so, muted; the dashboard draws no title line. */
+.designer__untitled {
+  color: var(--color-text-muted);
+  font-style: italic;
+  font-weight: 400;
+}
+
+/*
+ * Every placed visual is a size container (1 Dec 2026: "flexible when I expand or minimize; the legends disappear and the chart shows"): it is
+ * positioned at its designed size on a wide screen, so its size never comes from what it holds. As it is made smaller, each visual gives up
+ * its secondary parts first — axis titles, then legends and coverage lines, then the words of its levels — and keeps its chart, whose marks
+ * still name their values on hover. On a narrow screen visuals stack at their own height, so they are not containers there.
+ */
+@media (min-width: 48rem) {
+  .visual-grid > .visual,
+  .visual-container > .visual {
+    container: visual / size;
+  }
+}
+
+@container visual (max-block-size: 16rem) or (max-inline-size: 18rem) {
+  .axis-chart__title,
+  .line-chart__axis .line-chart__title {
+    display: none;
+  }
+
+  .axis-chart__frame--column {
+    grid-template-rows: minmax(3rem, 1fr) auto auto;
+  }
+
+  .axis-chart__frame--bar {
+    grid-template-rows: repeat(var(--bar-rows, 1), minmax(0.75rem, 1fr)) auto auto;
+    row-gap: var(--space-1);
+  }
+}
+
+@container visual (max-block-size: 12rem) or (max-inline-size: 14rem) {
+  .visual .grouped-columns__legend,
+  .visual .trend__legend {
+    display: none;
+  }
+}
+
+/* A card or gauge keeps its coverage line until it is too short for it beside its figure. */
+@container visual (max-block-size: 7.5rem) or (max-inline-size: 11rem) {
+  .visual-card .insights__coverage,
+  .visual-gauge .insights__coverage {
+    display: none;
+  }
+}
+
+/*
+ * A small column chart keeps its columns: their figures go first, then the groups' words (each column names its group and figure on hover);
+ * a very narrow bar chart keeps its bars and figures, its words going too.
+ */
+@container visual (max-block-size: 16rem) or (max-inline-size: 26rem) {
+  .axis-chart__frame--column .axis-chart__value {
+    display: none;
+  }
+
+  .axis-chart__frame--column {
+    padding-block-start: var(--space-1);
+  }
+}
+
+@container visual (max-block-size: 13rem) or (max-inline-size: 20rem) {
+  .axis-chart__frame--column :is(.column-chart__label, .axis-chart__missing) {
+    display: none;
+  }
+}
+
+@container visual (max-inline-size: 15rem) {
+  .axis-chart__row .bars__label {
+    display: none;
+  }
+}
+
+/* A bar's words keep to a share of a narrow visual, cut short with an ellipsis (the whole name is the bar's tooltip). */
+@container visual (max-inline-size: 22rem) {
+  .axis-chart__row .bars__label {
+    max-inline-size: 40cqi;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* A line chart's point is found by a larger, unseen target round it. */
+.line-chart__hit {
+  fill: transparent;
 }

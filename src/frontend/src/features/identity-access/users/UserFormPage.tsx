@@ -22,6 +22,7 @@ import {
 } from '../forms.ts';
 import { labelOf, useOrganizationLookups } from '../lookups.ts';
 import { problemMessage } from '../problems.ts';
+import { sessionStore } from '../session/sessionStore.ts';
 import { TemporaryPasswordNotice } from './TemporaryPasswordNotice.tsx';
 import { type PasswordMode, PasswordModeField } from './UserAccountDialogs.tsx';
 
@@ -120,7 +121,11 @@ function UserForm({ existing }: UserFormProps): ReactElement {
       username: checkText(values.username, { required: true, maxLength: 100 }),
       displayName: checkText(values.displayName, { required: true }),
       email: checkText(values.email, { required: true, pattern: EMAIL_PATTERN }),
-      mobileNumber: checkText(values.mobileNumber, { maxLength: 16, pattern: E164_PATTERN }),
+      mobileNumber: checkText(values.mobileNumber, {
+        required: creating,
+        maxLength: 16,
+        pattern: E164_PATTERN,
+      }),
       directorySubjectId: local
         ? null
         : checkText(values.directorySubjectId, { required: internal }),
@@ -129,7 +134,8 @@ function UserForm({ existing }: UserFormProps): ReactElement {
         : null,
       jobTitle: internal ? null : checkText(values.jobTitle, {}),
       externalEntityId: creating && !internal && values.externalEntityId === '' ? 'REQUIRED' : null,
-      nationalId: values.nationalId.trim() === '' ? null : checkNationalId(values.nationalId),
+      nationalId:
+        creating || values.nationalId.trim() !== '' ? checkNationalId(values.nationalId) : null,
     });
     if (!valid) {
       return;
@@ -151,6 +157,7 @@ function UserForm({ existing }: UserFormProps): ReactElement {
           userType: values.userType,
           externalEntityId: internal ? null : values.externalEntityId,
           accountSource: values.accountSource,
+          nationalId: values.nationalId.trim(),
           ...(local
             ? {
                 temporaryPassword: typedPassword ? values.temporaryPassword : null,
@@ -177,6 +184,10 @@ function UserForm({ existing }: UserFormProps): ReactElement {
       // Never through the router's state, which the browser keeps in its session history.
       setCreated(result.value.data);
     } else if (result.ok) {
+      // The session holds the name and language it signed in with; a new token pair carries the saved ones.
+      if (!creating && result.value.data.id === sessionStore.getSnapshot().session?.user.id) {
+        await sessionStore.refresh();
+      }
       void navigate(`/admin/users/${result.value.data.id}`, {
         state: { notice: creating ? 'created' : 'updated' },
       });
@@ -312,30 +323,34 @@ function UserForm({ existing }: UserFormProps): ReactElement {
         type="tel"
         dir="ltr"
         inputMode="tel"
+        required={creating}
         value={values.mobileNumber}
         onChange={set('mobileNumber')}
         autoComplete="off"
         hint={t('identityAccess.users.form.mobileNumberHint')}
         error={save.fieldErrors.mobileNumber}
       />
-      {!creating && (
-        <TextField
-          label={t('identityAccess.users.nationalId.field')}
-          name="nationalId"
-          dir="ltr"
-          inputMode="numeric"
-          value={values.nationalId}
-          onChange={set('nationalId')}
-          autoComplete="off"
-          hint={t(
-            existing.user.nationalIdMasked == null
-              ? 'identityAccess.users.form.nationalIdHintNone'
-              : 'identityAccess.users.form.nationalIdHintRecorded',
-            { current: existing.user.nationalIdMasked ?? '' },
-          )}
-          error={save.fieldErrors.nationalId}
-        />
-      )}
+      <TextField
+        label={t('identityAccess.users.nationalId.field')}
+        name="nationalId"
+        dir="ltr"
+        inputMode="numeric"
+        required={creating}
+        value={values.nationalId}
+        onChange={set('nationalId')}
+        autoComplete="off"
+        hint={
+          creating
+            ? t('identityAccess.users.form.nationalIdHintCreate')
+            : t(
+                existing.user.nationalIdMasked == null
+                  ? 'identityAccess.users.form.nationalIdHintNone'
+                  : 'identityAccess.users.form.nationalIdHintRecorded',
+                { current: existing.user.nationalIdMasked ?? '' },
+              )
+        }
+        error={save.fieldErrors.nationalId}
+      />
       {local ? (
         creating && (
           <>

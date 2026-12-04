@@ -18,7 +18,11 @@ import {
 import { kpiNavigation } from '@/features/financial-kpi/routes.tsx';
 import { type DashboardCatalogueEntry } from '@/features/dashboards/api/types.ts';
 import { EXECUTIVE_ROLE, landingRole } from '@/features/dashboards/landing.ts';
-import { DASHBOARDS_PATH, PORTFOLIO_DASHBOARD_PATH } from '@/features/dashboards/paths.ts';
+import {
+  DASHBOARD_DESIGNER_PATH,
+  DASHBOARDS_PATH,
+  PORTFOLIO_DASHBOARD_PATH,
+} from '@/features/dashboards/paths.ts';
 import { dashboardNavigation } from '@/features/dashboards/routes.tsx';
 import { dataImportNavigation } from '@/features/data-import/routes.tsx';
 import { type Permissions } from '@/features/identity-access/permissions/permissions.ts';
@@ -91,15 +95,27 @@ export function underPath(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-/** Whether a link leads to the page shown: a link with a query names one rendering of its path, so it must match whole. */
+/**
+ * Whether a link leads to the page shown. A link with a query names one rendering of its path: the page is it when the path matches
+ * and every parameter of the link is in the address with the same value. What the page adds on top (its page, its filters) keeps
+ * it that rendering, so the Portfolio Dashboard stays under Portfolio on its second page.
+ */
 export function isCurrent(to: string, pathname: string, search: string): boolean {
-  return to.includes('?') ? `${pathname}${search}` === to : pathname === to;
+  const [path = '', query] = to.split('?', 2);
+  if (pathname !== path) {
+    return false;
+  }
+  if (query === undefined) {
+    return true;
+  }
+  const shown = new URLSearchParams(search);
+  return [...new URLSearchParams(query)].every(([name, value]) => shown.get(name) === value);
 }
 
 /**
  * Blueprint §20.1's Portfolio menu as far as it is built: the Portfolio Dashboard, which has no route of its own and is
  * the Home's rendering of it (dashboards-ui.md D-1), the portfolio report family (SCR-132), and the KPI register — all
- * of it the audience's only, so a Project Manager is not given a Portfolio menu (the review, finding 1b). A dashboard's
+ * of it the audience's only (the review, finding 1b, kept a Project Manager out; since 2 Dec 2026 R04 is in the audience). A dashboard's
  * audience is its roles (ADR-006), not a permission, and only the API knows a created role's: whoever its catalogue offers
  * the Portfolio Dashboard (dashboards.md D-2).
  */
@@ -206,6 +222,7 @@ export function menusFor(
 ): Menu[] {
   const auditItems = auditNavigation(audit);
   const portfolio = dashboards.some((entry) => entry.code === 'PORTFOLIO');
+  const designsForSelf = portfolio && !permissions.can('DASHBOARD_DESIGN');
   const executive = landingRole(user) === EXECUTIVE_ROLE && portfolio;
   const administrative =
     audit?.categories.some((category) => ADMINISTRATIVE_AUDIT.includes(category)) ?? false;
@@ -272,9 +289,25 @@ export function menusFor(
       // anyone else's — whoever has the Portfolio menu opens the Portfolio Dashboard there, so Dashboards is offered here only to those without it
       // (their dashboard is Governance's); Design dashboard stays.
       [
+        // Design dashboard first (2 Dec 2026), for whoever designs the Portfolio Dashboard: everyone's under DASHBOARD_DESIGN, their own
+        // without it.
         ...(user.userType === 'EXTERNAL' || executive
           ? []
-          : dashboardNavigation.filter((item) => !(portfolio && item.to === DASHBOARDS_PATH))),
+          : dashboardNavigation
+              .filter((item) => item.to === DASHBOARD_DESIGNER_PATH)
+              .map((item) => {
+                if (!designsForSelf) {
+                  return item;
+                }
+                const { permissions: _designer, ...forSelf } = item;
+                return forSelf;
+              })),
+        ...(user.userType === 'EXTERNAL' || executive
+          ? []
+          : dashboardNavigation.filter(
+              (item) =>
+                item.to !== DASHBOARD_DESIGNER_PATH && !(portfolio && item.to === DASHBOARDS_PATH),
+            )),
         ...reportNavigation(user),
       ],
     ),

@@ -37,7 +37,7 @@ internal sealed class GlobalSearchService(
             return new GlobalSearchResult([]);
         }
 
-        ProjectPage matchedProjects = await projects.ListAsync(callerId, new ProjectQuery([], null, null, null, wanted, FirstMatches), cancellationToken).ConfigureAwait(false);
+        ProjectPage matchedProjects = await projects.ListAsync(callerId, new ProjectQuery([], [], [], null, wanted, FirstMatches), cancellationToken).ConfigureAwait(false);
         List<GlobalSearchHit> hits =
             [.. matchedProjects.Items.Select(p => new GlobalSearchHit(GlobalSearchRecordType.Project, p.Id, p.Id, p.Title, null, p.FormalProjectId))];
 

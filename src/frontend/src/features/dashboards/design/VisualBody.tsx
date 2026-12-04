@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { OnPlanBadge } from '@/features/projects/components/FollowUpBadges.tsx';
 import { useProjectLookups } from '@/features/projects/useProjectLookups.ts';
 import { formatPoints } from '@/features/projects/presentation.ts';
+import { hoverTip } from '@/shared/ui/hoverTip.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { sarExactLabel } from '@/shared/format/money.ts';
 import { TableContainer } from '@/shared/ui/Layout.tsx';
@@ -43,7 +44,15 @@ import {
   valueTypeOf,
 } from './fields.ts';
 import { sourceOf } from './recordSources.ts';
-import { drillPath, fieldGroupText, formatValue, groupText, isPercent } from './visuals.ts';
+import {
+  drillPath,
+  drillSetPath,
+  fieldGroupText,
+  formatValue,
+  groupText,
+  isPercent,
+  visualName,
+} from './visuals.ts';
 import { type StatusTone } from '@/shared/ui/StatusBadge.tsx';
 import { useCan } from '@/features/identity-access/permissions/permissions.ts';
 
@@ -105,7 +114,7 @@ export function VisualBody({
       <p className="state">{t('dashboards.noData')}</p>
     ) : (
       <ColumnTable
-        caption={visual.title[language]}
+        caption={visualName(visual, language)}
         columns={visual.columns ?? []}
         table={table}
         showTotals={visual.showTotals !== false}
@@ -209,12 +218,15 @@ export function VisualBody({
       const second = series[1];
       const lead = whole.values[0] ?? null;
       return (
-        <div className="visual-card">
-          <span
-            className="home__tile-value"
-            dir="auto"
-            title={lead === null ? undefined : first.exact(lead)}
-          >
+        // The figure's tooltip covers the card's whole body, not its number alone (2 Dec 2026: a card that opens nothing showed it only on the
+        // number); a card that opens its records shows its link's tooltip instead.
+        <div
+          className="visual-card"
+          {...(lead === null
+            ? {}
+            : hoverTip({ name: first.text, figure: first.exact(lead) ?? first.format(lead) }))}
+        >
+          <span className="home__tile-value" dir="auto">
             {first.format(lead)}
           </span>
           {measure === 'GAP_POINTS' && <OnPlanBadge status={whole.onPlan} />}
@@ -245,7 +257,10 @@ export function VisualBody({
     case 'GAUGE': {
       const value = groups[0]?.values[0] ?? null;
       return (
-        <div className="visual-gauge">
+        <div
+          className="visual-gauge"
+          {...hoverTip({ name: first.text, figure: first.format(value) })}
+        >
           <GaugeChart
             rings={[{ key: first.key, value, color: 'var(--chart-category-1)' }]}
             lead={first.format(value)}
@@ -307,23 +322,46 @@ export function VisualBody({
       const shares = groups
         .map((group, index) => ({
           key: group.key ?? 'none',
+          group: group.key,
           count: Math.max(0, group.values[0] ?? 0),
+          projects: group.projects,
           text: text(index),
           href: first.drill(group.key),
           hint: projectsHint(group.projects),
+          members: undefined as readonly string[] | undefined,
         }))
         .filter((share) => share.count > 0)
         .sort((a, b) => b.count - a.count);
+      // "Others" names what it puts together in its tooltip and opens those groups together where the list can (4 Dec 2026).
+      const rest = shares.slice(SHARES - 1);
+      const restProjects = rest.reduce((sum, share) => sum + share.projects, 0);
+      const restHref =
+        measure === null || filters === undefined
+          ? undefined
+          : drillSetPath(
+              measure,
+              visual.groupBy,
+              rest.map((share) => share.group),
+              filters,
+            );
       const shown =
         shares.length > SHARES
           ? [
               ...shares.slice(0, SHARES - 1),
               {
                 key: 'other',
-                count: shares.slice(SHARES - 1).reduce((sum, share) => sum + share.count, 0),
-                text: t('dashboards.designer.other', { count: shares.length - SHARES + 1 }),
-                href: undefined,
-                hint: undefined,
+                group: null,
+                count: rest.reduce((sum, share) => sum + share.count, 0),
+                projects: restProjects,
+                text: t('dashboards.designer.other', { count: rest.length }),
+                href: restHref,
+                hint: restHref === undefined ? undefined : projectsHint(restProjects),
+                members: rest.map((share) =>
+                  t('dashboards.designer.otherMember', {
+                    name: share.text,
+                    figure: first.format(share.count),
+                  }),
+                ),
               },
             ]
           : shares;
@@ -353,20 +391,23 @@ export function VisualBody({
                 shown.map(() => 'neutral'),
                 false,
               );
-      const buckets: ChartBucket[] = shown.map((share, index) => ({
-        ...share,
-        value: first.format(share.count),
-        color: colors[index] ?? 'var(--chart-single)',
-      }));
+      const buckets: ChartBucket[] = shown.map(
+        ({ group: _group, projects: _projects, ...share }, index) => ({
+          ...share,
+          value: first.format(share.count),
+          color: colors[index] ?? 'var(--chart-single)',
+        }),
+      );
       return (
         <DonutWithLegend
           buckets={buckets}
-          caption={visual.title[language]}
+          caption={visualName(visual, language)}
           countHeading={first.text}
           totalLabel={t('dashboards.distribution.total')}
           active={active}
           onActive={setActive}
           pie={visual.visualType === 'PIE'}
+          legend={visual.showLegend !== false}
         />
       );
     }
@@ -412,7 +453,7 @@ export function VisualBody({
           <div className="visual__risk-matrix">
             <RiskMatrixVisual
               matrix={riskMatrix}
-              caption={visual.title[language]}
+              caption={visualName(visual, language)}
               countAt={(probability, impact) =>
                 (byProbability
                   ? cells.cell(String(probability), String(impact))
@@ -431,7 +472,7 @@ export function VisualBody({
       }
       return (
         <HeatmapChart
-          caption={visual.title[language]}
+          caption={visualName(visual, language)}
           groups={groups}
           rowsHeading={fieldName(rowsField, language)}
           columnsHeading={fieldName(columnsField, language)}
@@ -481,7 +522,7 @@ export function VisualBody({
         <>
           <LineChart
             {...axisProps(figuresOf(points.map((point) => point.group)))}
-            title={visual.title[language]}
+            title={visualName(visual, language)}
             points={points.map((point) => ({
               key: point.group.key,
               text: point.text,
@@ -497,7 +538,7 @@ export function VisualBody({
           <details className="widget__data">
             <summary>{t('dashboards.trend.showTable')}</summary>
             <ValuesTable
-              caption={visual.title[language]}
+              caption={visualName(visual, language)}
               groupHeading={groupHeading}
               groups={groups}
               series={series}
@@ -511,7 +552,7 @@ export function VisualBody({
     case 'TABLE':
       return (
         <ValuesTable
-          caption={visual.title[language]}
+          caption={visualName(visual, language)}
           groupHeading={groupHeading}
           groups={groups}
           series={series}

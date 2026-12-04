@@ -73,6 +73,8 @@ describe('the master navigation', () => {
       'R04',
       [
         'home',
+        // The Portfolio Dashboard is offered to R04 too since 2 Dec 2026 (the user).
+        'portfolio',
         'projects',
         'myWork',
         'risksIssues',
@@ -254,6 +256,22 @@ describe('the master navigation', () => {
     ).toBe('page');
   });
 
+  test('another page or a filter of the Portfolio Dashboard stays under Portfolio, not Dashboards and Reports', async () => {
+    withDashboards(mockApi(), { catalogue: catalogueFor(['R02']) });
+    renderApp({
+      path: '/dashboards?dashboard=PORTFOLIO&page=2&regionItemId=east',
+      session: sessionFor(['R02']),
+    });
+
+    await findOpenMenu('common.menu.portfolio');
+    const breadcrumb = screen.getByRole('navigation', { name: en('common.shell.breadcrumb') });
+    expect(
+      within(breadcrumb)
+        .getAllByRole('listitem')
+        .map((crumb) => crumb.textContent),
+    ).toEqual([en('common.menu.portfolio'), en('common.menu.portfolioDashboard')]);
+  });
+
   test('a created role the catalogue offers the Portfolio Dashboard is given the Portfolio menu, as R06 is', async () => {
     withDashboards(mockApi(), { catalogue: catalogueFor(['R06']) }).on('GET', SHELL_PERMISSIONS, {
       body: shippedPermissions(sessionFor(['R06']).user),
@@ -265,15 +283,15 @@ describe('the master navigation', () => {
     });
   });
 
-  test('a Project Manager is given no Portfolio menu: its KPIs are its projects’ (the review, finding 1b)', async () => {
+  test('a Project Manager is given the Portfolio menu, as its catalogue offers the Portfolio Dashboard (2 Dec 2026)', async () => {
     withDashboards(mockApi(), { catalogue: catalogueFor(['R04']) });
     renderApp({ path: '/', session: sessionFor(['R04']) });
 
     await findMainMenu();
     await waitFor(() => {
-      expect(menuLink('common.menu.projects')).toBeTruthy();
+      expect(menuLink('common.menu.portfolio')).toBeTruthy();
     });
-    expect(menuLink('common.menu.portfolio')).toBeNull();
+    expect(menuLink('common.menu.projects')).toBeTruthy();
   });
 
   test('Requests and Approvals carries the number of approvals awaiting the person, read from the inbox total', async () => {
@@ -317,13 +335,21 @@ describe('the master navigation', () => {
     expect(sectionTabs()).toBeNull();
   });
 
-  test('only the administrator’s Home has the cards; everyone else goes by the side menu (13 Nov 2026 review)', async () => {
+  test('everyone’s Home has the cards of the menus they may open, as the administrator’s does (1 Dec 2026 review)', async () => {
     withInbox(withDashboards(mockApi(), { catalogue: catalogueFor(['R04']) }));
     renderApp({ path: '/', session: sessionFor(['R04']) });
 
     await findMainMenu();
     expect(await screen.findByRole('heading', { name: en('home.work.title') })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: en('home.menus.title') })).toBeNull();
+    const overview = await screen.findByRole('region', { name: en('home.menus.title') });
+    const cards = within(overview)
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    const menus = Array.from(mainMenu().querySelectorAll('.rail__label'))
+      .map((label) => label.textContent)
+      .filter((name) => name !== en('common.menu.home'));
+    expect([...cards].sort()).toEqual([...menus].sort());
+    expect(cards).not.toContain(en('common.menu.administration'));
   });
 
   test('the administrator’s cards offer every screen of the rail’s menus they may open, and no other', async () => {

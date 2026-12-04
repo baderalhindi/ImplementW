@@ -1,6 +1,7 @@
 import { type PointerEvent, type ReactElement, useId, useState } from 'react';
 
 import { formatPercent } from '@/features/progress/presentation.ts';
+import { hoverTip } from '@/shared/ui/hoverTip.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 
@@ -282,9 +283,11 @@ export function ProgressTrend({
                     cx={x(index, points.length)}
                     cy={y(value)}
                     r={measure === 'PLANNED_PERCENT' ? 6 : 4}
-                  >
-                    <title>{`${period(point)} · ${names[measure]}: ${percent(value)}`}</title>
-                  </circle>
+                    {...hoverTip({
+                      name: `${period(point)} · ${names[measure]}`,
+                      figure: percent(value),
+                    })}
+                  />
                 );
               })}
             </g>

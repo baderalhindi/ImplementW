@@ -10,6 +10,7 @@ import { byRegion } from '../locations.ts';
 import { usePlaceName } from '../usePlaceName.ts';
 import { type GroupBy, type VisualResult } from './designApi.ts';
 import { mapOptionsOf, mapPlaces } from './mapVisual.ts';
+import { visualName } from './visuals.ts';
 
 /**
  * A map visual's body (docs/architecture/dashboard-designer-map-visual.md): the dashboard's map and its list of regions and cities, drawn from
@@ -119,7 +120,7 @@ export function MapVisual({
           <LocationsMap
             points={points}
             selectedId={null}
-            label={t('dashboards.designer.mapLabel', { title: visual.title[language] })}
+            label={t('dashboards.designer.mapLabel', { title: visualName(visual, language) })}
             showCounts={showCounts}
             onSelect={(id) => {
               const href = id === null ? undefined : drill(visual.groupBy, id);

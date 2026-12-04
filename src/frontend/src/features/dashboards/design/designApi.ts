@@ -278,6 +278,11 @@ export interface VisualAxes {
 export interface Visual {
   title: BilingualLabel;
   visualType: VisualType;
+  /**
+   * The page a top-level visual is on, from 1 (1 Dec 2026, docs/architecture/dashboard-designer-pages.md); absent or null is page 1, and a
+   * container's child carries none: it is on its container's page.
+   */
+  page?: number | null | undefined;
   /** The records the visual counts; absent or null for projects (recordSources.ts). */
   source?: RecordSource | null | undefined;
   measures: Measure[];
@@ -318,6 +323,11 @@ export interface Visual {
   columns?: TableColumn[] | null | undefined;
   /** Whether a column table draws its totals row; absent or null means it does. */
   showTotals?: boolean | null | undefined;
+  /**
+   * Whether a PIE or DONUT, or a DASHBOARD_WIDGET section's donut, draws its legend (1 Dec 2026): false when it is off; absent or null when it
+   * is on, and on any other visual.
+   */
+  showLegend?: boolean | null | undefined;
   /** A TEXT visual's words; absent or null on any other visual. */
   text?: TextBox | null | undefined;
   /** A MAP visual's options; absent or null on any other visual, and on a map that shows both. */
@@ -359,34 +369,107 @@ export interface VisualResult extends Visual {
   table?: TableResult | null | undefined;
 }
 
+/** A page of a design: its name, or null for an unnamed page ("Page n"). */
+/** A page of the design: its names in Arabic and English (2 Dec 2026), or null for an unnamed page, which reads "Page n". */
+export interface DesignPage {
+  name: { ar: string; en: string } | null;
+}
+
 export interface DesignView {
   isStandard: boolean;
+  /** The caller's own design (2 Dec 2026), which only they see; absent or false for the shared or standard one. */
+  isPersonal?: boolean | undefined;
   updatedAt: string | null;
+  /** The design's pages, in order (at least one); absent from an API that predates pages, which is one unnamed page. */
+  pages?: DesignPage[] | null | undefined;
   visuals: VisualResult[];
+}
+
+/** A design as the designer sends it: its pages and its visuals, each top-level one naming its page. */
+export interface DesignInput {
+  pages: DesignPage[];
+  visuals: Visual[];
+}
+
+/**
+ * A visual's title is optional (1 Dec 2026): the API sends and takes none (null) for a visual with no title; the designer keeps both languages
+ * empty instead, so its fields stay plain text. The API also refuses one language without the other.
+ */
+interface ApiVisual extends Omit<VisualResult, 'title' | 'children'> {
+  title: BilingualLabel | null;
+  children?: ApiVisual[] | null | undefined;
+}
+
+interface ApiView extends Omit<DesignView, 'visuals'> {
+  visuals: ApiVisual[];
+}
+
+/** A visual as the API takes it: no title when both languages are empty. */
+function withoutBlankTitle(visual: Visual): unknown {
+  const blank = visual.title.ar.trim() === '' && visual.title.en.trim() === '';
+  return {
+    ...visual,
+    title: blank ? null : visual.title,
+    ...(visual.children == null ? {} : { children: visual.children.map(withoutBlankTitle) }),
+  };
+}
+
+/** The API's visuals with a missing title as both languages empty, the designer's own form. */
+function withTitles(view: ApiView): DesignView {
+  const titled = ({ title, children, ...visual }: ApiVisual): VisualResult => ({
+    ...visual,
+    title: title ?? { ar: '', en: '' },
+    children: children == null ? children : children.map(titled),
+  });
+  return { ...view, visuals: view.visuals.map(titled) };
 }
 
 export const designApi = {
   /** The saved design, or the standard one, with the caller's figures under the dashboard's filters. */
   get: async (filters: PortfolioFilters, signal?: AbortSignal) =>
-    (await apiRequest<DesignView>('/portfolio-insights/design', { query: { ...filters }, signal }))
-      .data,
+    withTitles(
+      (
+        await apiRequest<ApiView>('/portfolio-insights/design', {
+          query: { ...filters },
+          signal,
+        })
+      ).data,
+    ),
   /** A design being edited, calculated but not saved. */
-  preview: async (visuals: Visual[], signal?: AbortSignal) =>
-    (
-      await apiRequest<DesignView>('/portfolio-insights/design/preview', {
-        method: 'POST',
-        body: { visuals },
-        signal,
-      })
-    ).data,
+  preview: async (design: DesignInput, signal?: AbortSignal) =>
+    withTitles(
+      (
+        await apiRequest<ApiView>('/portfolio-insights/design/preview', {
+          method: 'POST',
+          body: { ...design, visuals: design.visuals.map(withoutBlankTitle) },
+          signal,
+        })
+      ).data,
+    ),
   /** Saves the design for everyone. */
-  save: async (visuals: Visual[]) =>
-    (
-      await apiRequest<DesignView>('/portfolio-insights/design', {
-        method: 'PUT',
-        body: { visuals },
-      })
-    ).data,
+  save: async (design: DesignInput) =>
+    withTitles(
+      (
+        await apiRequest<ApiView>('/portfolio-insights/design', {
+          method: 'PUT',
+          body: { ...design, visuals: design.visuals.map(withoutBlankTitle) },
+        })
+      ).data,
+    ),
+  /** Saves the caller's own design (2 Dec 2026), which only they see in place of the shared one; titles as the shared save sends them. */
+  saveMine: async (design: DesignInput) =>
+    withTitles(
+      (
+        await apiRequest<ApiView>('/portfolio-insights/design/mine', {
+          method: 'PUT',
+          body: { ...design, visuals: design.visuals.map(withoutBlankTitle) },
+        })
+      ).data,
+    ),
+  /** Deletes the caller's own design: they see the shared one again. */
+  removeMine: async () => {
+    await apiRequest<undefined>('/portfolio-insights/design/mine', { method: 'DELETE' });
+  },
   /** The governed fields a visual may draw, group by and filter on: the projects' (no `source`), or a record source's. */
   fields: async (signal?: AbortSignal, source?: RecordSource) =>
     (
@@ -395,8 +478,4 @@ export const designApi = {
         signal,
       })
     ).data.fields,
-  /** Back to the standard design. */
-  reset: async () => {
-    await apiRequest<undefined>('/portfolio-insights/design/reset', { method: 'POST', body: {} });
-  },
 };

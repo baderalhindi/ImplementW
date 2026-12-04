@@ -56,6 +56,11 @@ public sealed class PortfolioDesignRulesTests
     public void ADesignNeedsAVisual() => Assert.Equal(FieldIssue.Required, Issue()?.Code);
 
     [Fact]
+    public void AVisualMayHaveNoTitle() =>
+        // 1 Dec 2026: a visual with no title has none (null); the request turns both languages left empty into none.
+        Assert.Null(Issue(Visual() with { Title = null }));
+
+    [Fact]
     public void VisualsSideBySideFit() => Assert.Null(Issue(Visual(column: 0), Visual(column: 6)));
 
     [Fact]
@@ -1032,8 +1037,8 @@ public sealed class PortfolioDesignRulesTests
             first,
         ]);
 
-        Assert.Equal(["First", "Second", "Card"], design.Select(v => v.Title.En));
-        Assert.Equal(["First A", "First B"], design[0].Children!.Select(v => v.Title.En));
+        Assert.Equal(["First", "Second", "Card"], design.Select(v => v.Title!.En));
+        Assert.Equal(["First A", "First B"], design[0].Children!.Select(v => v.Title!.En));
         Assert.Empty(design[1].Children!);
         Assert.Null(design[2].Children);
     }
@@ -2011,6 +2016,44 @@ public sealed class PortfolioDesignRulesTests
         Assert.Equal(
             [PermissionCatalogue.PortfolioBreakdownView, PermissionCatalogue.PortfolioFollowUpView],
             PortfolioDesignService.PermissionsOf(MapOf(measures: PortfolioMeasure.FollowUpLate)));
+    }
+
+    /// <summary>
+    /// A pie's or donut's legend switch (1 Dec 2026): stored and echoed only when it is off, so a design saved before reads back as it was; on any other
+    /// visual it is dropped.
+    /// </summary>
+    [Fact]
+    public void ADonutsLegendSwitchIsStoredAndEchoedOnlyWhenOff()
+    {
+        IReadOnlyDictionary<string, PortfolioFieldType> types = new Dictionary<string, PortfolioFieldType>(StringComparer.Ordinal);
+        PortfolioVisualInput hidden = Visual(PortfolioVisualType.Donut) with { ShowLegend = false };
+
+        Assert.False(JsonNode.Parse(PortfolioDesignService.DataFieldsOf(hidden)!)!["showLegend"]!.GetValue<bool>());
+        Assert.False(PortfolioDesignService.ResultOf(hidden, _ => [], types).ShowLegend);
+        Assert.False(PortfolioDesignService.ResultOf(Visual(PortfolioVisualType.Pie) with { ShowLegend = false }, _ => [], types).ShowLegend);
+
+        PortfolioVisualInput shown = Visual(PortfolioVisualType.Donut) with { ShowLegend = true };
+        Assert.Null(PortfolioDesignService.DataFieldsOf(shown));
+        Assert.Null(PortfolioDesignService.ResultOf(shown, _ => [], types).ShowLegend);
+
+        PortfolioVisualInput bar = Visual() with { ShowLegend = false };
+        Assert.Null(PortfolioDesignService.DataFieldsOf(bar));
+        Assert.Null(PortfolioDesignService.ResultOf(bar, _ => [], types).ShowLegend);
+        Assert.DoesNotContain("showLegend", PortfolioDesignService.DataFieldsOf(Drawing(PortfolioVisualType.Donut))!, StringComparison.Ordinal);
+
+        // A widget section's widget may draw a donut (2 Dec 2026): its switch is kept too; any other section drops it.
+        PortfolioVisualInput widget = Visual(PortfolioVisualType.Section, PortfolioGroupBy.None) with
+        {
+            Measures = [],
+            Section = PortfolioSection.DashboardWidget,
+            WidgetCode = "PROJECTS_BY_LIFECYCLE",
+            ShowLegend = false,
+        };
+        Assert.False(JsonNode.Parse(PortfolioDesignService.DataFieldsOf(widget)!)!["showLegend"]!.GetValue<bool>());
+        Assert.False(PortfolioDesignService.ResultOf(widget, _ => [], types).ShowLegend);
+        PortfolioVisualInput table = widget with { Section = PortfolioSection.PortfolioTable, WidgetCode = null };
+        Assert.Null(PortfolioDesignService.DataFieldsOf(table));
+        Assert.Null(PortfolioDesignService.ResultOf(table, _ => [], types).ShowLegend);
     }
 
     /// <summary>What <c>data_fields</c> holds for a map: its options (the defaults when sent none) beside its values and filters; read back as saved.</summary>

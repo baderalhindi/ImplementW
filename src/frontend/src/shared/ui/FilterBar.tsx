@@ -73,6 +73,20 @@ function writeOpen(key: string, open: boolean): void {
   }
 }
 
+function CloseIcon(): ReactElement {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      <path
+        d="M6 6l12 12M18 6L6 18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function FunnelIcon(): ReactElement {
   return (
     <svg
@@ -112,11 +126,12 @@ export function FilterBar({
   pageKey,
   forceOpen = false,
 }: FilterBarProps): ReactElement | null {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { session } = useSession();
   const moreId = useId();
   const panelId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const openKey = storageKey(session?.user.id ?? 'anonymous', pageKey ?? window.location.pathname);
   const shown = fields.filter(
     (field) => field.options.length > 0 || values[field.name] !== undefined,
@@ -146,15 +161,22 @@ export function FilterBar({
     }
   };
 
-  const labelOf = (field: FilterBarField, value: string) =>
+  const nameOf = (field: FilterBarField, value: string) =>
     field.options.find((option) => option.value === value)?.label ?? value;
+  // A set of values (a pie's "others" opens its groups together, 4 Dec 2026) reads as their names, "A, B or C".
+  const labelOf = (field: FilterBarField, value: string) =>
+    value.includes(',')
+      ? new Intl.ListFormat(language, { type: 'disjunction' }).format(
+          value.split(',').map((one) => nameOf(field, one)),
+        )
+      : nameOf(field, value);
 
   const control = (field: FilterBarField) => {
     const value = values[field.name] ?? '';
     return (
       <select
         key={field.name}
-        className="filter-bar__select"
+        className={value === '' ? 'filter-bar__select' : 'filter-bar__select is-set'}
         name={field.name}
         aria-label={field.label}
         value={value}
@@ -166,7 +188,9 @@ export function FilterBar({
           {t('common.filters.inline', { label: field.label, value: field.all })}
         </option>
         {value !== '' && !field.options.some((option) => option.value === value) && (
-          <option value={value}>{t('common.filters.inline', { label: field.label, value })}</option>
+          <option value={value}>
+            {t('common.filters.inline', { label: field.label, value: labelOf(field, value) })}
+          </option>
         )}
         {field.options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -234,16 +258,19 @@ export function FilterBar({
         {shown.length > 0 && (
           <div className="filter-bar__row">
             {primary.map(control)}
-            {secondary.length > 0 && (
+            {/* "More filters" ends the first row; once pressed it gives way to the row it opens, which a × at its end folds again (2 Dec 2026). */}
+            {secondary.length > 0 && !moreOpen && (
               <button
+                ref={moreButton}
                 type="button"
-                className="button button--quiet filter-bar__more"
-                aria-expanded={moreOpen}
+                className="filter-bar__more"
+                aria-expanded={false}
                 aria-controls={moreId}
                 onClick={() => {
-                  setMoreOpen((current) => !current);
+                  setMoreOpen(true);
                 }}
               >
+                <span aria-hidden="true">+</span>
                 {activeSecondary > 0
                   ? t('common.filters.moreCount', { count: activeSecondary })
                   : t('common.filters.more')}
@@ -252,8 +279,35 @@ export function FilterBar({
           </div>
         )}
         {secondary.length > 0 && (
-          <div id={moreId} className="filter-bar__row" hidden={!moreOpen}>
-            {secondary.map(control)}
+          <div
+            id={moreId}
+            className="filter-bar__more-row"
+            role="group"
+            aria-label={t('common.filters.more')}
+            hidden={!moreOpen}
+          >
+            <div className="filter-bar__row">
+              {secondary.slice(0, -1).map(control)}
+              {/* The last box shares its cell with the round × that folds the row, so the × is always right beside it (2 Dec 2026). */}
+              <div className="filter-bar__last">
+                {secondary.slice(-1).map(control)}
+                <button
+                  type="button"
+                  className="filter-bar__less"
+                  aria-label={t('common.filters.less')}
+                  title={t('common.filters.less')}
+                  aria-expanded={true}
+                  aria-controls={moreId}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    // The button that opens the row again takes the focus, as the × that had it is gone.
+                    window.requestAnimationFrame(() => moreButton.current?.focus());
+                  }}
+                >
+                  <CloseIcon />
+                </button>
+              </div>
+            </div>
           </div>
         )}
         {children}

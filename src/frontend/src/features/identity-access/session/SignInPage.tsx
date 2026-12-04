@@ -34,7 +34,7 @@ import { useSession } from './useSession.ts';
 
 type AccountTab = 'microsoft' | 'directory';
 
-const accountTabs: readonly AccountTab[] = ['microsoft', 'directory'];
+const accountTabs: readonly AccountTab[] = ['directory', 'microsoft'];
 
 const loadSignInOptions = (signal: AbortSignal) => sessionApi.getSignInOptions(signal);
 
@@ -215,8 +215,8 @@ export function SignInPage(): ReactElement {
   useFocusFirstError(formRef, save.fieldErrors);
   const tabsId = useId();
   const tabRefs = useRef<Record<AccountTab, HTMLButtonElement | null>>({
-    microsoft: null,
     directory: null,
+    microsoft: null,
   });
 
   const [username, setUsername] = useState('');
@@ -224,7 +224,7 @@ export function SignInPage(): ReactElement {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [tab, setTab] = useState<AccountTab>('microsoft');
+  const [tab, setTab] = useState<AccountTab>('directory');
 
   const signInOptions = useApiResource(loadSignInOptions);
   const singleSignOnAvailable = signInOptions.data?.singleSignOnAvailable === true;
@@ -493,6 +493,14 @@ export function SignInPage(): ReactElement {
                         </span>
                       )}
                     </button>
+                  </>
+                )}
+                {tab === 'directory' && (
+                  <>
+                    <h2 className="sign-in__subtitle">
+                      {t('identityAccess.signIn.directoryTitle')}
+                    </h2>
+                    {credentialsForm}
                     <DeviceUnlockSignIn
                       passkeyAvailable={signInOptions.data?.passkeySignInAvailable === true}
                       onSignedIn={(step) => {
@@ -503,14 +511,6 @@ export function SignInPage(): ReactElement {
                         }
                       }}
                     />
-                  </>
-                )}
-                {tab === 'directory' && (
-                  <>
-                    <h2 className="sign-in__subtitle">
-                      {t('identityAccess.signIn.directoryTitle')}
-                    </h2>
-                    {credentialsForm}
                   </>
                 )}
               </div>
