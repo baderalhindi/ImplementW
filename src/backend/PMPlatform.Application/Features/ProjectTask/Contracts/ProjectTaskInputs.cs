@@ -16,7 +16,9 @@ public sealed record ProjectTaskDraft(
     Guid? AssigneeUserId,
     Guid? PriorityItemId,
     DateOnly PlannedStartDate,
-    DateOnly PlannedFinishDate);
+    DateOnly PlannedFinishDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null);
 
 /// <summary>A task's plan and assignment, as a whole (R-5). Its project and parent never change.</summary>
 public sealed record ProjectTaskChanges(
@@ -26,6 +28,8 @@ public sealed record ProjectTaskChanges(
     Guid? AssigneeUserId,
     Guid? PriorityItemId,
     DateOnly PlannedStartDate,
-    DateOnly PlannedFinishDate);
+    DateOnly PlannedFinishDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null);
 
 public sealed record TaskDependencyDraft(Guid PredecessorTaskId, Guid SuccessorTaskId, TaskDependencyType DependencyType);

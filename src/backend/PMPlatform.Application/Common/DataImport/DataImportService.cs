@@ -34,7 +34,8 @@ public sealed record DataImportResult<T>(T? Value, DataImportRefusal Refusal)
 /// <summary>The template of each register and the validation or import of a workbook (TASK-102).</summary>
 public interface IDataImportService
 {
-    public Task<DataImportResult<byte[]>> TemplateAsync(Guid actorId, string registerCode, CancellationToken cancellationToken);
+    /// <summary>The register's template in <paramref name="language"/>, to be filled in that language.</summary>
+    public Task<DataImportResult<byte[]>> TemplateAsync(Guid actorId, string registerCode, Language language, CancellationToken cancellationToken);
 
     /// <summary>
     /// Writes every row in one transaction. With <paramref name="commit"/> false, or when any row is refused, the transaction is rolled
@@ -59,7 +60,7 @@ internal sealed partial class DataImportService(
 {
     private const int HeaderRow = 1;
 
-    public async Task<DataImportResult<byte[]>> TemplateAsync(Guid actorId, string registerCode, CancellationToken cancellationToken)
+    public async Task<DataImportResult<byte[]>> TemplateAsync(Guid actorId, string registerCode, Language language, CancellationToken cancellationToken)
     {
         if (await RegisterAsync(actorId, registerCode, cancellationToken).ConfigureAwait(false) is not { } register)
         {
@@ -67,7 +68,7 @@ internal sealed partial class DataImportService(
         }
 
         IReadOnlyDictionary<string, IReadOnlyList<ImportReferenceValue>> references = await register.ReferenceValuesAsync(actorId, cancellationToken).ConfigureAwait(false);
-        return workbook.WriteTemplate(ColumnsOf(register), references);
+        return workbook.WriteTemplate([.. ColumnsOf(register).Where(c => c.InTemplate && (c.Language is null || c.Language == language))], references, language);
     }
 
     public async Task<DataImportResult<ImportReport>> ImportAsync(
@@ -93,8 +94,10 @@ internal sealed partial class DataImportService(
             return DataImportRefusal.TooManyRows;
         }
 
-        IReadOnlyList<ImportColumn> columns = ColumnsOf(register);
-        (Dictionary<int, ImportColumn> layout, List<ImportIssue> issues) = Layout(sheet.Rows.Count > 0 ? sheet.Rows[0] : null, columns);
+        ImportSheetRow? header = sheet.Rows.Count > 0 ? sheet.Rows[0] : null;
+        Language language = ImportColumn.LanguageOf(ColumnsOf(register), header?.Cells.Values ?? []);
+        IReadOnlyList<ImportColumn> columns = [.. ColumnsOf(register).Select(c => c.In(language))];
+        (Dictionary<int, ImportColumn> layout, List<ImportIssue> issues) = Layout(header, columns);
         List<ImportSheetRow> rows = [.. sheet.Rows.Skip(1)];
         if (issues.Count == 0 && rows.Count == 0)
         {
@@ -103,7 +106,7 @@ internal sealed partial class DataImportService(
 
         return issues.Count > 0
             ? new ImportReport(register.Code, Committed: false, BatchId: null, rows.Count, 0, 0, issues, [])
-            : await LoadAsync(actorId, register, upload.FileName, sha256, ParseRows(rows, layout, columns, issues), issues, commit, cancellationToken)
+            : await LoadAsync(actorId, register, upload.FileName, sha256, ParseRows(rows, layout, columns, language, issues), issues, commit, cancellationToken)
                 .ConfigureAwait(false);
     }
 
@@ -137,7 +140,7 @@ internal sealed partial class DataImportService(
 
     /// <summary>Each row typed, or null when a cell breaks its column's shape or the legacy ID repeats an earlier row's.</summary>
     private static List<(ImportSheetRow Row, ImportRecord? Record)> ParseRows(
-        List<ImportSheetRow> rows, Dictionary<int, ImportColumn> layout, IReadOnlyList<ImportColumn> columns, List<ImportIssue> issues)
+        List<ImportSheetRow> rows, Dictionary<int, ImportColumn> layout, IReadOnlyList<ImportColumn> columns, Language language, List<ImportIssue> issues)
     {
         HashSet<string> legacyIds = new(StringComparer.Ordinal);
         List<(ImportSheetRow, ImportRecord?)> parsed = [];
@@ -164,7 +167,7 @@ internal sealed partial class DataImportService(
                 issues.Add(new ImportIssue(row.RowNumber, ImportColumn.LegacyIdKey, ImportIssueCodes.DuplicateInFile));
             }
 
-            parsed.Add((row, issues.Count == before ? new ImportRecord(row.RowNumber, (string)values[ImportColumn.LegacyIdKey], values) : null));
+            parsed.Add((row, issues.Count == before ? new ImportRecord(row.RowNumber, (string)values[ImportColumn.LegacyIdKey], values, language: language) : null));
         }
 
         return parsed;

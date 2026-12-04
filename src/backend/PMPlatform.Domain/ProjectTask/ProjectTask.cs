@@ -22,6 +22,11 @@ public sealed class ProjectTask : AuditedEntity, IDeletable
 
     public NarrativeText? Description { get; set; }
 
+    /// <summary>The English title and description (4 Dec 2026), optional: a screen in English shows them, else the title and description.</summary>
+    public string? TitleEn { get; set; }
+
+    public string? DescriptionEn { get; set; }
+
     /// <summary>The task owner.</summary>
     public Guid? AssigneeUserId { get; set; }
 

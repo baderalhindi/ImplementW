@@ -29,7 +29,7 @@ public sealed class ProjectTaskImportTests(ProjectTaskTestHost host)
             [$"{run}-C", formalId, "Child", "Detail", "en", "2026-02-02", "2026-02-05", null, null, null, $"{run}-P"]);
 
         using HttpResponseMessage template = await client.TemplateAsync(Collection, manager);
-        Assert.Equal(Header, ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(ImportApi.TemplateHeader(Header), ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
         using HttpResponseMessage response = await client.UploadAsync(Collection, manager, workbook, commit: true);
 
         JsonObject report = await response.ReadObjectAsync();

@@ -66,6 +66,8 @@ internal sealed class RiskService(
             ProjectId = project.Id,
             Title = draft.Title,
             Description = draft.Description,
+            TitleEn = draft.TitleEn,
+            DescriptionEn = draft.DescriptionEn,
             RiskCategoryItemId = draft.RiskCategoryItemId,
             OwnerUserId = draft.OwnerUserId,
             Status = RiskStatus.Identified,
@@ -114,6 +116,8 @@ internal sealed class RiskService(
         RiskFields before = RiskFields.Of(risk);
         risk.Title = changes.Title;
         risk.Description = changes.Description;
+        risk.TitleEn = changes.TitleEn;
+        risk.DescriptionEn = changes.DescriptionEn;
         risk.RiskCategoryItemId = changes.RiskCategoryItemId;
         risk.OwnerUserId = changes.OwnerUserId;
         risk.IdentifiedDate = changes.IdentifiedDate;

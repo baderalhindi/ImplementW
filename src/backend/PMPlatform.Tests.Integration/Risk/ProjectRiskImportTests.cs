@@ -29,7 +29,7 @@ public sealed class ProjectRiskImportTests(RiskTestHost host)
 
         Assert.Equal(HttpStatusCode.OK, template.StatusCode);
         byte[] workbook = await template.Content.ReadAsByteArrayAsync();
-        Assert.Equal(Header, ImportApi.HeaderOf(workbook));
+        Assert.Equal(ImportApi.TemplateHeader(Header), ImportApi.HeaderOf(workbook));
         string references = ImportApi.AllText(workbook);
         Assert.Contains(await FormalIdAsync(mine), references, StringComparison.Ordinal);
         Assert.DoesNotContain(await FormalIdAsync(other), references, StringComparison.Ordinal);
@@ -192,7 +192,7 @@ public sealed class ProjectRiskImportTests(RiskTestHost host)
             [$"{run}-2", formalId, "CHALLENGE", "A challenge", "What may happen", "en", "TEST_CONCERN", "TEST_URGENT", null]);
 
         using HttpResponseMessage template = await client.TemplateAsync("/api/v1/management-concerns", manager.AccessToken);
-        Assert.Equal(header, ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(ImportApi.TemplateHeader(header), ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
         using HttpResponseMessage response = await client.UploadAsync("/api/v1/management-concerns", manager.AccessToken, workbook, commit: true);
 
         JsonObject report = await response.ReadObjectAsync();
@@ -201,6 +201,44 @@ public sealed class ProjectRiskImportTests(RiskTestHost host)
         Assert.Equal(
             ["CHALLENGE", "ISSUE"],
             await host.Database.QueryAsync($"SELECT concern_type FROM management_concern.management_concern WHERE project_id = '{project}' ORDER BY concern_type"));
+    }
+
+    /// <summary>
+    /// 4 Dec 2026: the English template has English text columns and no language column; a risk it creates is held in English, and the API
+    /// returns its English version for an English screen. A risk created on screen may carry both.
+    /// </summary>
+    [Fact]
+    public async Task TheEnglishTemplateHasEnglishTextColumnsAndItsRisksAreHeldInEnglish()
+    {
+        Guid project = await host.ProjectAsync(projectManager: 5);
+        string run = Run();
+        using HttpClient client = host.Api.CreateClient();
+        Session manager = await client.SignInOrFailAsync(5);
+
+        using HttpResponseMessage template = await client.TemplateAsync(Collection, manager.AccessToken, "en");
+        Assert.Equal(HttpStatusCode.OK, template.StatusCode);
+        string[] english = ["legacy_id", "project_formal_id", "title_en", "description_en", "risk_category_code", "owner_username", "identified_date", "next_review_date"];
+        Assert.Equal(english, ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
+
+        // Without the Arabic columns the file is an English one: its English title and description are the ones required.
+        byte[] incomplete = ImportApi.Workbook(english, [$"{run}-0", await FormalIdAsync(project), null, "No title", Category, null, "2026-01-10", null]);
+        JsonObject refused = await (await client.UploadAsync(Collection, manager.AccessToken, incomplete, commit: false)).ReadObjectAsync();
+        Assert.Contains("2 title_en REQUIRED", ImportApi.IssuesOf(refused));
+
+        byte[] workbook = ImportApi.Workbook(english, [$"{run}-1", await FormalIdAsync(project), "Contractor delay", "The contractor mobilises late", Category, null, "2026-01-10", null]);
+        using HttpResponseMessage response = await client.UploadAsync(Collection, manager.AccessToken, workbook, commit: true);
+        JsonObject report = await response.ReadObjectAsync();
+        Assert.Empty(ImportApi.IssuesOf(report));
+
+        string row = Assert.Single(await host.Database.QueryAsync(
+            $"SELECT title || '|' || title_lang || '|' || title_en || '|' || description_en FROM risk.risk WHERE project_id = '{project}'"));
+        Assert.Equal("Contractor delay|en|Contractor delay|The contractor mobilises late", row);
+        string id = Assert.Single(await host.Database.QueryAsync($"SELECT id::text FROM risk.risk WHERE project_id = '{project}'"));
+        using HttpRequestMessage read = new(HttpMethod.Get, $"{Collection}/{id}");
+        read.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", manager.AccessToken);
+        JsonObject detail = await (await client.SendAsync(read)).ReadObjectAsync();
+        Assert.Equal("Contractor delay", detail["titleEn"]!.GetValue<string>());
+        Assert.Equal("The contractor mobilises late", detail["descriptionEn"]!.GetValue<string>());
     }
 
     private static string Run() => Guid.NewGuid().ToString("N")[..10];

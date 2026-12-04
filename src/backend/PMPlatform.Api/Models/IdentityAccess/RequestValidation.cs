@@ -144,3 +144,13 @@ internal static class RequestValidation
         }
     }
 }
+
+/// <summary>The English title and description a record may carry beside its own (4 Dec 2026), each optional and in English letters.</summary>
+internal static class EnglishInputs
+{
+    public const int TextLength = 2000;
+
+    public static (string? TitleEn, string? DescriptionEn) Validate(string? titleEn, string? descriptionEn, List<FieldError> errors) =>
+        (RequestValidation.OptionalEnglish(titleEn, "titleEn", TextLength, errors),
+         RequestValidation.OptionalEnglish(descriptionEn, "descriptionEn", TextLength, errors));
+}

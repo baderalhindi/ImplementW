@@ -15,6 +15,8 @@ internal sealed class RiskConfiguration : IEntityTypeConfiguration<RiskEntity>
         builder.HasRowVersion();
         builder.HasNarrative(e => e.Title, "title");
         builder.HasNarrative(e => e.Description, "description");
+        builder.Property(e => e.TitleEn).HasMaxLength(2000);
+        builder.Property(e => e.DescriptionEn).HasMaxLength(2000);
         builder.HasNarrative(e => e.ClosureRationale, "closure_rationale");
         builder.Property(e => e.ReopenedCount).HasDatabaseDefault(0);
 

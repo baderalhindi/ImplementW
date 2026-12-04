@@ -26,7 +26,8 @@ public sealed class ProjectMilestonesController(IProjectMilestoneService milesto
     [RequirePermission(PermissionCatalogue.ScheduleEdit)]
     [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/octet-stream")]
     [EndpointName("Schedule_DownloadProjectMilestoneImportTemplate")]
-    public Task<IActionResult> DownloadImportTemplate(CancellationToken cancellationToken) => ImportTemplateAsync(imports, ImportRegisterCodes.ProjectMilestone, cancellationToken);
+    public Task<IActionResult> DownloadImportTemplate([FromQuery] string? language, CancellationToken cancellationToken) =>
+        ImportTemplateAsync(imports, ImportRegisterCodes.ProjectMilestone, language, cancellationToken);
 
     /// <summary>Validates the workbook in part <c>file</c>, or with <c>commit=true</c> imports it, all rows or none. Each row is decided on its own project, as the form's would be.</summary>
     [HttpPost("imports")]

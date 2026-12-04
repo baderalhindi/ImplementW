@@ -29,7 +29,7 @@ public sealed class ProjectKpiImportTests(FinancialKpiTestHost host)
             [$"{run}-2", formalId, code, "2026-02-01", "2026-02-28", "MISSING", null, today, null, "en"]);
 
         using HttpResponseMessage template = await client.TemplateAsync(Collection, sessions.ProjectManager);
-        Assert.Equal(Header, ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(ImportApi.TemplateHeader(Header), ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
         using HttpResponseMessage response = await client.UploadAsync(Collection, sessions.ProjectManager, workbook, commit: true);
 
         JsonObject report = await response.ReadObjectAsync();

@@ -156,7 +156,10 @@ internal sealed class RiskLifecycleService(
             AdministrationResult<OriginatedIssue> raised = await issues.RaiseIssueAsync(
                 new RiskIssueCommand(
                     callerId, step.Project.Id, riskId, draft.Title ?? step.Risk.Title, draft.Description ?? step.Risk.Description, draft.CategoryItemId, draft.PriorityItemId,
-                    [.. impacts.Select(i => new RiskIssueImpact(i.ImpactDimensionItemId, i.ImpactLevel))], step.Now),
+                    [.. impacts.Select(i => new RiskIssueImpact(i.ImpactDimensionItemId, i.ImpactLevel))], step.Now,
+                    // A title or description given for the issue replaces the risk's, and with it the risk's English version.
+                    draft.Title is null ? step.Risk.TitleEn : null,
+                    draft.Description is null ? step.Risk.DescriptionEn : null),
                 ct).ConfigureAwait(false);
             if (!raised.Succeeded)
             {

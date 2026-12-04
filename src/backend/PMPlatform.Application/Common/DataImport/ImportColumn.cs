@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PMPlatform.Application.Common.Validation;
+using PMPlatform.Domain.Common;
 
 namespace PMPlatform.Application.Common.DataImport;
 
@@ -49,6 +50,31 @@ public sealed record ImportColumn(string Key, ImportValueKind Kind, bool Require
 
     /// <summary>For a text column of one language of a bilingual name, that language (13 Nov 2026 review).</summary>
     public TextScript? Script { get; init; }
+
+    /// <summary>
+    /// The template a column belongs to (4 Dec 2026): a column of one language is in that language's template only, and required only in a
+    /// file of that language. Null for a column of both.
+    /// </summary>
+    public Language? Language { get; init; }
+
+    /// <summary>False for a column still read when a file has it, but no longer offered by a template.</summary>
+    public bool InTemplate { get; init; } = true;
+
+    /// <summary>The column as a file in <paramref name="language"/> reads it: one of the other language is never required.</summary>
+    public ImportColumn In(Language language) => Language is { } only && only != language ? this with { Required = false } : this;
+
+    /// <summary>
+    /// The language of a file with <paramref name="headers"/>: English when it has a column of the English template and none of the Arabic
+    /// one; else Arabic.
+    /// </summary>
+    public static Language LanguageOf(IReadOnlyList<ImportColumn> columns, IEnumerable<string> headers)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        HashSet<string> present = new(headers.Select(h => h.Trim()), StringComparer.OrdinalIgnoreCase);
+        bool english = columns.Any(c => c.Language == Domain.Common.Language.En && present.Contains(c.Key));
+        bool arabic = columns.Any(c => c.Language == Domain.Common.Language.Ar && present.Contains(c.Key));
+        return english && !arabic ? Domain.Common.Language.En : Domain.Common.Language.Ar;
+    }
 
     /// <summary>The values a <see cref="ImportValueKind.Choice"/> column accepts, as the template lists them.</summary>
     public IReadOnlyList<string> Choices { get; init; } = [];

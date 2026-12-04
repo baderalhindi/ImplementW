@@ -18,14 +18,17 @@ public sealed record ProjectTaskRequest(
     Guid? AssigneeUserId,
     Guid? PriorityItemId,
     DateOnly? PlannedStartDate,
-    DateOnly? PlannedFinishDate)
+    DateOnly? PlannedFinishDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null)
 {
     internal List<FieldError> Validate(out ProjectTaskChanges? changes)
     {
         List<FieldError> errors = [];
         (NarrativeText? title, NarrativeText? description) = ValidateInputs(errors);
+        (string? titleEn, string? descriptionEn) = EnglishInputs.Validate(TitleEn, DescriptionEn, errors);
         changes = errors.Count == 0
-            ? new ProjectTaskChanges(ScheduleActivityId, title!, description, AssigneeUserId, PriorityItemId, PlannedStartDate!.Value, PlannedFinishDate!.Value)
+            ? new ProjectTaskChanges(ScheduleActivityId, title!, description, AssigneeUserId, PriorityItemId, PlannedStartDate!.Value, PlannedFinishDate!.Value, titleEn, descriptionEn)
             : null;
         return errors;
     }
@@ -67,7 +70,9 @@ public sealed record ProjectTaskCreateRequest(
     Guid? AssigneeUserId,
     Guid? PriorityItemId,
     DateOnly? PlannedStartDate,
-    DateOnly? PlannedFinishDate)
+    DateOnly? PlannedFinishDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null)
 {
     internal List<FieldError> Validate(out ProjectTaskDraft? draft)
     {
@@ -75,8 +80,11 @@ public sealed record ProjectTaskCreateRequest(
         RequestValidation.RequireId(ProjectId, "projectId", errors);
         (NarrativeText? title, NarrativeText? description) =
             new ProjectTaskRequest(ScheduleActivityId, Title, Description, AssigneeUserId, PriorityItemId, PlannedStartDate, PlannedFinishDate).ValidateInputs(errors);
+        (string? titleEn, string? descriptionEn) = EnglishInputs.Validate(TitleEn, DescriptionEn, errors);
         draft = errors.Count == 0
-            ? new ProjectTaskDraft(ProjectId!.Value, ParentTaskId, ScheduleActivityId, title!, description, AssigneeUserId, PriorityItemId, PlannedStartDate!.Value, PlannedFinishDate!.Value)
+            ? new ProjectTaskDraft(
+                ProjectId!.Value, ParentTaskId, ScheduleActivityId, title!, description, AssigneeUserId, PriorityItemId, PlannedStartDate!.Value, PlannedFinishDate!.Value,
+                titleEn, descriptionEn)
             : null;
         return errors;
     }

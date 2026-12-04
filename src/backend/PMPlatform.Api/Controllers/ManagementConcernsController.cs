@@ -29,7 +29,8 @@ public sealed class ManagementConcernsController(IManagementConcernService conce
     [RequirePermission(PermissionCatalogue.ConcernRaise)]
     [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/octet-stream")]
     [EndpointName("ManagementConcern_DownloadManagementConcernImportTemplate")]
-    public Task<IActionResult> DownloadImportTemplate(CancellationToken cancellationToken) => ImportTemplateAsync(imports, ImportRegisterCodes.ManagementConcern, cancellationToken);
+    public Task<IActionResult> DownloadImportTemplate([FromQuery] string? language, CancellationToken cancellationToken) =>
+        ImportTemplateAsync(imports, ImportRegisterCodes.ManagementConcern, language, cancellationToken);
 
     /// <summary>Validates the workbook in part <c>file</c>, or with <c>commit=true</c> imports it, all rows or none. Each row is decided on its own project, as the form's would be.</summary>
     [HttpPost("imports")]

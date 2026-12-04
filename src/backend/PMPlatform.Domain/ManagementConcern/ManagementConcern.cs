@@ -17,6 +17,11 @@ public sealed class ManagementConcern : AuditedEntity, IDeletable
 
     public required NarrativeText Description { get; set; }
 
+    /// <summary>The English title and description (4 Dec 2026), optional: a screen in English shows them, else the title and description.</summary>
+    public string? TitleEn { get; set; }
+
+    public string? DescriptionEn { get; set; }
+
     /// <summary>A CONCERN_CATEGORY master data item.</summary>
     public Guid CategoryItemId { get; set; }
 

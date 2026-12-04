@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Xml;
 using PMPlatform.Application.Common.DataImport;
+using PMPlatform.Domain.Common;
 using PMPlatform.Infrastructure.Reports.Rendering;
 using static PMPlatform.Infrastructure.Spreadsheets.SpreadsheetXml;
 
@@ -19,6 +20,8 @@ internal sealed class XlsxImportWorkbook : IImportWorkbook
     public const string DataSheet = "Data";
     private const string ColumnsSheet = "Columns";
     private const string ReferenceSheet = "Reference values";
+    private const string ColumnsSheetAr = "الأعمدة";
+    private const string ReferenceSheetAr = "القيم المرجعية";
 
     /// <summary>The most a single part may decompress to; far above a 5,000-row sheet, far below a decompression bomb.</summary>
     private const long MaxPartBytes = 64L * 1024 * 1024;
@@ -35,8 +38,10 @@ internal sealed class XlsxImportWorkbook : IImportWorkbook
     private const int StyleWrapped = 4;
     private const int StyleQuoted = 5;
 
-    private static readonly string[] ColumnsHeader = ["Column", "Required", "Type", "Max length", "Allowed values", "Description", "الوصف"];
-    private static readonly string[] ReferenceHeader = ["Column", "Code", "الاسم", "Name"];
+    private static readonly string[] ColumnsHeader = ["Column", "Required", "Type", "Max length", "Allowed values", "Description"];
+    private static readonly string[] ColumnsHeaderAr = ["العمود", "إلزامي", "النوع", "أقصى طول", "القيم المسموحة", "الوصف"];
+    private static readonly string[] ReferenceHeader = ["Column", "Code", "Name"];
+    private static readonly string[] ReferenceHeaderAr = ["العمود", "الرمز", "الاسم"];
 
     private static readonly XmlReaderSettings ReaderSettings = new()
     {
@@ -80,33 +85,39 @@ internal sealed class XlsxImportWorkbook : IImportWorkbook
         }
     }
 
-    public byte[] WriteTemplate(IReadOnlyList<ImportColumn> columns, IReadOnlyDictionary<string, IReadOnlyList<ImportReferenceValue>> referenceValues)
+    public byte[] WriteTemplate(
+        IReadOnlyList<ImportColumn> columns, IReadOnlyDictionary<string, IReadOnlyList<ImportReferenceValue>> referenceValues, Language language)
     {
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(referenceValues);
 
+        bool arabic = language == Language.Ar;
+        string referenceSheet = arabic ? ReferenceSheetAr : ReferenceSheet;
         List<List<Cell>> data = [[.. columns.Select(c => new Cell(c.Key, c.Required ? StyleRequiredHeader : StyleHeader))]];
         List<List<Cell>> described =
         [
-            [.. ColumnsHeader.Select(h => new Cell(h, StyleHeader))],
+            [.. (arabic ? ColumnsHeaderAr : ColumnsHeader).Select(h => new Cell(h, StyleHeader))],
             .. columns.Select(c => new List<Cell>
             {
                 Text(c.Key),
-                Text(c.Required ? "Yes / نعم" : "No / لا"),
-                Text(TypeOf(c.Kind)),
+                Text(arabic ? (c.Required ? "نعم" : "لا") : (c.Required ? "Yes" : "No")),
+                Text(TypeOf(c.Kind, arabic)),
                 Text(c.Kind is ImportValueKind.Text or ImportValueKind.Code or ImportValueKind.Email ? c.MaxLength.ToString(CultureInfo.InvariantCulture) : string.Empty),
-                Text(c.Choices.Count > 0 ? string.Join(", ", c.Choices) : referenceValues.ContainsKey(c.Key) ? $"See the \"{ReferenceSheet}\" sheet" : string.Empty),
-                Text(c.DescriptionEn, StyleWrapped),
-                Text(c.DescriptionAr, StyleWrapped),
+                Text(c.Choices.Count > 0 ? string.Join(", ", c.Choices)
+                    : referenceValues.ContainsKey(c.Key) ? (arabic ? $"انظر ورقة «{referenceSheet}»" : $"See the \"{referenceSheet}\" sheet") : string.Empty),
+                Text(arabic ? c.DescriptionAr : c.DescriptionEn, StyleWrapped),
             }),
         ];
         List<List<Cell>> references =
         [
-            [.. ReferenceHeader.Select(h => new Cell(h, StyleHeader))],
+            [.. (arabic ? ReferenceHeaderAr : ReferenceHeader).Select(h => new Cell(h, StyleHeader))],
             .. referenceValues.OrderBy(r => columns.ToList().FindIndex(c => c.Key == r.Key))
-                .SelectMany(r => r.Value.Select(v => new List<Cell> { Text(r.Key), Text(v.Code), Text(v.NameAr), Text(v.NameEn) })),
+                .SelectMany(r => r.Value.Select(v => new List<Cell> { Text(r.Key), Text(v.Code), Text(arabic || string.IsNullOrWhiteSpace(v.NameEn) ? v.NameAr : v.NameEn) })),
         ];
-        string[] sheets = references.Count > 1 ? [DataSheet, ColumnsSheet, ReferenceSheet] : [DataSheet, ColumnsSheet];
+        // The data sheet keeps its name in both templates: a workbook is read from the sheet named so.
+        string[] sheets = references.Count > 1
+            ? [DataSheet, arabic ? ColumnsSheetAr : ColumnsSheet, referenceSheet]
+            : [DataSheet, arabic ? ColumnsSheetAr : ColumnsSheet];
 
         using MemoryStream buffer = new();
         using (ZipArchive zip = new(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -116,18 +127,18 @@ internal sealed class XlsxImportWorkbook : IImportWorkbook
             Part(zip, "xl/workbook.xml", Workbook(sheets));
             Part(zip, "xl/_rels/workbook.xml.rels", WorkbookRelationships(sheets.Length));
             Part(zip, "xl/styles.xml", Styles());
-            Part(zip, "xl/worksheets/sheet1.xml", Sheet(data, freezeHeader: true, bodyStyle: StyleText, Validations(columns)));
-            Part(zip, "xl/worksheets/sheet2.xml", Sheet(described, freezeHeader: true, bodyStyle: 0, string.Empty));
+            Part(zip, "xl/worksheets/sheet1.xml", Sheet(data, freezeHeader: true, bodyStyle: StyleText, Validations(columns), arabic));
+            Part(zip, "xl/worksheets/sheet2.xml", Sheet(described, freezeHeader: true, bodyStyle: 0, string.Empty, arabic));
             if (sheets.Length == 3)
             {
-                Part(zip, "xl/worksheets/sheet3.xml", Sheet(references, freezeHeader: true, bodyStyle: 0, string.Empty));
+                Part(zip, "xl/worksheets/sheet3.xml", Sheet(references, freezeHeader: true, bodyStyle: 0, string.Empty, arabic));
             }
         }
 
         return buffer.ToArray();
     }
 
-    private static string TypeOf(ImportValueKind kind) => kind switch
+    private static string TypeOf(ImportValueKind kind, bool arabic) => arabic ? TypeOfAr(kind) : kind switch
     {
         ImportValueKind.Text => "Text",
         ImportValueKind.Code => "Code: A–Z, 0–9, - and _",
@@ -139,6 +150,21 @@ internal sealed class XlsxImportWorkbook : IImportWorkbook
         ImportValueKind.Boolean => "TRUE or FALSE",
         ImportValueKind.Choice => "One of the allowed values",
         ImportValueKind.Money => "Amount in SAR, up to 2 decimal places",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown import value kind."),
+    };
+
+    private static string TypeOfAr(ImportValueKind kind) => kind switch
+    {
+        ImportValueKind.Text => "نص",
+        ImportValueKind.Code => "رمز: A–Z و0–9 و- و_",
+        ImportValueKind.Email => "بريد إلكتروني",
+        ImportValueKind.PhoneNumber => "رقم جوال بصيغة E.164 (+9665…)",
+        ImportValueKind.Date => "تاريخ بصيغة yyyy-mm-dd",
+        ImportValueKind.Number => "رقم",
+        ImportValueKind.WholeNumber => "عدد صحيح",
+        ImportValueKind.Boolean => "TRUE أو FALSE",
+        ImportValueKind.Choice => "إحدى القيم المسموحة",
+        ImportValueKind.Money => "مبلغ بالريال، حتى منزلتين عشريتين",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown import value kind."),
     };
 
@@ -165,9 +191,10 @@ internal sealed class XlsxImportWorkbook : IImportWorkbook
         return neutralized ? new Cell(value[1..], StyleQuoted) : new Cell(value, style);
     }
 
-    private static string Sheet(List<List<Cell>> rows, bool freezeHeader, int bodyStyle, string validations)
+    private static string Sheet(List<List<Cell>> rows, bool freezeHeader, int bodyStyle, string validations, bool rightToLeft)
     {
-        StringBuilder xml = new($"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="{Main}"><sheetViews><sheetView workbookViewId="0">""");
+        string direction = rightToLeft ? " rightToLeft=\"1\"" : string.Empty;
+        StringBuilder xml = new($"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="{Main}"><sheetViews><sheetView{direction} workbookViewId="0">""");
         if (freezeHeader)
         {
             xml.Append("""<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>""");

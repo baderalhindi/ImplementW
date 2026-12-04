@@ -1,5 +1,6 @@
 using PMPlatform.Application.Common.Authorization;
 using PMPlatform.Application.Common.DataImport;
+using PMPlatform.Application.Common.Validation;
 using PMPlatform.Application.Features.IdentityAccess.Contracts.Administration;
 using PMPlatform.Application.Features.MasterDataConfig.Contracts.Resolution;
 using PMPlatform.Domain.Common;
@@ -25,20 +26,53 @@ public sealed class ProjectImportScope(IProjectFactsReader projects, IAuthorizat
         MaxLength = 50,
     };
 
-    /// <summary>The language a row's narrative cells are written in.</summary>
+    /// <summary>
+    /// The language a row's narrative cells are written in. Since the Arabic and English templates (4 Dec 2026) a file's language is its
+    /// template's, so no template offers it; a file that still has it is read as before.
+    /// </summary>
     public static ImportColumn Language { get; } = new(
-        LanguageColumn, ImportValueKind.Choice, Required: true,
+        LanguageColumn, ImportValueKind.Choice, Required: false,
         "The language the row's text is written in: ar or en.", "لغة نص الصف: ar أو en.")
     {
         Choices = ["ar", "en"],
+        InTemplate = false,
     };
 
-    /// <summary>The cell as narrative text in the row's language; null when the cell is empty.</summary>
+    /// <summary>The cell as narrative text in the row's language, else the file's; null when the cell is empty.</summary>
     public static NarrativeText? Narrative(ImportRecord record, string column)
     {
         ArgumentNullException.ThrowIfNull(record);
-        return record.Text(column) is { } text ? new NarrativeText(text, LanguageCode.Parse(record.Text(LanguageColumn)!)) : null;
+        return record.Text(column) is { } text
+            ? new NarrativeText(text, record.Text(LanguageColumn) is { } code ? LanguageCode.Parse(code) : record.Language)
+            : null;
     }
+
+    /// <summary>
+    /// A text of the row in each language (4 Dec 2026): from its Arabic template's column, kept in the language it was written in, and from its
+    /// English template's column, the English version. A row of the English template only is held in English.
+    /// </summary>
+    public static (NarrativeText? Text, string? En) Texts(ImportRecord record, string column, string englishColumn)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        string? english = record.Text(englishColumn);
+        NarrativeText? text = Narrative(record, column) ?? (english is null ? null : new NarrativeText(english, Domain.Common.Language.En));
+        return (text, english);
+    }
+
+    /// <summary>A text column of the Arabic template and its English template's column, <c>…_en</c>, each required in its own template.</summary>
+    public static (ImportColumn Arabic, ImportColumn English) TextColumns(
+        string key, bool required, string descriptionEn, string descriptionAr, int maxLength = 2000) =>
+        (Arabic: new ImportColumn(key, ImportValueKind.Text, required, descriptionEn, descriptionAr)
+        {
+            MaxLength = maxLength,
+            Language = Domain.Common.Language.Ar,
+        },
+        English: new ImportColumn($"{key}_en", ImportValueKind.Text, required, descriptionEn, descriptionAr)
+        {
+            MaxLength = maxLength,
+            Language = Domain.Common.Language.En,
+            Script = TextScript.English,
+        });
 
     /// <summary>The published catalogue item the cell names; an unknown code is an issue on its column. Null also when the cell is empty.</summary>
     public async Task<Guid?> ItemAsync(string catalogueCode, ImportRecord record, string column, List<ImportCellIssue> issues, CancellationToken cancellationToken)

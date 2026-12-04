@@ -1,3 +1,5 @@
+using PMPlatform.Domain.Common;
+
 namespace PMPlatform.Application.Common.DataImport;
 
 /// <summary>The XLSX side of an import: the template a register hands out, and the rows of a workbook handed back.</summary>
@@ -9,8 +11,12 @@ public interface IImportWorkbook
     /// </summary>
     public ImportSheet? Read(Stream content, int rowLimit);
 
-    /// <summary>A workbook with the register's headers on its Data sheet, the Columns sheet describing each, and the Reference values sheet.</summary>
-    public byte[] WriteTemplate(IReadOnlyList<ImportColumn> columns, IReadOnlyDictionary<string, IReadOnlyList<ImportReferenceValue>> referenceValues);
+    /// <summary>
+    /// A workbook with the register's headers on its Data sheet, the Columns sheet describing each, and the Reference values sheet, all in
+    /// <paramref name="language"/>: the Arabic template is filled in Arabic, the English one in English (4 Dec 2026).
+    /// </summary>
+    public byte[] WriteTemplate(
+        IReadOnlyList<ImportColumn> columns, IReadOnlyDictionary<string, IReadOnlyList<ImportReferenceValue>> referenceValues, Language language);
 }
 
 /// <summary>A worksheet as text: the first row is the header. Rows with no value at all are left out.</summary>

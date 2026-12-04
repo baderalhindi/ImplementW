@@ -22,7 +22,7 @@ public sealed class ProjectMilestoneImportTests(MilestoneTestHost host)
         string run = Guid.NewGuid().ToString("N")[..10];
 
         using HttpResponseMessage template = await client.TemplateAsync(Collection, manager);
-        Assert.Equal(Header, ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(ImportApi.TemplateHeader(Header), ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
         using HttpResponseMessage refused = await client.UploadAsync(Collection, manager, ImportApi.Workbook(Header,
             [$"{run}-0", formalId, "Handover", "en", "NO_SUCH", "2026-06-01", null, null]), commit: true);
         Assert.Equal(["2 milestone_category_code REFERENCE_NOT_FOUND"], ImportApi.IssuesOf(await refused.ReadObjectAsync()));

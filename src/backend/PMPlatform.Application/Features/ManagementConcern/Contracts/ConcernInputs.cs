@@ -15,11 +15,19 @@ public sealed record ConcernDraft(
     Guid CategoryItemId,
     Guid PriorityItemId,
     IReadOnlyList<ConcernImpactInput> Impacts,
-    DateOnly? TargetResolutionDate);
+    DateOnly? TargetResolutionDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null);
 
 /// <summary>A concern's own fields, as a whole (R-5). Its type, project, status and severity change only through the commands.</summary>
 public sealed record ConcernChanges(
-    NarrativeText Title, NarrativeText Description, Guid CategoryItemId, Guid PriorityItemId, DateOnly? TargetResolutionDate);
+    NarrativeText Title,
+    NarrativeText Description,
+    Guid CategoryItemId,
+    Guid PriorityItemId,
+    DateOnly? TargetResolutionDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null);
 
 public sealed record ConcernImpactInput(Guid ImpactDimensionItemId, short ImpactLevel, NarrativeText? Rationale);
 

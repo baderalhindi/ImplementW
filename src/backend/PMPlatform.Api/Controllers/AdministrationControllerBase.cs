@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using PMPlatform.Api.Errors;
+using PMPlatform.Api.Models.IdentityAccess;
 using PMPlatform.Api.Models.DocumentManagement;
 using PMPlatform.Application.Common.DataImport;
 using PMPlatform.Application.Common.Validation;
@@ -10,6 +11,7 @@ using PMPlatform.Application.Features.Reports.Contracts;
 using PMPlatform.Application.Features.IdentityAccess.Contracts;
 using PMPlatform.Application.Features.IdentityAccess.Contracts.Administration;
 using PMPlatform.Application.Features.Project.Contracts;
+using PMPlatform.Domain.Common;
 
 namespace PMPlatform.Api.Controllers;
 
@@ -102,13 +104,24 @@ public abstract class AdministrationControllerBase : ControllerBase
     private protected IActionResult Attachment(AdministrationResult<ProjectImportFile> result) =>
         result.Succeeded ? Attachment(new MemoryStream(result.Value.Content), result.Value.FileName) : Failure(result.Error);
 
-    /// <summary>TASK-102: the register's migration workbook template, as an attachment (R-8).</summary>
-    private protected async Task<IActionResult> ImportTemplateAsync(IDataImportService imports, string registerCode, CancellationToken cancellationToken)
+    /// <summary>
+    /// TASK-102: the register's migration workbook template, as an attachment (R-8): in Arabic, or with <c>language=en</c> in English, to be
+    /// filled in that language (4 Dec 2026).
+    /// </summary>
+    private protected async Task<IActionResult> ImportTemplateAsync(IDataImportService imports, string registerCode, string? language, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(imports);
-        DataImportResult<byte[]> template = await imports.TemplateAsync(CallerId, registerCode, cancellationToken);
+        List<FieldError> errors = [];
+        Language chosen = RequestValidation.Language(language, "language", Language.Ar, errors);
+        if (errors.Count > 0)
+        {
+            return ValidationFailed(errors);
+        }
+
+        DataImportResult<byte[]> template = await imports.TemplateAsync(CallerId, registerCode, chosen, cancellationToken);
+        string suffix = chosen == Language.En ? "-en" : string.Empty;
         return template.Value is { } content
-            ? Attachment(new MemoryStream(content), $"{registerCode.ToLowerInvariant()}-import-template.xlsx")
+            ? Attachment(new MemoryStream(content), $"{registerCode.ToLowerInvariant()}-import-template{suffix}.xlsx")
             : ImportRefused(template.Refusal);
     }
 

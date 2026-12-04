@@ -6,7 +6,8 @@ namespace PMPlatform.Application.Common.DataImport;
 /// One worksheet row whose every cell has the shape its column requires, typed: a register reads it without parsing. An empty cell
 /// reads as null; a required column is never null.
 /// </summary>
-public sealed class ImportRecord(int rowNumber, string legacyId, IReadOnlyDictionary<string, object> values, Guid? projectId = null)
+public sealed class ImportRecord(
+    int rowNumber, string legacyId, IReadOnlyDictionary<string, object> values, Guid? projectId = null, Language language = Language.Ar)
 {
     /// <summary>The worksheet row, 1-based, as the spreadsheet numbers it.</summary>
     public int RowNumber { get; } = rowNumber;
@@ -16,11 +17,14 @@ public sealed class ImportRecord(int rowNumber, string legacyId, IReadOnlyDictio
     /// <summary>The project <see cref="IImportRegister.ScopeAsync"/> placed the row in; null for a platform register's row.</summary>
     public Guid? ProjectId { get; } = projectId;
 
+    /// <summary>The language of the file the row is in (4 Dec 2026): the template it was filled in.</summary>
+    public Language Language { get; } = language;
+
     /// <summary>The same row, placed in <paramref name="scope"/>.</summary>
     public ImportRecord In(ImportRowScope scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        return new ImportRecord(RowNumber, LegacyId, values, scope.ProjectId);
+        return new ImportRecord(RowNumber, LegacyId, values, scope.ProjectId, Language);
     }
 
     public string? Text(string key) => values.TryGetValue(key, out object? value) ? (string)value : null;

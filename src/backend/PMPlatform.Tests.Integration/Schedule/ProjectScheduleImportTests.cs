@@ -25,7 +25,7 @@ public sealed class ProjectScheduleImportTests(ScheduleTestHost host)
             [$"{run}-2", formalId, "1.1", "1", "Survey", "en", "2026-02-01", "5", null]);
 
         using HttpResponseMessage template = await client.TemplateAsync(Collection, manager);
-        Assert.Equal(Header, ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
+        Assert.Equal(ImportApi.TemplateHeader(Header), ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
         using HttpResponseMessage response = await client.UploadAsync(Collection, manager, workbook, commit: true);
 
         JsonObject report = await response.ReadObjectAsync();

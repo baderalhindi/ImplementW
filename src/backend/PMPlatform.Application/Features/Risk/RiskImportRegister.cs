@@ -5,6 +5,7 @@ using PMPlatform.Application.Features.IdentityAccess.Contracts.Administration;
 using PMPlatform.Application.Features.Project.Contracts;
 using PMPlatform.Application.Features.MasterDataConfig.Contracts;
 using PMPlatform.Application.Features.Risk.Contracts;
+using PMPlatform.Domain.Common;
 
 namespace PMPlatform.Application.Features.Risk;
 
@@ -24,7 +25,14 @@ internal sealed class RiskImportRegister(IRiskService risks, ProjectImportScope 
         ["ownerUserId"] = OwnerColumn,
         ["title.text"] = TitleColumn,
         ["description.text"] = DescriptionColumn,
+        ["titleEn"] = TitleColumn + "_en",
+        ["descriptionEn"] = DescriptionColumn + "_en",
     };
+
+    private static readonly (ImportColumn Arabic, ImportColumn English) Title = ProjectImportScope.TextColumns(TitleColumn, true, "The risk's title.", "عنوان الخطر.");
+
+    private static readonly (ImportColumn Arabic, ImportColumn English) Description =
+        ProjectImportScope.TextColumns(DescriptionColumn, true, "The risk's description.", "وصف الخطر.");
 
     public string Code => ImportRegisterCodes.Risk;
 
@@ -35,8 +43,10 @@ internal sealed class RiskImportRegister(IRiskService risks, ProjectImportScope 
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
         ProjectImportScope.Column,
-        new(TitleColumn, ImportValueKind.Text, Required: true, "The risk's title.", "عنوان الخطر.") { MaxLength = 2000 },
-        new(DescriptionColumn, ImportValueKind.Text, Required: true, "The risk's description.", "وصف الخطر.") { MaxLength = 2000 },
+        Title.Arabic,
+        Title.English,
+        Description.Arabic,
+        Description.English,
         ProjectImportScope.Language,
         new(CategoryColumn, ImportValueKind.Code, Required: true, "The risk category's code.", "رمز فئة الخطر."),
         new(OwnerColumn, ImportValueKind.Text, Required: false, "The risk owner's username.", "اسم مستخدم مالك الخطر.") { MaxLength = 100 },
@@ -75,14 +85,11 @@ internal sealed class RiskImportRegister(IRiskService risks, ProjectImportScope 
             return ImportRowResult.Rejected(issues);
         }
 
+        // The title and description of the file's language are required, so each has a text.
+        (NarrativeText? title, string? titleEn) = ProjectImportScope.Texts(record, TitleColumn, Title.English.Key);
+        (NarrativeText? description, string? descriptionEn) = ProjectImportScope.Texts(record, DescriptionColumn, Description.English.Key);
         RiskDraft draft = new(
-            record.ProjectId!.Value,
-            ProjectImportScope.Narrative(record, TitleColumn)!,
-            ProjectImportScope.Narrative(record, DescriptionColumn)!,
-            category!.Value,
-            owner,
-            record.Date(IdentifiedColumn)!.Value,
-            record.Date(ReviewColumn));
+            record.ProjectId!.Value, title!, description!, category!.Value, owner, record.Date(IdentifiedColumn)!.Value, record.Date(ReviewColumn), titleEn, descriptionEn);
         AdministrationResult<Versioned<RiskDetail>> created = await risks.RegisterRiskAsync(context.ActorId, draft, cancellationToken).ConfigureAwait(false);
         return created.Succeeded ? ImportRowResult.Created(created.Value.Value.Id) : AdministrationImportIssues.Rejected(created.Error, ColumnOfField);
     }

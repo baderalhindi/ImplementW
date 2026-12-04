@@ -120,6 +120,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "IdentityAccess_DownloadRoleAssignmentImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4294,6 +4303,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the department codes a parent may name.",
         "operationId": "IdentityAccess_DownloadDepartmentImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -5663,6 +5681,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "IdentityAccess_DownloadExternalEntityImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -8236,6 +8263,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "MasterDataConfig_DownloadKpiDefinitionImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -8461,6 +8497,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "FinancialKpi_DownloadKpiMeasurementImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -9023,6 +9068,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "ManagementConcern_DownloadManagementConcernImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -9766,6 +9820,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "MasterDataConfig_DownloadMasterDataItemImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -14265,6 +14328,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "Schedule_DownloadProjectMilestoneImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -14853,6 +14925,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "Project_DownloadProjectImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -15494,6 +15575,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "ProjectTask_DownloadProjectTaskImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -17096,6 +17186,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "Risk_DownloadRiskImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -18510,6 +18609,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "Schedule_DownloadScheduleActivityImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -21098,6 +21206,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "IdentityAccess_DownloadUserImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -25552,6 +25669,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A new issue or challenge of the project, OPEN, with the fields ConcernRequest describes and, optionally, its impacts on\nthe shared scale. A severity is never sent: the server computes it from the impacts, and ignores one a client adds."
@@ -25743,6 +25872,19 @@
           "updatedBy": {
             "type": "string",
             "format": "uuid"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English title and description (4 Dec 2026); a screen in English shows them, else the title and description."
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "An issue or a challenge. Guid? ConcernDetail.SeverityItemId is computed by the server from IReadOnlyList&lt;ConcernImpactDetail&gt; ConcernDetail.Impacts under the rule of\nGuid? ConcernDetail.SeverityConfigurationVersionId, and is null until the concern is assessed; Guid ConcernDetail.PriorityItemId is chosen by\npeople. ConcernEscalationDetail? ConcernDetail.OpenEscalation is the concern's OPEN escalation, if it has one: an overlay that never changes its status."
@@ -26075,6 +26217,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A concern's own fields, as a whole (R-5): title, description, category, priority and target resolution date. Its type, status and\nseverity change only through the commands; a severity sent here is an unknown property, and ignored."
@@ -44727,6 +44881,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A new task of the project, or a subtask of `parentTaskId`, with the inputs ProjectTaskRequest describes."
@@ -44907,6 +45073,19 @@
           "updatedBy": {
             "type": "string",
             "format": "uuid"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English title and description (4 Dec 2026); a screen in English shows them, else the title and description."
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A task or subtask. decimal? ProjectTaskDetail.ActualPercentComplete is the figure its owner entered (a leaf's only);\ndecimal ProjectTaskDetail.PercentComplete is the task's progress as ADR-009 rolls it up: a leaf's own, a parent's the planned-duration\nweighted mean of its live subtasks, 100 once COMPLETED. int ProjectTaskDetail.SubtaskCount counts the live subtasks."
@@ -45019,6 +45198,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A task's plan and assignment, as a whole (R-5): the schedule activity it executes against, its title and description, its\nowner and priority, and its planned dates. The planned duration is derived from the dates, never sent; status, actual dates\nand percentages change only through the commands. An unknown property is ignored."
@@ -48142,6 +48333,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A new risk of the project, IDENTIFIED, with the fields RiskRequest describes. A rating is never sent: it comes from an assessment."
@@ -48296,6 +48499,19 @@
             "items": {
               "$ref": "#/components/schemas/RiskOpenTreatmentAction"
             }
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English title and description (4 Dec 2026); a screen in English shows them, else the title and description."
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A risk register entry. RiskAssessmentSummary? RiskDetail.CurrentAssessment is its latest assessment, whose rating was fixed by the matrix version\nthat assessment pinned; null while the risk was never assessed. DateOnly? RiskDetail.AcceptedUntil is the expiry of its ACTIVE\nacceptance, if it has one. IReadOnlyList&lt;Guid&gt; RiskDetail.MaterialisedIssueIds are the issues WF-07 raised from it (edge 15), each holding the\nrisk as its `originating_risk_id`: the risk side of the linkage. IReadOnlyList&lt;RiskOpenTreatmentAction&gt; RiskDetail.OpenTreatmentActions are its PLANNED and\nIN_PROGRESS treatment actions, oldest first: the register's corrective action column (the 27 Oct 2026 review)."
@@ -48660,6 +48876,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A risk's register fields, as a whole (R-5): title, description, category, owner, the day it was identified and its next review.\nStatus, rating and closure change only through the commands. An unknown property is ignored."
