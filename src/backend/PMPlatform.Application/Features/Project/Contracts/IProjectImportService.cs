@@ -61,7 +61,8 @@ public interface IProjectImportValueRequestService
 {
     /// <summary>Asks for the value; an OPEN request for the same name is answered instead of a second one.</summary>
     public Task<AdministrationResult<ProjectImportValueRequestDetail>> RequestAsync(
-        Guid callerId, ProjectImportDimension dimension, string sourceText, CancellationToken cancellationToken);
+        Guid callerId, ProjectImportDimension dimension, string sourceText, ProjectImportRequestedPerson? person, IReadOnlyCollection<Guid> departmentIds,
+        CancellationToken cancellationToken);
 
     public Task<AdministrationResult<ProjectImportValueRequestPage>> ListAsync(
         Guid callerId, ProjectImportValueRequestStatus? status, PageRequest page, CancellationToken cancellationToken);

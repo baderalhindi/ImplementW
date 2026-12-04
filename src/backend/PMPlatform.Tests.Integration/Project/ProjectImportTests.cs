@@ -255,6 +255,57 @@ public sealed class ProjectImportTests(ProjectTestHost host)
     }
 
     [Fact]
+    public async Task AnUnknownProjectManagerIsAskedForWithTheirDetailsAndDepartments()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        Sessions sessions = await client.SignInAsync();
+        string name = $"أ. مدير جديد {Guid.NewGuid():N}"[..24];
+        string?[] row = await RowAsync($"AHP-{Guid.NewGuid():N}"[..20], status: "نشط");
+        row[Array.IndexOf(Keys, "project_manager")] = name;
+
+        // The preview names the departments of the rows naming them: R04 is needed over each.
+        JsonObject preview = await ValidateAsync(client, sessions.Reviewer, await WorkbookAsync([row]));
+        JsonNode unmatched = Assert.Single(preview["unmatched"]!.AsArray(), u => u!["dimension"]!.GetValue<string>() == "PROJECT_MANAGER")!;
+        Assert.Equal([ProjectTestHost.DepartmentId.ToString()], unmatched["departmentIds"]!.AsArray().Select(d => d!.GetValue<string>()));
+
+        const string Requests = "/api/v1/project-import-value-requests";
+        string person = "{\"nameEn\":\"New Manager\",\"email\":\"new.manager@ahda.test\",\"mobileNumber\":\"+966500000777\"}";
+        using HttpResponseMessage bare = await PostAsync(client, sessions.Reviewer, Requests, $"{{\"dimension\":\"PROJECT_MANAGER\",\"sourceText\":\"{name}\"}}");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, bare.StatusCode);
+        using HttpResponseMessage malformed = await PostAsync(client, sessions.Reviewer, Requests,
+            $"{{\"dimension\":\"PROJECT_MANAGER\",\"sourceText\":\"{name}\",\"person\":{{\"nameEn\":\"مدير\",\"email\":\"x\",\"mobileNumber\":\"0500\"}}}}");
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        string errors = await malformed.Content.ReadAsStringAsync();
+        Assert.Contains("person.nameEn", errors, StringComparison.Ordinal);
+        Assert.Contains("person.email", errors, StringComparison.Ordinal);
+        Assert.Contains("person.mobileNumber", errors, StringComparison.Ordinal);
+        using HttpResponseMessage notAPerson = await PostAsync(client, sessions.Reviewer, Requests,
+            $"{{\"dimension\":\"ENTITY\",\"sourceText\":\"{name}\",\"person\":{person}}}");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, notAPerson.StatusCode);
+        using HttpResponseMessage unknownDepartment = await PostAsync(client, sessions.Reviewer, Requests,
+            $"{{\"dimension\":\"PROJECT_MANAGER\",\"sourceText\":\"{name}\",\"person\":{person},\"departmentIds\":[\"{Guid.NewGuid()}\"]}}");
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, unknownDepartment.StatusCode);
+
+        using HttpResponseMessage asked = await PostAsync(client, sessions.Reviewer, Requests,
+            $"{{\"dimension\":\"PROJECT_MANAGER\",\"sourceText\":\"{name}\",\"person\":{person},\"departmentIds\":[\"{ProjectTestHost.DepartmentId}\"]}}");
+        Assert.Equal(HttpStatusCode.Created, asked.StatusCode);
+        JsonObject detail = JsonNode.Parse(await asked.Content.ReadAsStringAsync())!.AsObject();
+        Assert.Equal("R04", detail["roleCode"]!.GetValue<string>());
+        Assert.Equal("New Manager", detail["person"]!["nameEn"]!.GetValue<string>());
+        Assert.Equal("+966500000777", detail["person"]!["mobileNumber"]!.GetValue<string>());
+        Assert.Equal(ProjectTestHost.DepartmentId.ToString(), Assert.Single(detail["departmentIds"]!.AsArray())!.GetValue<string>());
+
+        // Once resolved, the account holds the contact details; the request keeps the name it asked for.
+        string administrator = (await client.SignInOrFailAsync(1)).AccessToken;
+        using HttpResponseMessage added = await PostAsync(client, administrator, $"{Requests}/{detail["id"]}/resolve", "{\"status\":\"ADDED\"}");
+        Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+        JsonObject resolved = JsonNode.Parse(await added.Content.ReadAsStringAsync())!.AsObject();
+        Assert.Equal("New Manager", resolved["person"]!["nameEn"]!.GetValue<string>());
+        Assert.Null(resolved["person"]!["email"]);
+        Assert.Null(resolved["person"]!["mobileNumber"]);
+    }
+
+    [Fact]
     public async Task ThePeriodFilterFindsTheProjectsWhosePlannedPeriodTouchesTheYear()
     {
         using HttpClient client = host.Api.CreateClient();

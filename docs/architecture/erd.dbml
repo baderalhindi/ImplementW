@@ -899,6 +899,10 @@ Table project.project_import_value_request {
   resolved_at timestamptz
   resolution_note text [note: 'Narrative, stored as entered (ADR-012)']
   resolution_note_lang char(2) [note: 'Entry language of the field: ar | en (TASK-109)']
+  person_name_en varchar(200) [note: 'A person asked for (PROJECT_MANAGER, FOLLOW_UP_OWNER only, CHECK): their name in English, as the importer gives it (4 Dec 2026)']
+  person_email varchar(200) [note: 'The person\'s email, as the importer gives it; null once the request is resolved (CHECK): the account holds it']
+  person_mobile_number varchar(20) [note: 'The person\'s mobile number, E.164 (CHECK); null once the request is resolved (CHECK)']
+  department_ids uuid[] [not null, note: 'A PROJECT_MANAGER\'s departments, from the workbook rows naming them: R04 is granted over each; empty for any other dimension (CHECK). Active departments when asked (service); no FK on an array']
   created_at timestamptz [not null, note: 'Audit column (D-2)']
   created_by uuid [not null, note: 'User.id by convention, no FK constraint (D-2)']
   updated_at timestamptz [not null, note: 'Audit column (D-2); equals created_at on APPEND_ONLY tables']

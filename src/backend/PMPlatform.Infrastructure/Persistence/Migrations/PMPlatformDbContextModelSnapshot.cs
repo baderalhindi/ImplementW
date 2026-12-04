@@ -10517,11 +10517,33 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("created_by");
 
+                    b.PrimitiveCollection<List<Guid>>("DepartmentIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid[]")
+                        .HasColumnName("department_ids")
+                        .HasDefaultValueSql("'{}'");
+
                     b.Property<string>("Dimension")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("dimension");
+
+                    b.Property<string>("PersonEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("person_email");
+
+                    b.Property<string>("PersonMobileNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("person_mobile_number");
+
+                    b.Property<string>("PersonNameEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("person_name_en");
 
                     b.Property<DateTimeOffset?>("ResolvedAt")
                         .HasColumnType("timestamp with time zone")
@@ -10581,6 +10603,12 @@ namespace PMPlatform.Infrastructure.Persistence.Migrations
 
                     b.ToTable("project_import_value_request", "project", t =>
                         {
+                            t.HasCheckConstraint("ck_project_import_value_request_person_contact_open", "status = 'OPEN' OR (person_email IS NULL AND person_mobile_number IS NULL)");
+
+                            t.HasCheckConstraint("ck_project_import_value_request_person_fields", "dimension IN ('PROJECT_MANAGER', 'FOLLOW_UP_OWNER') OR (person_name_en IS NULL AND person_email IS NULL AND person_mobile_number IS NULL AND cardinality(department_ids) = 0)");
+
+                            t.HasCheckConstraint("ck_project_import_value_request_person_mobile_number", "person_mobile_number ~ '^\\+[1-9][0-9]{1,14}$'");
+
                             t.HasCheckConstraint("ck_project_import_value_request_resolution", "(status = 'OPEN') = (resolved_at IS NULL) AND (status = 'OPEN') = (resolved_by_user_id IS NULL)");
 
                             t.HasCheckConstraint("ck_project_import_value_request_resolution_note_lang", "\"resolution_note_lang\" IN ('ar', 'en')");

@@ -151,7 +151,7 @@ internal static class ProjectImportEvaluator
             }
         }
 
-        Dictionary<(ProjectImportDimension, string), int> unmatched = [];
+        Dictionary<(ProjectImportDimension, string), UnmatchedCount> unmatched = [];
         List<ProjectImportRowPreview> previews = [];
         List<ResolvedRow> resolved = [];
         foreach (ImportSheetRow row in rows)
@@ -168,7 +168,7 @@ internal static class ProjectImportEvaluator
         int errors = previews.Count(p => p.Issues.Any(i => i.Level == ProjectImportIssueLevel.Error)) + fileIssues.Count(i => i.Level == ProjectImportIssueLevel.Error);
         List<ProjectImportUnmatchedName> names = [.. unmatched
             .OrderBy(u => u.Key.Item1).ThenBy(u => u.Key.Item2, StringComparer.Ordinal)
-            .Select(u => new ProjectImportUnmatchedName(u.Key.Item1, u.Key.Item2, u.Value, context.References.Options(u.Key.Item1)))];
+            .Select(u => new ProjectImportUnmatchedName(u.Key.Item1, u.Key.Item2, u.Value.Rows, context.References.Options(u.Key.Item1), [.. u.Value.Departments.Order()]))];
         List<ProjectImportRowPreview> ready = [.. previews.Where(p => p.Issues.All(i => i.Level != ProjectImportIssueLevel.Error))];
         ProjectImportPreview preview = new(
             sha256,
@@ -193,8 +193,25 @@ internal static class ProjectImportEvaluator
         indexOf.TryGetValue(key, out int index) && row.Cells.TryGetValue(index, out string? value) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
 
     /// <summary>One row's evaluation: its issues, as they are found, and the row it resolves to when it has no error.</summary>
+    /// <summary>How many rows name an unmatched value, and for a Project Manager the departments of those rows.</summary>
+    private sealed class UnmatchedCount
+    {
+        public int Rows { get; private set; }
+
+        public HashSet<Guid> Departments { get; } = [];
+
+        public void Add(Guid? department)
+        {
+            Rows++;
+            if (department is { } d)
+            {
+                Departments.Add(d);
+            }
+        }
+    }
+
     private sealed class RowEvaluation(
-        ImportSheetRow row, Dictionary<string, int> indexOf, Context context, Dictionary<(ProjectImportDimension, string), int> unmatched)
+        ImportSheetRow row, Dictionary<string, int> indexOf, Context context, Dictionary<(ProjectImportDimension, string), UnmatchedCount> unmatched)
     {
         private readonly List<ProjectImportIssue> _issues = [];
         private readonly List<ProjectImportChange> _changes = [];
@@ -431,6 +448,17 @@ internal static class ProjectImportEvaluator
             }
         }
 
+        private UnmatchedCount Count(ProjectImportDimension dimension, string text)
+        {
+            if (!unmatched.TryGetValue((dimension, text), out UnmatchedCount? count))
+            {
+                count = new UnmatchedCount();
+                unmatched[(dimension, text)] = count;
+            }
+
+            return count;
+        }
+
         private Guid? Manager(Guid? department)
         {
             if (Text(ProjectManager) is not { } text)
@@ -441,7 +469,7 @@ internal static class ProjectImportEvaluator
             if (context.References.Resolve(ProjectImportDimension.ProjectManager, text) is not { } value)
             {
                 Error(ProjectManager, ProjectImportIssueCodes.ManagerNotFound);
-                unmatched[(ProjectImportDimension.ProjectManager, text)] = unmatched.GetValueOrDefault((ProjectImportDimension.ProjectManager, text)) + 1;
+                Count(ProjectImportDimension.ProjectManager, text).Add(department);
                 return null;
             }
 
@@ -467,7 +495,7 @@ internal static class ProjectImportEvaluator
 
             // أخرى or blank: the importer chooses, by mapping the word; the row is blocked until then.
             Error(ProjectImportLayout.Status, ProjectImportIssueCodes.StatusToChoose);
-            unmatched[(ProjectImportDimension.Status, text)] = unmatched.GetValueOrDefault((ProjectImportDimension.Status, text)) + 1;
+            Count(ProjectImportDimension.Status, text).Add(null);
             return null;
         }
 
@@ -520,7 +548,7 @@ internal static class ProjectImportEvaluator
                 Error(column, ProjectImportIssueCodes.NameUnmatched);
             }
 
-            unmatched[(dimension, text)] = unmatched.GetValueOrDefault((dimension, text)) + 1;
+            Count(dimension, text).Add(null);
             return null;
         }
 

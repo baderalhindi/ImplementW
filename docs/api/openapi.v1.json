@@ -42547,6 +42547,61 @@
         },
         "description": "What a workbook would do (R3-4): every row's action, issues and changes, the names to map, and the counts. bool ProjectImportPreview.Submittable is\ntrue when no row has an error and no required name is unmatched (an unmatched follow-up owner is a warning)."
       },
+      "ProjectImportRequestedPerson": {
+        "required": [
+          "nameEn",
+          "email",
+          "mobileNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "nameEn": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mobileNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The person a PROJECT_MANAGER or FOLLOW_UP_OWNER request asks for, as the importer gives them (4 Dec 2026): the administrator creates the account\nfrom these and adds the National ID. The email and mobile number are kept only while the request is OPEN."
+      },
+      "ProjectImportRequestedPersonRequest": {
+        "required": [
+          "nameEn",
+          "email",
+          "mobileNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mobileNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The person asked for: their name in English, email and mobile number (E.164), each required."
+      },
       "ProjectImportReturnCommand": {
         "required": [
           "reason"
@@ -42635,7 +42690,8 @@
           "dimension",
           "sourceText",
           "rowCount",
-          "options"
+          "options",
+          "departmentIds"
         ],
         "type": "object",
         "properties": {
@@ -42657,6 +42713,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProjectImportOption"
+            }
+          },
+          "departmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         },
@@ -42741,7 +42804,10 @@
           "requestedAt",
           "resolvedByUserId",
           "resolvedAt",
-          "resolutionNote"
+          "resolutionNote",
+          "person",
+          "departmentIds",
+          "roleCode"
         ],
         "type": "object",
         "properties": {
@@ -42788,6 +42854,29 @@
               {
                 "$ref": "#/components/schemas/NarrativeText"
               }
+            ]
+          },
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectImportRequestedPerson"
+              }
+            ]
+          },
+          "departmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "roleCode": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         },
@@ -42852,9 +42941,29 @@
               "null",
               "string"
             ]
+          },
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectImportRequestedPersonRequest"
+              }
+            ]
+          },
+          "departmentIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
-        "description": "R3-4: ask the administrators to add a value the lists lack — the list (`dimension`) and the name as the workbook writes it."
+        "description": "R3-4: ask the administrators to add a value the lists lack — the list (`dimension`) and the name as the workbook writes it. A person\n(PROJECT_MANAGER, FOLLOW_UP_OWNER) also carries `person` and, for a Project Manager, the `departmentIds` the import preview gave\n(4 Dec 2026)."
       },
       "ProjectImportValueRequestStatus": {
         "enum": [

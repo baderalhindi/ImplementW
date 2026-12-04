@@ -22,6 +22,18 @@ public sealed class ProjectImportValueRequest : AuditedEntity
     public DateTimeOffset? ResolvedAt { get; set; }
 
     public NarrativeText? ResolutionNote { get; set; }
+
+    /// <summary>A person's name in English, given by the importer for a PROJECT_MANAGER or FOLLOW_UP_OWNER request (4 Dec 2026); else null.</summary>
+    public string? PersonNameEn { get; set; }
+
+    /// <summary>The person's email, as the importer gives it; cleared once the request is resolved (the account then holds it).</summary>
+    public string? PersonEmail { get; set; }
+
+    /// <summary>The person's mobile number (E.164), as the importer gives it; cleared once the request is resolved.</summary>
+    public string? PersonMobileNumber { get; set; }
+
+    /// <summary>The departments whose workbook rows name the person as Project Manager: R04 is needed over each (ProjectManagerEligibility).</summary>
+    public List<Guid> DepartmentIds { get; set; } = [];
 }
 
 public enum ProjectImportValueRequestStatus
