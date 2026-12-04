@@ -1215,6 +1215,13 @@ h3 {
   border-inline-start-color: var(--color-warning);
 }
 
+/* Guidance rather than an outcome: what a page is waiting for (a project not Active yet, 5 Dec 2026). */
+.notice--info {
+  background: var(--color-info-surface);
+  color: var(--color-info);
+  border-inline-start-color: var(--color-info);
+}
+
 .link-list {
   padding-inline-start: var(--space-6);
 }

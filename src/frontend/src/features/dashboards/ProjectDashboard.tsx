@@ -1,6 +1,7 @@
 import { type ReactElement, useCallback, useId } from 'react';
 
 import { isInternal } from '@/features/projects/access.ts';
+import { type ProjectStatus } from '@/features/projects/api/types.ts';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -19,9 +20,12 @@ import { dashboardProblemMessage, isNotFound } from './problems.ts';
  */
 export function ProjectDashboard({
   projectId,
+  status,
   user,
 }: {
   projectId: string;
+  /** The project's lifecycle state: before Active, every card but the lifecycle's is not applicable for that one reason. */
+  status: ProjectStatus;
   user: SessionUser;
 }): ReactElement {
   const { t, language, formatDateTime } = useI18n();
@@ -31,6 +35,9 @@ export function ProjectDashboard({
     [projectId],
   );
   const view = useApiResource(load, { keepWhileReloading: true });
+  // Approved – planned is the one state the dashboard is drawn in before Active (registration hides it), and in it every card
+  // that reads delivery is "not applicable" for that reason alone, so the page says once what is missing.
+  const notActiveYet = status === 'APPROVED_PLANNED';
 
   return (
     <section className="dashboard dashboard--project" aria-labelledby={headingId}>
@@ -69,7 +76,16 @@ export function ProjectDashboard({
               t('dashboards.refreshedAt', { date: formatDateTime(view.data.refreshedAt) }),
             ].join(' · ')}
           </p>
-          <DashboardCanvas view={view.data} headingLevel={3} />
+          {notActiveYet && (
+            <p className="notice notice--info">{t('dashboards.project.notActiveYetNote')}</p>
+          )}
+          <DashboardCanvas
+            view={view.data}
+            headingLevel={3}
+            notApplicableExplanation={
+              notActiveYet ? t('dashboards.project.notActiveYet') : undefined
+            }
+          />
         </>
       )}
     </section>

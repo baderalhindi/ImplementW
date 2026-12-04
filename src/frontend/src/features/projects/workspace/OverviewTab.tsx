@@ -184,7 +184,12 @@ export function OverviewTab(): ReactElement {
       </div>
       <FollowUpPanel />
       {!REGISTRATION_STATES.has(project.status) && (
-        <ProjectDashboard key={project.id} projectId={project.id} user={user} />
+        <ProjectDashboard
+          key={project.id}
+          projectId={project.id}
+          status={project.status}
+          user={user}
+        />
       )}
       <ChangeManagerDialog
         open={changingManager}

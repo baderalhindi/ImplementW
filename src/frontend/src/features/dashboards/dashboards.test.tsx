@@ -273,6 +273,27 @@ describe('acceptance criterion 1: DSH-009 has no standalone route', () => {
     },
   );
 
+  test('before the project is Active, a "not applicable" card says what is still missing', async () => {
+    overviewAs(pmSession(), projectState(), { status: 'APPROVED_PLANNED', activatedAt: null });
+
+    const card = await screen.findByRole('region', { name: 'Reporting completeness' });
+    expect(within(card).getByText(en('dashboards.project.notActiveYet'))).toBeTruthy();
+    expect(
+      within(card).queryByText(en('dashboards.unknown.NOT_APPLICABLE.explanation')),
+    ).toBeNull();
+  });
+
+  test('on an Active project a "not applicable" card keeps the general explanation', async () => {
+    overviewAs(pmSession(), projectState());
+
+    const card = await screen.findByRole('region', { name: 'Reporting completeness' });
+    expect(
+      within(card).getByText(en('dashboards.unknown.NOT_APPLICABLE.explanation')),
+    ).toBeTruthy();
+    expect(within(card).queryByText(en('dashboards.project.notActiveYet'))).toBeNull();
+    expect(screen.queryByText(en('dashboards.project.notActiveYetNote'))).toBeNull();
+  });
+
   test('a Project Dashboard the API does not open for the person says so, and discloses nothing', async () => {
     overviewAs(pmSession(), { views: { PROJECT: problem(404, 'NOT_FOUND') } });
 
