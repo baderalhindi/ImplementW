@@ -712,7 +712,7 @@ function SetRequest({
                 <td>
                   <button
                     type="button"
-                    className="button button--quiet"
+                    className="button button--destructive"
                     aria-label={`${t('externalParticipation.batch.step2.remove')}: ${projectTitle(project, language)}`}
                     onClick={() => {
                       onRemove(project.id);

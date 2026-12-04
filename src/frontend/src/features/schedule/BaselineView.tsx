@@ -205,7 +205,7 @@ export function BaselineView({
                         {isCandidate && editor && baseline.status === 'DRAFT' && (
                           <button
                             type="button"
-                            className="button button--link"
+                            className="button button--destructive"
                             onClick={() => {
                               setDialog('delete');
                             }}

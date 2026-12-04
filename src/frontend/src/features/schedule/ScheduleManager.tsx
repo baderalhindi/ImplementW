@@ -389,7 +389,7 @@ export function ScheduleManager({
               actions: removable.length > 0 && (
                 <button
                   type="button"
-                  className="button button--danger"
+                  className="button button--destructive"
                   onClick={() => {
                     setDialog({ kind: 'removeDependencies', dependencies: removable });
                   }}
@@ -439,7 +439,7 @@ export function ScheduleManager({
                       <td>
                         <button
                           type="button"
-                          className="button button--link"
+                          className="button button--destructive"
                           onClick={() => {
                             setDialog({ kind: 'removeDependency', dependency });
                           }}

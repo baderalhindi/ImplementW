@@ -482,7 +482,7 @@ function UserBulkActions({
       {users.length > 0 && (
         <button
           type="button"
-          className="button button--danger"
+          className="button button--destructive"
           onClick={() => {
             onConfirm({
               title: t('identityAccess.users.bulk.deleteTitle', { count: users.length }),

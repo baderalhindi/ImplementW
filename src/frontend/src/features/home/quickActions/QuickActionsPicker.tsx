@@ -171,7 +171,7 @@ function PickerBody({
                   </button>
                   <button
                     type="button"
-                    className="button button--quiet quick-picker__move"
+                    className="button button--destructive quick-picker__move"
                     aria-label={t('home.quickActions.remove', { name })}
                     onClick={() => {
                       toggle(code);

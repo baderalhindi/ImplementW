@@ -163,7 +163,7 @@ function NationalIdForm({
         {user.nationalIdMasked != null && (
           <button
             type="button"
-            className="button button--danger"
+            className="button button--destructive"
             disabled={save.saving}
             onClick={() => void send(null)}
           >

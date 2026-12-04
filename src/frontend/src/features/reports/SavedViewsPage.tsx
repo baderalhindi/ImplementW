@@ -123,7 +123,7 @@ export function SavedViewsPage(): ReactElement {
               actions: chosenOwn.length > 0 && (
                 <button
                   type="button"
-                  className="button button--danger"
+                  className="button button--destructive"
                   onClick={() => {
                     setDeleting(chosenOwn);
                   }}
@@ -212,7 +212,7 @@ export function SavedViewsPage(): ReactElement {
                       {isOwn && (
                         <button
                           type="button"
-                          className="button button--danger"
+                          className="button button--destructive"
                           onClick={() => {
                             setDeleting([view]);
                           }}

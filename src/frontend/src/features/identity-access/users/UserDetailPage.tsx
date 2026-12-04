@@ -123,7 +123,7 @@ export function UserDetailPage(): ReactElement {
               {mayManage && (
                 <button
                   type="button"
-                  className="button button--danger"
+                  className="button button--destructive"
                   onClick={() => {
                     setDeletion({
                       title: t('identityAccess.users.delete.title'),

@@ -60,7 +60,9 @@ function ConfirmBody({
       <div className="form__actions">
         <button
           type="button"
-          className={confirmation.destructive ? 'button button--danger' : 'button button--primary'}
+          className={
+            confirmation.destructive ? 'button button--destructive' : 'button button--primary'
+          }
           disabled={save.saving}
           onClick={() => void confirm()}
         >

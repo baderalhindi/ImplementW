@@ -668,28 +668,30 @@ function PersonField({
   const [changing, setChanging] = useState(false);
   if (value !== '' && !changing) {
     return (
-      <p className="form__readonly">
+      <div className="form__readonly">
         <span className="field__label">{label}</span>
-        {personName(value)}{' '}
-        <button
-          type="button"
-          className="button button--quiet"
-          onClick={() => {
-            setChanging(true);
-          }}
-        >
-          {t('projects.form.changeOwner')}
-        </button>
-        <button
-          type="button"
-          className="button button--quiet"
-          onClick={() => {
-            onChange('');
-          }}
-        >
-          {t('projects.form.clearOwner')}
-        </button>
-      </p>
+        <span>{personName(value)}</span>
+        <div className="form__actions">
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              setChanging(true);
+            }}
+          >
+            {t('projects.form.changeOwner')}
+          </button>
+          <button
+            type="button"
+            className="button button--destructive"
+            onClick={() => {
+              onChange('');
+            }}
+          >
+            {t('projects.form.clearOwner')}
+          </button>
+        </div>
+      </div>
     );
   }
   return (

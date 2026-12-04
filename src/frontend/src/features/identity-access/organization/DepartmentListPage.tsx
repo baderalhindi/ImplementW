@@ -244,7 +244,7 @@ export function DepartmentListPage(): ReactElement {
                     </button>
                     <button
                       type="button"
-                      className="button button--danger"
+                      className="button button--destructive"
                       onClick={() => {
                         confirmDelete(
                           departments.data?.items.filter((department) =>

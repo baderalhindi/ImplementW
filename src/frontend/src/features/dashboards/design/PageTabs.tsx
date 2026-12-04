@@ -136,7 +136,7 @@ export function PageTabs({
           {pages.length > 1 && (
             <button
               type="button"
-              className="button button--quiet page-tabs__action"
+              className="button button--destructive page-tabs__action"
               onClick={() => {
                 editing.onDelete(current);
               }}

@@ -1577,7 +1577,7 @@ export function DashboardDesignerPage(): ReactElement {
                     </p>
                     <button
                       type="button"
-                      className="button button--danger"
+                      className="button button--destructive"
                       onClick={() => {
                         removeVisuals(selectedKeys);
                       }}
@@ -1639,7 +1639,7 @@ export function DashboardDesignerPage(): ReactElement {
             <div className="form__actions">
               <button
                 type="button"
-                className="button button--danger"
+                className="button button--destructive"
                 onClick={() => {
                   removeAsked(false);
                 }}
@@ -1691,7 +1691,7 @@ export function DashboardDesignerPage(): ReactElement {
             <div className="form__actions">
               <button
                 type="button"
-                className="button button--danger"
+                className="button button--destructive"
                 onClick={() => {
                   if (deletingPage !== null) {
                     deletePage(deletingPage);

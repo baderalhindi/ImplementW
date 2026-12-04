@@ -519,7 +519,7 @@ function DependencyList({
               {removable && (
                 <button
                   type="button"
-                  className="button button--link"
+                  className="button button--destructive"
                   aria-label={t('tasks.actions.removeDependencyOn', { task: name })}
                   onClick={() => {
                     onRemove(link);

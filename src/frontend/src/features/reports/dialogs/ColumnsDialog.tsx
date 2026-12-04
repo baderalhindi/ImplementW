@@ -360,7 +360,7 @@ function ColumnsForm({
                 />
                 <button
                   type="button"
-                  className="button button--quiet"
+                  className="button button--destructive"
                   onClick={() => {
                     setFilters((current) => current.filter((_, position) => position !== index));
                   }}

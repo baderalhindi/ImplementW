@@ -546,7 +546,7 @@ function DraftClaim({
             </button>
             <button
               type="button"
-              className="button button--danger"
+              className="button button--destructive"
               disabled={command.saving}
               onClick={() => {
                 setPending('delete');
