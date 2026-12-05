@@ -76,7 +76,6 @@ export function AchievementDialog(props: AchievementDialogProps): ReactElement {
   return (
     <Dialog
       open
-      variant="drawer"
       title={record.data?.milestone.data.title.text ?? t('milestones.detail.title')}
       onClose={props.onClose}
     >
