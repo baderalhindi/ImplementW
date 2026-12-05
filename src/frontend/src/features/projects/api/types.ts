@@ -130,6 +130,8 @@ export interface ProjectOverallProgress {
   plannedPercent: number | null;
   asOf: string | null;
   currentStageCode: string | null;
+  /** The current stage's name from the stage list in force, whatever the method. */
+  currentStageName?: BilingualLabel | null;
   stages: ProjectStageFigure[];
   needsSetup: boolean;
   methodChangeNeedsReason: boolean;

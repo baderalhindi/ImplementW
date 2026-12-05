@@ -43495,9 +43495,19 @@
           },
           "methodChangeNeedsReason": {
             "type": "boolean"
+          },
+          "currentStageName": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BilingualLabel"
+              }
+            ]
           }
         },
-        "description": "            A project's one overall progress figure (review round 8, point 02), the same on the Overview, the register, the dashboards and the cards. The\n            gap and the on-plan label are calculated from decimal? ProjectOverallProgress.ActualPercent and decimal? ProjectOverallProgress.PlannedPercent.\n            * Schedule method: the work breakdown's weighted progress and the baseline's planned % today, while the project has an active baseline.\n* Stage method: Σ weight × % complete over the stages that apply, and the same sum over each stage's planned % today from the plan's dates.\n* No method: the declared figure, as imported or entered, labelled as declared.bool ProjectOverallProgress.NeedsSetup is true while there is no method, or the stage method has no plan. bool ProjectOverallProgress.MethodChangeNeedsReason is true once\n            a progress update was approved."
+        "description": "            A project's one overall progress figure (review round 8, point 02), the same on the Overview, the register, the dashboards and the cards. The\n            gap and the on-plan label are calculated from decimal? ProjectOverallProgress.ActualPercent and decimal? ProjectOverallProgress.PlannedPercent.\n            * Schedule method: the work breakdown's weighted progress and the baseline's planned % today, while the project has an active baseline.\n* Stage method: Σ weight × % complete over the stages that apply, and the same sum over each stage's planned % today from the plan's dates.\n* No method: the declared figure, as imported or entered, labelled as declared.bool ProjectOverallProgress.NeedsSetup is true while there is no method, or the stage method has no plan. bool ProjectOverallProgress.MethodChangeNeedsReason is true once\n            a progress update was approved. BilingualLabel? ProjectOverallProgress.CurrentStageName names string? ProjectOverallProgress.CurrentStageCode from the stage list in force, whatever the\n            method, so a screen never shows the bare code."
       },
       "ProjectPage": {
         "required": [
