@@ -438,6 +438,32 @@ describe('acceptance criterion 2: every widget states its semantic state and its
     expect(region.querySelectorAll('circle.trend__point--PLANNED_PERCENT')).toHaveLength(1);
   });
 
+  test('the planned curve keeps its real length, so its dashes show; only the actual curve draws in', async () => {
+    const plannedThroughout = PROJECT_WIDGETS.map((w) =>
+      w.code !== 'PROGRESS_TREND' || !w.data
+        ? w
+        : {
+            ...w,
+            data: {
+              ...w.data,
+              series: w.data.series.map((point) => ({
+                ...point,
+                figures: point.figures.map((f) =>
+                  f.measure === 'PLANNED_PERCENT' ? { ...f, value: f.value ?? '50' } : f,
+                ),
+              })),
+            },
+          },
+    );
+    overviewAs(pmSession(), projectState(plannedThroughout));
+
+    const region = await widgetRegion('Published progress trend');
+    const planned = present(region.querySelector('path.trend__line--PLANNED_PERCENT'), 'planned');
+    const actual = present(region.querySelector('path.trend__line--ACTUAL_PERCENT'), 'actual');
+    expect(planned.hasAttribute('pathLength')).toBe(false);
+    expect(actual.getAttribute('pathLength')).toBe('1');
+  });
+
   test('a population says how much it counted and what it left out, and a stale part makes it stale', async () => {
     homeAs(sessionFor(['R02']), {
       views: {
