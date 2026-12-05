@@ -12,7 +12,7 @@ import { checkNationalId } from '../forms.ts';
 // Client review, item 7: the National ID or Iqama number, masked, revealed on purpose, set with a check digit.
 
 const en = (key: string, params?: Record<string, string | number>) => translate('en', key, params);
-const recorded = { ...internalUser, nationalIdMasked: '******0008' };
+const recorded = { ...internalUser, mobileNumber: '+966500000010', nationalIdMasked: '******0008' };
 
 async function openUser(user: unknown, roles: string[] = ['R01']) {
   const api = withIdentityAccessData(mockApi());
@@ -141,5 +141,37 @@ describe('a National ID or Iqama number', () => {
       expect(api.requestsTo('PUT', new RegExp(`^/users/${internalUser.id}$`))).toHaveLength(1);
     });
     expect(api.requestsTo('PUT', /\/national-id$/)).toHaveLength(0);
+  });
+
+  test('the Edit form requires a mobile number, and a number when none is recorded', async () => {
+    const api = withIdentityAccessData(mockApi());
+    api.on('GET', new RegExp(`^/users/${internalUser.id}$`), {
+      body: { ...internalUser, mobileNumber: null, nationalIdMasked: null },
+      headers: { ETag: '"7"' },
+    });
+    renderApp({ path: `/admin/users/${internalUser.id}/edit`, session: sessionFor(['R01']) });
+    const nationalId = await screen.findByLabelText(
+      new RegExp(en('identityAccess.users.nationalId.field')),
+    );
+    const mobile = screen.getByLabelText(
+      new RegExp(en('identityAccess.users.fields.mobileNumber')),
+    );
+    expect((nationalId as HTMLInputElement).required).toBe(true);
+    expect((mobile as HTMLInputElement).required).toBe(true);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: en('common.actions.save') }));
+    expect(nationalId.getAttribute('aria-invalid')).toBe('true');
+    expect(mobile.getAttribute('aria-invalid')).toBe('true');
+    expect(api.requestsTo('PUT', /\/users\//)).toHaveLength(0);
+  });
+
+  test('the user page offers no way to remove a recorded number', async () => {
+    await openUser(recorded);
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: en('identityAccess.users.nationalId.change') }));
+    expect(
+      within(screen.getByRole('dialog')).queryByRole('button', { name: /remove/i }),
+    ).toBeNull();
   });
 });

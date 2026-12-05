@@ -111,6 +111,7 @@ function UserForm({ existing }: UserFormProps): ReactElement {
   const internal = values.userType === 'INTERNAL';
   const local = values.accountSource === 'LOCAL';
   const typedPassword = creating && local && values.passwordMode === 'TYPED';
+  const nationalIdRequired = creating || existing.user.nationalIdMasked == null;
   const set = (field: keyof UserFormValues) => (value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
   };
@@ -122,7 +123,7 @@ function UserForm({ existing }: UserFormProps): ReactElement {
       displayName: checkText(values.displayName, { required: true }),
       email: checkText(values.email, { required: true, pattern: EMAIL_PATTERN }),
       mobileNumber: checkText(values.mobileNumber, {
-        required: creating,
+        required: true,
         maxLength: 16,
         pattern: E164_PATTERN,
       }),
@@ -134,8 +135,11 @@ function UserForm({ existing }: UserFormProps): ReactElement {
         : null,
       jobTitle: internal ? null : checkText(values.jobTitle, {}),
       externalEntityId: creating && !internal && values.externalEntityId === '' ? 'REQUIRED' : null,
+      // Blank on Edit keeps the recorded number; a user without one must be given one.
       nationalId:
-        creating || values.nationalId.trim() !== '' ? checkNationalId(values.nationalId) : null,
+        nationalIdRequired || values.nationalId.trim() !== ''
+          ? checkNationalId(values.nationalId)
+          : null,
     });
     if (!valid) {
       return;
@@ -323,7 +327,7 @@ function UserForm({ existing }: UserFormProps): ReactElement {
         type="tel"
         dir="ltr"
         inputMode="tel"
-        required={creating}
+        required
         value={values.mobileNumber}
         onChange={set('mobileNumber')}
         autoComplete="off"
@@ -335,7 +339,7 @@ function UserForm({ existing }: UserFormProps): ReactElement {
         name="nationalId"
         dir="ltr"
         inputMode="numeric"
-        required={creating}
+        required={nationalIdRequired}
         value={values.nationalId}
         onChange={set('nationalId')}
         autoComplete="off"

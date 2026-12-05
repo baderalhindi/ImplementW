@@ -13,7 +13,7 @@ import { problemMessage } from '../problems.ts';
 
 /**
  * Client review, item 7: the National ID or Iqama number, shown masked. A holder of USER_NATIONAL_ID_VIEW may show it in full, each time
- * on purpose and audited by the API; it is held only on this screen and only until hidden. USER_MANAGE records, changes or removes it.
+ * on purpose and audited by the API; it is held only on this screen and only until hidden. USER_MANAGE records or changes it; it is required, so it is never removed.
  */
 export function NationalIdSection({
   user,
@@ -122,19 +122,15 @@ function NationalIdForm({
   useFocusFirstError(formRef, save.fieldErrors);
   const [value, setValue] = useState('');
 
-  const send = async (nationalId: string | null) => {
-    const result = await save.run(() => usersApi.setNationalId(user.id, nationalId, etag));
-    if (result.ok) {
-      onSaved();
-    }
-  };
-
   const submit = async (event: SyntheticEvent) => {
     event.preventDefault();
     if (!save.validate({ nationalId: checkNationalId(value) })) {
       return;
     }
-    await send(value.trim());
+    const result = await save.run(() => usersApi.setNationalId(user.id, value.trim(), etag));
+    if (result.ok) {
+      onSaved();
+    }
   };
 
   return (
@@ -157,16 +153,6 @@ function NationalIdForm({
         <button type="submit" className="button button--primary" disabled={save.saving}>
           {save.saving ? t('common.states.saving') : t('common.actions.save')}
         </button>
-        {user.nationalIdMasked != null && (
-          <button
-            type="button"
-            className="button button--danger"
-            disabled={save.saving}
-            onClick={() => void send(null)}
-          >
-            {t('identityAccess.users.nationalId.remove')}
-          </button>
-        )}
         <button type="button" className="button" disabled={save.saving} onClick={onClose}>
           {t('common.actions.cancel')}
         </button>

@@ -39,11 +39,14 @@ public sealed class AdministrationContractTests(IdentityTestHost host)
         Assert.Equal((1, 25, 1), (page["page"]!.GetValue<int>(), page["pageSize"]!.GetValue<int>(), page["totalCount"]!.GetValue<int>()));
 
         object edit = new { username = $"admin.{suffix}", displayName = "Renamed", email = $"admin.{suffix}@identity.test", mobileNumber = "+966500000031", preferredLanguage = "en", directorySubjectId = $"subject-{suffix}" };
+        using HttpResponseMessage withoutMobile = await client.PutAsync(path, token, new { username = $"admin.{suffix}", displayName = "Renamed", email = $"admin.{suffix}@identity.test", preferredLanguage = "en", directorySubjectId = $"subject-{suffix}" }, AdministrationApi.ETagOf(read));
         using HttpResponseMessage withoutIfMatch = await client.PutAsync(path, token, edit, ifMatch: null);
         using HttpResponseMessage stale = await client.PutAsync(path, token, edit, ifMatch: "\"1\"");
         using HttpResponseMessage edited = await client.PutAsync(path, token, edit, AdministrationApi.ETagOf(read));
         using HttpResponseMessage sameETagAgain = await client.PutAsync(path, token, edit, AdministrationApi.ETagOf(read));
 
+        await AssertProblemAsync(withoutMobile, HttpStatusCode.BadRequest, "VALIDATION_FAILED");
+        Assert.Equal(["mobileNumber REQUIRED"], await withoutMobile.ReadFieldErrorsAsync());
         await AssertProblemAsync(withoutIfMatch, HttpStatusCode.PreconditionRequired, "PRECONDITION_REQUIRED");
         await AssertProblemAsync(stale, HttpStatusCode.PreconditionFailed, "PRECONDITION_FAILED");
         Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
