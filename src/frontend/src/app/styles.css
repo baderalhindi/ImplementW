@@ -7411,13 +7411,9 @@ tr[data-flagged='true'] {
   font-size: 1.25rem;
 }
 
-.overview-board.overview-board--stacked {
-  grid-template-columns: 1fr;
-}
-
 .overview-board {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  grid-template-columns: 1fr;
   gap: var(--space-4);
   align-items: start;
   margin-block-end: var(--space-4);
