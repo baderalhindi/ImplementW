@@ -89,7 +89,7 @@
     "noCity": "لم تُسجَّل مدينة"
   },
   "semanticState": {
-    "CURRENT_LIVE": "مباشر · غير معتمد بعد",
+    "CURRENT_LIVE": "مباشر · القيمة الحالية",
     "PUBLISHED_OFFICIAL": "رسمي · معتمد",
     "HISTORICAL_SNAPSHOT": "سجل تاريخي"
   },

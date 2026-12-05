@@ -89,7 +89,7 @@
     "noCity": "No city recorded"
   },
   "semanticState": {
-    "CURRENT_LIVE": "Live · not yet approved",
+    "CURRENT_LIVE": "Live · current value",
     "PUBLISHED_OFFICIAL": "Official · approved",
     "HISTORICAL_SNAPSHOT": "History"
   },
