@@ -34,14 +34,15 @@ export function isInProgress(status: ProgressSubmissionStatus): boolean {
 }
 
 /** Four places is the API's precision; Latin digits in both languages (TASK-032 D-5). */
-const PERCENT_FORMAT = new Intl.NumberFormat('en', { maximumFractionDigits: 4 });
+// One decimal place on screen (5 Dec 2026: "20.6383%" read as noise); the API keeps four and calculations use them.
+const PERCENT_FORMAT = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
 const SCALE = 10_000;
 
 export function toNumber(value: Decimal): number {
   return typeof value === 'number' ? value : Number(value);
 }
 
-/** `42.5%`, or null when there is no figure. */
+/** `42.5%`, rounded to one decimal place, or null when there is no figure. */
 export function formatPercent(value: Decimal | null): string | null {
   return value === null ? null : `${PERCENT_FORMAT.format(toNumber(value))}%`;
 }

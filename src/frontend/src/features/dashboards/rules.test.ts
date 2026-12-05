@@ -179,7 +179,7 @@ describe('values in words and units', () => {
       isMasked,
     });
     expect(formatFigure(figure('COUNT', '12345'), t)).toBe('12,345');
-    expect(formatFigure(figure('PERCENT', '40.25'), t)).toBe('40.25%');
+    expect(formatFigure(figure('PERCENT', '40.25'), t)).toBe('40.3%');
     expect(formatFigure(figure('DAYS', '-3'), t)).toBe(t('dashboards.units.days', { value: '-3' }));
     expect(formatFigure(figure('DAYS', '4'), t)).toBe(t('dashboards.units.days', { value: '+4' }));
     // Review round 8, point 11: a widget's riyals read compact, the full figure on hover.

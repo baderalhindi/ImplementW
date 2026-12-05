@@ -121,9 +121,10 @@ describe('figures', () => {
     expect(formatVariance(0)).toBe('0');
   });
 
-  test('a percentage keeps the API’s four places and drops trailing zeros', () => {
+  test('a percentage shows one decimal place and drops a trailing zero', () => {
     expect(formatPercent('30.0000')).toBe('30%');
-    expect(formatPercent(33.3333)).toBe('33.3333%');
+    expect(formatPercent(33.3333)).toBe('33.3%');
+    expect(formatPercent('20.6383')).toBe('20.6%');
     expect(formatPercent(null)).toBeNull();
   });
 });
