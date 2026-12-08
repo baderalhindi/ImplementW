@@ -384,8 +384,9 @@ describe('grouping and filters', () => {
     await addVisual(user, 'BAR');
     await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
 
+    // A bar chart groups on its Y-axis box (8 Dec 2026, the field wells).
     const groupBy = within(settings()).getByRole('combobox', {
-      name: en('dashboards.designer.groupByLabel'),
+      name: en('dashboards.designer.axisY'),
     });
     await selectField(user, groupBy, FIELD.OVERALL_HEALTH);
     await previewed(api, { groupField: FIELD.OVERALL_HEALTH, groupBy: 'NONE' });
@@ -439,7 +440,7 @@ describe('saving', () => {
     );
     await selectField(
       user,
-      within(settings()).getByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
+      within(settings()).getByRole('combobox', { name: en('dashboards.designer.axisY') }),
       FIELD.OVERALL_HEALTH,
     );
     await addFilter(user, FIELD.FINANCIAL_CONDITION, 'RED');
@@ -558,8 +559,10 @@ describe('a saved data visual', () => {
 });
 
 describe('more fields: yes/no, dates and figures over time', () => {
-  const groupBySelect = () =>
-    within(settings()).getByRole('combobox', { name: en('dashboards.designer.groupByLabel') });
+  const X_AXIS = en('dashboards.designer.axisX');
+  /** The grouping's select, named after its box: a bar chart's Y-axis, a line's X-axis (8 Dec 2026, the field wells). */
+  const groupBySelect = (box = en('dashboards.designer.axisY')) =>
+    within(settings()).getByRole('combobox', { name: box });
 
   /** Adds a filter on `key` and ticks the value whose words are `word`. */
   async function addFilterTick(
@@ -660,9 +663,9 @@ describe('more fields: yes/no, dates and figures over time', () => {
       expect(fieldControl(FIELD.HISTORY_ACTUAL_PERCENT).checked).toBe(true);
     });
     await chooseField(user, FIELD.HISTORY_PLANNED_PERCENT);
-    await selectField(user, groupBySelect(), FIELD.HISTORY_PERIOD_END);
+    await selectField(user, groupBySelect(X_AXIS), FIELD.HISTORY_PERIOD_END);
     // A line groups by its fields only: no project attribute is offered.
-    expect(optionValues(groupBySelect() as HTMLSelectElement)).not.toContain('PORTFOLIO');
+    expect(optionValues(groupBySelect(X_AXIS) as HTMLSelectElement)).not.toContain('PORTFOLIO');
 
     await previewed(api, {
       visualType: 'LINE',
@@ -910,18 +913,19 @@ describe('chart axes (19 Nov 2026, axes contract)', () => {
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
 
+    // The grouping's select is named after the category box, the values are listed in the value box (8 Dec 2026, the field wells).
     await addVisual(user, 'COLUMN');
+    expect(within(settings()).getByRole('combobox', { name: X })).toBeTruthy();
     expect(
-      within(dataBox(X)).getByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
+      within(dataBox(Y)).getByRole('list', { name: en('dashboards.designer.measuresLabel') }),
     ).toBeTruthy();
-    expect(within(dataBox(Y)).getByRole('searchbox')).toBeTruthy();
     expect(formatBox(X)).toBeTruthy();
 
     await addVisual(user, 'BAR');
+    expect(within(settings()).getByRole('combobox', { name: Y })).toBeTruthy();
     expect(
-      within(dataBox(Y)).getByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
+      within(dataBox(X)).getByRole('list', { name: en('dashboards.designer.measuresLabel') }),
     ).toBeTruthy();
-    expect(within(dataBox(X)).getByRole('searchbox')).toBeTruthy();
 
     // Any other type keeps its one Data box and has no Format part.
     await addVisual(user, 'TABLE');
@@ -1086,5 +1090,30 @@ describe('chart axes (19 Nov 2026, axes contract)', () => {
       expect(body.queryByText('100%')).toBeNull();
       expect(body.queryByText('Average progress')).toBeNull();
     });
+  });
+});
+
+describe('the data boxes (8 Dec 2026, Power BI field wells)', () => {
+  test('a donut names its grouping Legend and its figure Values, over the Data list', async () => {
+    designerApi();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'DONUT');
+
+    expect(
+      within(settings()).getByRole('combobox', { name: en('dashboards.designer.wellLegend') }),
+    ).toBeTruthy();
+    const valuesBox = within(settings()).getByRole('group', {
+      name: en('dashboards.designer.wellValues'),
+    });
+    expect(
+      within(valuesBox).getByRole('list', { name: en('dashboards.designer.measuresLabel') }),
+    ).toBeTruthy();
+    expect(
+      within(settings()).getByRole('region', { name: en('dashboards.designer.dataLabel') }),
+    ).toBeTruthy();
+    expect(
+      within(settings()).queryByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
+    ).toBeNull();
   });
 });

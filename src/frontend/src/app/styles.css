@@ -8796,6 +8796,45 @@ tr[data-flagged='true'] {
  * The Data panel (TASK-112): the chosen values over a searchable field list, grouped by source and opened per group, as Power BI's field list
  * reads; each chosen field carries its calculation. Filters reuse the rows. The list scrolls inside the pane, so the size fields stay in reach.
  */
+/*
+ * The visual's data boxes (8 Dec 2026), as Power BI's field wells: each named over a dashed box holding what is in it — the grouping's select, or
+ * the values one under another; the Data list under the boxes fills the values box.
+ */
+.designer-field-wells {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.designer-field-well {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.designer-field-well .field {
+  gap: var(--space-1);
+}
+
+.designer-field-well__label {
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.designer-field-well__box,
+.designer-field-well .field > :last-child {
+  padding: var(--space-1);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+}
+
 .designer-data {
   display: flex;
   flex-direction: column;

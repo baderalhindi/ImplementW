@@ -34,8 +34,8 @@ import {
   sourceName,
   withFilter,
 } from './fields.ts';
-import { axisLabels, takesAxes } from './axes.ts';
 import { ColumnsWell } from './ColumnsWell.tsx';
+import { type DataWell, wellsOf } from './dataWells.ts';
 import { FieldGroup, FieldRow, RemoveButton } from './FieldList.tsx';
 import { groupBysOf, sourceOf, takesSource } from './recordSources.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
@@ -219,96 +219,127 @@ export function DataPanel({
         );
   const groupedByDetail = (groupBy: GroupBy) =>
     (visual.groupField ?? null) === null && visual.groupBy === groupBy;
-  // A bar, column or line chart's data is two boxes, as Power BI's wells: the category axis (the grouping), then the value axis (the values).
-  const wells = takesAxes(type) ? axisLabels(type) : null;
-  const groupBy = <GroupBySelect visual={visual} catalogue={catalogue} onChange={onChange} />;
+  // The visual's data as Power BI's field wells (8 Dec 2026): a box per role the type takes, named as Power BI names it (dataWells.ts), then the
+  // field list that fills the values box, then the visual's filters.
+  const wells = wellsOf(type);
+  const chosenValues = (
+    <ul className="designer-data__chosen" aria-label={t('dashboards.designer.measuresLabel')}>
+      {onFields
+        ? values.map((value, index) => {
+            const field = descriptor(value.field);
+            const allowed =
+              field === undefined ? [value.aggregation] : aggregationsFor(field, type);
+            const name = fieldName(value.field, language);
+            return (
+              <li key={value.field} className="designer-data__value">
+                <span className="designer-data__value-name" dir="auto">
+                  {name}
+                </span>
+                <select
+                  className="field__input designer-data__aggregation"
+                  aria-label={t('dashboards.designer.aggregationLabel', { field: name })}
+                  value={value.aggregation}
+                  disabled={allowed.length === 1}
+                  onChange={(event) => {
+                    setAggregation(index, event.target.value as FieldAggregation);
+                  }}
+                >
+                  {allowed.map((aggregation) => (
+                    <option key={aggregation} value={aggregation}>
+                      {t(`dashboards.designer.aggregation.${aggregation}`)}
+                    </option>
+                  ))}
+                </select>
+                <RemoveButton
+                  label={t('dashboards.designer.removeValue', { field: name })}
+                  disabled={values.length === 1}
+                  onClick={() => {
+                    onChange({
+                      ...visual,
+                      values: values.filter((_, at) => at !== index),
+                    });
+                  }}
+                />
+              </li>
+            );
+          })
+        : visual.measures.map((measure) => {
+            const name = t(`dashboards.designer.measure.${measure}`);
+            return (
+              <li key={measure} className="designer-data__value">
+                <span className="designer-data__value-name">{name}</span>
+                <RemoveButton
+                  label={t('dashboards.designer.removeValue', { field: name })}
+                  disabled={visual.measures.length === 1}
+                  onClick={() => {
+                    pickMeasure(measure, false);
+                  }}
+                />
+              </li>
+            );
+          })}
+    </ul>
+  );
+  const box = (well: DataWell): ReactElement => {
+    switch (well.role) {
+      case 'GROUP':
+        return (
+          <div key={well.role} className="designer-field-well">
+            <GroupBySelect
+              label={t(well.label)}
+              visual={visual}
+              catalogue={catalogue}
+              onChange={onChange}
+            />
+          </div>
+        );
+      case 'COLUMNS':
+        return (
+          <div key={well.role} className="designer-field-well">
+            <ColumnFieldSelect
+              label={t(well.label)}
+              visual={visual}
+              catalogue={catalogue}
+              onChange={onChange}
+            />
+          </div>
+        );
+      case 'VALUES':
+        return (
+          <fieldset
+            key={well.role}
+            className="designer-field-well"
+            aria-describedby={`${id}-limit`}
+          >
+            <legend className="designer-field-well__label">{t(well.label)}</legend>
+            <div className="designer-field-well__box">{chosenValues}</div>
+            <p id={`${id}-limit`} className="field__hint">
+              {t(
+                max === 1 ? 'dashboards.designer.measuresOne' : 'dashboards.designer.measuresHint',
+                {
+                  count: max,
+                },
+              )}
+            </p>
+          </fieldset>
+        );
+    }
+  };
+  const valuesWell = wells.find((well) => well.role === 'VALUES');
 
   return (
     <>
       {sourceSelect}
-      {wells !== null && (
-        <fieldset className="field field--group designer-well" aria-describedby={`${id}-category`}>
-          <legend className="field__label designer-well__label">{t(wells.category)}</legend>
-          <p id={`${id}-category`} className="field__hint">
-            {t('dashboards.designer.categoryAxisHint')}
-          </p>
-          {groupBy}
-        </fieldset>
-      )}
-      <fieldset
-        className={`field field--group designer-data${wells === null ? '' : ' designer-well'}`}
-        aria-describedby={`${id}-limit`}
-      >
-        <legend className={`field__label${wells === null ? '' : ' designer-well__label'}`}>
-          {t(
-            wells !== null
-              ? wells.value
-              : type === 'MAP'
-                ? 'dashboards.designer.mapFigure'
-                : 'dashboards.designer.dataLabel',
-          )}
-        </legend>
-        <p id={`${id}-limit`} className="field__hint">
-          {t(max === 1 ? 'dashboards.designer.measuresOne' : 'dashboards.designer.measuresHint', {
-            count: max,
+      <div className="designer-field-wells">{wells.map(box)}</div>
+      <section className="designer-data" aria-labelledby={`${id}-data`}>
+        <h3 id={`${id}-data`} className="designer-field-well__label">
+          {t('dashboards.designer.dataLabel')}
+        </h3>
+        <p className="field__hint">
+          {t('dashboards.designer.dataListHint', {
+            well: valuesWell === undefined ? '' : t(valuesWell.label),
           })}
         </p>
-        <ul className="designer-data__chosen" aria-label={t('dashboards.designer.measuresLabel')}>
-          {onFields
-            ? values.map((value, index) => {
-                const field = descriptor(value.field);
-                const allowed =
-                  field === undefined ? [value.aggregation] : aggregationsFor(field, type);
-                const name = fieldName(value.field, language);
-                return (
-                  <li key={value.field} className="designer-data__value">
-                    <span className="designer-data__value-name" dir="auto">
-                      {name}
-                    </span>
-                    <select
-                      className="field__input designer-data__aggregation"
-                      aria-label={t('dashboards.designer.aggregationLabel', { field: name })}
-                      value={value.aggregation}
-                      disabled={allowed.length === 1}
-                      onChange={(event) => {
-                        setAggregation(index, event.target.value as FieldAggregation);
-                      }}
-                    >
-                      {allowed.map((aggregation) => (
-                        <option key={aggregation} value={aggregation}>
-                          {t(`dashboards.designer.aggregation.${aggregation}`)}
-                        </option>
-                      ))}
-                    </select>
-                    <RemoveButton
-                      label={t('dashboards.designer.removeValue', { field: name })}
-                      disabled={values.length === 1}
-                      onClick={() => {
-                        onChange({
-                          ...visual,
-                          values: values.filter((_, at) => at !== index),
-                        });
-                      }}
-                    />
-                  </li>
-                );
-              })
-            : visual.measures.map((measure) => {
-                const name = t(`dashboards.designer.measure.${measure}`);
-                return (
-                  <li key={measure} className="designer-data__value">
-                    <span className="designer-data__value-name">{name}</span>
-                    <RemoveButton
-                      label={t('dashboards.designer.removeValue', { field: name })}
-                      disabled={visual.measures.length === 1}
-                      onClick={() => {
-                        pickMeasure(measure, false);
-                      }}
-                    />
-                  </li>
-                );
-              })}
-        </ul>
         {replaced !== null && (
           <p className="designer-data__note" role="status">
             {t(REPLACED_NOTE[replaced])}
@@ -419,11 +450,7 @@ export function DataPanel({
         {fields.error !== undefined && fields.error !== null && (
           <p className="designer__hint">{t('dashboards.designer.fieldsUnavailable')}</p>
         )}
-      </fieldset>
-      {wells === null && groupBy}
-      {type === 'HEATMAP' && (
-        <ColumnFieldSelect visual={visual} catalogue={catalogue} onChange={onChange} />
-      )}
+      </section>
       {onFields || type === 'MAP' ? (
         // A map filters its figures whatever they are (docs/architecture/dashboard-designer-map-visual.md).
         <FiltersEditor visual={visual} catalogue={catalogue} onChange={onChange} />
@@ -471,40 +498,43 @@ function FieldOptions({ fields }: { fields: readonly FieldDescriptor[] }): React
 
 /** A heatmap's columns (22 Nov 2026): a status, yes/no or item field; the rows' field taken swaps the two. */
 function ColumnFieldSelect({
+  label,
   visual,
   catalogue,
   onChange,
 }: {
+  label: string;
   visual: Visual;
   catalogue: readonly FieldDescriptor[];
   onChange: (next: Visual) => void;
 }): ReactElement {
-  const { t } = useI18n();
   const id = useId();
   const axes = groupFieldsFor(grainOf(visual, catalogue), 'HEATMAP', catalogue);
   return (
     <div className="field">
-      <label className="field__label" htmlFor={`${id}-columns`}>
-        {t('dashboards.designer.heatmapColumns')}
+      <label className="designer-field-well__label" htmlFor={`${id}-columns`}>
+        {label}
       </label>
-      <select
-        id={`${id}-columns`}
-        className="field__input"
-        value={visual.columnField ?? ''}
-        disabled={axes.length <= 1}
-        onChange={(event) => {
-          const chosen = event.target.value;
-          onChange({
-            ...visual,
-            columnField: chosen,
-            ...(chosen === visual.groupField ? { groupField: visual.columnField ?? null } : {}),
-            // Its names name the old fields' values.
-            labels: null,
-          });
-        }}
-      >
-        <FieldOptions fields={axes} />
-      </select>
+      <div>
+        <select
+          id={`${id}-columns`}
+          className="field__input"
+          value={visual.columnField ?? ''}
+          disabled={axes.length <= 1}
+          onChange={(event) => {
+            const chosen = event.target.value;
+            onChange({
+              ...visual,
+              columnField: chosen,
+              ...(chosen === visual.groupField ? { groupField: visual.columnField ?? null } : {}),
+              // Its names name the old fields' values.
+              labels: null,
+            });
+          }}
+        >
+          <FieldOptions fields={axes} />
+        </select>
+      </div>
     </div>
   );
 }
@@ -516,10 +546,12 @@ const DATE_UNITS: readonly DateUnit[] = ['YEAR', 'MONTH'];
  * field with a Year/Month select beside it. A line, and a visual over time, groups by its fields only.
  */
 function GroupBySelect({
+  label,
   visual,
   catalogue,
   onChange,
 }: {
+  label: string;
   visual: Visual;
   catalogue: readonly FieldDescriptor[];
   onChange: (next: Visual) => void;
@@ -543,14 +575,8 @@ function GroupBySelect({
   ));
   return (
     <div className="field">
-      <label className="field__label" htmlFor={`${id}-group`}>
-        {t(
-          visual.visualType === 'MAP'
-            ? 'dashboards.designer.mapPlaces'
-            : visual.visualType === 'HEATMAP'
-              ? 'dashboards.designer.heatmapRows'
-              : 'dashboards.designer.groupByLabel',
-        )}
+      <label className="designer-field-well__label" htmlFor={`${id}-group`}>
+        {label}
       </label>
       <div className={dateField ? 'designer-data__group-by' : undefined}>
         <select
