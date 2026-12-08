@@ -8381,7 +8381,8 @@ tr[data-flagged='true'] {
   stroke-width: 1.5;
 }
 
-.designer__pane-chevron {
+.designer__pane-chevron,
+.designer__history-icon {
   display: inline-flex;
 }
 

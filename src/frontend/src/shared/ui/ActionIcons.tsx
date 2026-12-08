@@ -53,3 +53,23 @@ export function ChevronIcon({ towards }: { towards: 'start' | 'end' }): ReactEle
     </Icon>
   );
 }
+
+/** An arrow turning back: undo the last change. */
+export function UndoIcon(): ReactElement {
+  return (
+    <Icon>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </Icon>
+  );
+}
+
+/** An arrow turning forward: redo the change undone. */
+export function RedoIcon(): ReactElement {
+  return (
+    <Icon>
+      <path d="m15 14 5-5-5-5" />
+      <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+    </Icon>
+  );
+}

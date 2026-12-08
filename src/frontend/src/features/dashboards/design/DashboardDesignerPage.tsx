@@ -15,7 +15,7 @@ import { fieldMessage } from '@/features/identity-access/problems.ts';
 import { ApiError, type FieldIssue } from '@/shared/api/httpClient.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
-import { ChevronIcon } from '@/shared/ui/ActionIcons.tsx';
+import { ChevronIcon, RedoIcon, UndoIcon } from '@/shared/ui/ActionIcons.tsx';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
 import { HelpTip } from '@/shared/ui/HelpTip.tsx';
 import { PageHeader } from '@/shared/ui/Layout.tsx';
@@ -82,6 +82,14 @@ import { edgeScroller } from './edgeScroll.ts';
 import { type Guide, guidesFor, snappedPlace, snappedSize } from './guides.ts';
 import { VisualBodyBox } from './FitToBox.tsx';
 import { VisualIcon } from './VisualIcon.tsx';
+import {
+  historyKey,
+  historyOf,
+  recorded,
+  redone,
+  undone,
+  type UndoHistory,
+} from './undoHistory.ts';
 import { type SizeBounds, VisualSettings } from './VisualSettings.tsx';
 import {
   hasWidgetsToSplit,
@@ -282,6 +290,35 @@ function withoutVisuals(all: Draft[], keys: readonly string[], keepVisuals: bool
   }, all);
 }
 
+/** What undo and redo go back and forth between: every page's visuals, and the pages. */
+interface DesignState {
+  design: Draft[];
+  pages: DesignPage[];
+}
+
+const sameState = (a: DesignState, b: DesignState): boolean =>
+  sameDesign(plain(a.design), plain(b.design)) &&
+  JSON.stringify(a.pages) === JSON.stringify(b.pages);
+
+/** The page to show once the design goes from `from` to `to`: the one shown, if it changed or none did, else the first that changed. */
+function pageOfStep(from: DesignState, to: DesignState, shown: number): number {
+  const count = Math.max(from.pages.length, to.pages.length);
+  const changed = (number: number) =>
+    !sameDesign(plain(onPage(from.design, number)), plain(onPage(to.design, number))) ||
+    JSON.stringify(from.pages[number - 1]) !== JSON.stringify(to.pages[number - 1]);
+  const first = Array.from({ length: count }, (_, index) => index + 1).find(changed);
+  const target = first === undefined || changed(shown) ? shown : first;
+  return Math.max(1, Math.min(target, to.pages.length));
+}
+
+/** A key pressed in a box being typed in, or in a dialog: its own undo, or none, not the design's. */
+const typesText = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    target.closest('textarea, dialog, [role="dialog"]') !== null ||
+    (target instanceof HTMLInputElement &&
+      !['checkbox', 'radio', 'button', 'range', 'color'].includes(target.type)));
+
 export function DashboardDesignerPage(): ReactElement {
   const { t, language } = useI18n();
   const [saved, setSaved] = useState<Visual[] | null>(null);
@@ -338,6 +375,10 @@ export function DashboardDesignerPage(): ReactElement {
   const [removingKeys, setRemovingKeys] = useState<readonly string[]>([]);
   // A tile dragged from the gallery: its name follows the pointer until it is dropped.
   const [ghost, setGhost] = useState<{ x: number; y: number; label: string } | null>(null);
+  // Undo and redo (9 Dec 2026): the design's states before each change, null until it is read.
+  const [history, setHistory] = useState<UndoHistory<DesignState> | null>(null);
+  // How the next design seen is taken: as a new start (a design read), as the same state (widgets split from one section), or as a change.
+  const historyStart = useRef<'reset' | 'absorb' | null>('reset');
   // A click that ends a drag from the gallery adds nothing more.
   const draggedFromGallery = useRef(false);
   const canvas = useRef<HTMLDivElement>(null);
@@ -393,6 +434,7 @@ export function DashboardDesignerPage(): ReactElement {
   const load = useCallback(() => {
     designApi.get({}).then(
       (design) => {
+        historyStart.current = 'reset';
         adopt(design);
         setIsStandard(design.isStandard);
         setIsPersonal(design.isPersonal === true);
@@ -441,6 +483,8 @@ export function DashboardDesignerPage(): ReactElement {
   // read, so it is split again. Adjusted while rendering, as React has state derived from other state adjusted.
   const viewWidgets = view.data?.widgets;
   if (viewWidgets !== undefined && hasWidgetsToSplit(visuals, viewWidgets)) {
+    // Not a step to undo: undone, the widgets would only be split again.
+    historyStart.current ??= 'absorb';
     setVisuals(packed(splitWidgets(visuals, viewWidgets, keyed)));
   }
 
@@ -480,6 +524,72 @@ export function DashboardDesignerPage(): ReactElement {
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       deleteSelection(event);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  // Each change becomes a step to undo once it settles: a drag is one step, from where the visual was to where it is dropped, and so is a word
+  // typed.
+  useEffect(() => {
+    if (saved === null || draggingKeys.length > 0) {
+      return;
+    }
+    const start = historyStart.current;
+    historyStart.current = null;
+    const next = { design, pages };
+    setHistory((past) =>
+      past === null || start === 'reset'
+        ? historyOf(next)
+        : start === 'absorb'
+          ? { ...past, present: next }
+          : recorded(past, next, typesText(document.activeElement) ? Date.now() : 0, sameState),
+    );
+  }, [design, pages, draggingKeys, saved]);
+
+  /** Puts the design in the state `to` of the history `next`, showing the page it changed on. */
+  const stepTo = (next: UndoHistory<DesignState>) => {
+    if (history === null || next === history) {
+      return;
+    }
+    const to = next.present;
+    setHistory(next);
+    setDesign(to.design);
+    setPages(to.pages);
+    setPage((shown) => pageOfStep(history.present, to, shown));
+    setSelectedKeys((keys) =>
+      keys.filter((key) => pathWhere(to.design, (visual) => visual.key === key) !== null),
+    );
+    setPlaceProblem(null);
+    setRemovingKeys([]);
+  };
+  const undo = () => {
+    if (history !== null && !busy) {
+      stepTo(undone(history));
+    }
+  };
+  const redo = () => {
+    if (history !== null && !busy) {
+      stepTo(redone(history));
+    }
+  };
+  const onHistoryKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    const action = historyKey(event);
+    if (action === null || event.defaultPrevented || typesText(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    if (action === 'undo') {
+      undo();
+    } else {
+      redo();
+    }
+  });
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      onHistoryKey(event);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
@@ -1406,6 +1516,32 @@ export function DashboardDesignerPage(): ReactElement {
                     {t('dashboards.designer.useShared')}
                   </button>
                 )}
+                <button
+                  type="button"
+                  className="button button--icon"
+                  aria-label={t('dashboards.designer.undo')}
+                  title={t('dashboards.designer.undoShortcut')}
+                  aria-keyshortcuts="Control+Z Meta+Z"
+                  disabled={busy || history === null || history.past.length === 0}
+                  onClick={undo}
+                >
+                  <span className="shell-icon--mirrored designer__history-icon">
+                    <UndoIcon />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="button button--icon"
+                  aria-label={t('dashboards.designer.redo')}
+                  title={t('dashboards.designer.redoShortcut')}
+                  aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+                  disabled={busy || history === null || history.future.length === 0}
+                  onClick={redo}
+                >
+                  <span className="shell-icon--mirrored designer__history-icon">
+                    <RedoIcon />
+                  </span>
+                </button>
                 <button
                   type="button"
                   className="button"
