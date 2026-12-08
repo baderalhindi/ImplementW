@@ -2229,4 +2229,35 @@ public sealed class PortfolioDesignRulesTests
         Assert.Contains("\"secondary\":true", stored, StringComparison.Ordinal);
         Assert.DoesNotContain("secondary", PortfolioDesignService.DataFieldsOf(Line()), StringComparison.Ordinal);
     }
+    // 9 Dec 2026: a colour per Legend value.
+
+    [Fact]
+    public void AChartWithALegendTakesAColourPerLegendValue() =>
+        Assert.Null(Issue(Line() with { ColumnField = Funding, LegendColors = [new("FUNDED", "#c2557a"), new(null, "#3B78C4")] }));
+
+    [Fact]
+    public void LegendColoursAreRefusedWhenMalformed()
+    {
+        // Without a Legend they are not refused but dropped (see the next test).
+        Assert.Null(Issue(Line() with { LegendColors = [new("FUNDED", "#C2557A")] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].legendColors.color", FieldIssue.NotAllowed),
+            Issue(Line() with { ColumnField = Funding, LegendColors = [new("FUNDED", "red")] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].legendColors.key", FieldIssue.NotAllowed),
+            Issue(Line() with { ColumnField = Funding, LegendColors = [new("a b", "#C2557A")] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].legendColors.key", FieldIssue.Duplicate),
+            Issue(Line() with { ColumnField = Funding, LegendColors = [new("FUNDED", "#C2557A"), new("FUNDED", "#3B78C4")] }));
+    }
+
+    [Fact]
+    public void LegendColoursAreStoredUpperCaseAndDroppedWithTheLegend()
+    {
+        PortfolioVisualInput coloured = Line() with { ColumnField = Funding, LegendColors = [new("FUNDED", "#c2557a")] };
+        Assert.Equal("#C2557A", JsonNode.Parse(PortfolioDesignService.DataFieldsOf(coloured)!)!["legendColors"]![0]!["color"]!.GetValue<string>());
+        Assert.Equal("#C2557A", PortfolioDesignService.LegendColorsOf(coloured)![0].Color);
+        Assert.Null(PortfolioDesignService.LegendColorsOf(coloured with { ColumnField = null }));
+        Assert.DoesNotContain("legendColors", PortfolioDesignService.DataFieldsOf(Line() with { ColumnField = Funding }), StringComparison.Ordinal);
+    }
 }

@@ -7,7 +7,13 @@ import { AxesFormat } from './AxesFormat.tsx';
 import { takesAxes } from './axes.ts';
 import { boxesContainer, isBoxSection } from './boxSections.ts';
 import { DataPanel } from './DataPanel.tsx';
-import { type FieldDescriptor, type Visual, type VisualType } from './designApi.ts';
+import {
+  type FieldDescriptor,
+  type Visual,
+  type VisualResult,
+  type VisualType,
+} from './designApi.ts';
+import { LegendColorsChoice } from './LegendColorsChoice.tsx';
 import {
   hiddenColumnsOf,
   isLastShown,
@@ -351,6 +357,7 @@ export function VisualSettings({
   bounds,
   textRefused,
   drawsDonut = false,
+  figures,
   onChange,
   onReplace,
   onDuplicate,
@@ -359,6 +366,8 @@ export function VisualSettings({
   visual: Visual;
   /** Whether a widget section draws its widget as a donut, which then takes the legend switch as a designed donut does (2 Dec 2026). */
   drawsDonut?: boolean;
+  /** The visual with its figures as last calculated: a chart's Legend colours list the values they have. */
+  figures?: VisualResult | undefined;
   /** The catalogue of the visual's source (recordSources.ts). */
   fields: ApiResource<FieldDescriptor[]>;
   /** The projects' catalogue, which a visual switched back to Projects starts from. */
@@ -512,6 +521,9 @@ export function VisualSettings({
           )}
           {visual.visualType === 'HEATMAP' && (
             <HeatmapNames visual={visual} fields={fields.data ?? []} onChange={onChange} />
+          )}
+          {figures !== undefined && (
+            <LegendColorsChoice visual={visual} figures={figures} onChange={onChange} />
           )}
           {takesAxes(visual.visualType) && <AxesFormat visual={visual} onChange={onChange} />}
         </>

@@ -36,12 +36,14 @@ export function legendFieldsFor(
 /** The visual with `legend` as its Legend (null for none); a Legend keeps the first figure only. */
 export function withLegend(visual: Visual, legend: string | null): Visual {
   if (legend === null) {
-    return { ...visual, columnField: null };
+    return { ...visual, columnField: null, legendColors: null };
   }
   const values = visual.values ?? [];
   return {
     ...visual,
     columnField: legend,
+    // Another field's values are other keys: the colours set for the last one do not carry over.
+    ...(legend === visual.columnField ? {} : { legendColors: null }),
     // Its one value is on the primary axis: a line with a Legend has no secondary one.
     ...(values.length > 0
       ? { values: values.slice(0, 1).map(({ field, aggregation }) => ({ field, aggregation })) }

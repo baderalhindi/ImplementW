@@ -19,7 +19,8 @@ import { AxisBarChart, AxisColumnChart, type AxisProps, SeriesLegend } from './A
 import { ColumnTable } from './ColumnTable.tsx';
 import { HeatmapChart } from './HeatmapChart.tsx';
 import { heatmapLabel, heatmapMatrix, RISK_HEATMAP_COLUMNS, RISK_HEATMAP_ROWS } from './heatmap.ts';
-import { legendGroups, legendOf } from './legend.ts';
+import { legendGroups } from './legend.ts';
+import { useLegendSeries } from './legendColors.ts';
 import { LineChart } from './LineChart.tsx';
 import { MapVisual } from './MapVisual.tsx';
 import { RISK_COUNT_FIELD } from './riskFields.ts';
@@ -117,7 +118,7 @@ export function VisualBody({
   const [active, setActive] = useState<string | null>(null);
   // A chart with a Legend (legend.ts) is drawn from a group per category with a value per Legend value.
   const legend = legendGroups(visual);
-  const legendField = legendOf(visual);
+  const legendSeries = useLegendSeries(visual);
   const groups = legend?.groups ?? visual.groups ?? [];
 
   if (hasColumns(visual)) {
@@ -174,47 +175,16 @@ export function VisualBody({
           filters === undefined ? undefined : drillPath(measure, visual.groupBy, key, filters),
       }));
   const [figure] = figureSeries;
-  // With a Legend, one series per value of its field, each written as its one figure is, coloured as a status scale or categorically.
+  // With a Legend, one series per value of its field, each written as its one figure is, in its default or chosen colour (legendColors.ts).
   const series: Series[] =
-    legend === null || legendField === null || figure === undefined
+    legendSeries === null || figure === undefined
       ? figureSeries
-      : legend.series.map((one) => ({
+      : legendSeries.map((one) => ({
           ...figure,
           key: `legend:${one.key ?? 'none'}`,
-          text: fieldGroupText(
-            legendField,
-            null,
-            {
-              key: one.key,
-              label: one.label,
-              projects: 0,
-              measured: 0,
-              valueEntered: 0,
-              values: [],
-              onPlan: null,
-            },
-            t,
-            language,
-            riskMatrix,
-          ),
+          text: one.text,
         }));
-  const seriesColors =
-    legend === null || legendField === null
-      ? SERIES_COLORS
-      : isStatusScale(fieldParts(legendField).projectionCode)
-        ? bucketColors(
-            legend.series.map((one) =>
-              one.key === null
-                ? 'neutral'
-                : labelOfValue(fieldParts(legendField).projectionCode, one.key, null, language, t)
-                    .tone,
-            ),
-            true,
-          )
-        : bucketColors(
-            legend.series.map(() => 'neutral'),
-            false,
-          );
+  const seriesColors = legendSeries === null ? SERIES_COLORS : legendSeries.map((one) => one.color);
   const seriesColor = (index: number) => seriesColors[index] ?? 'var(--chart-single)';
   const first = series[0];
   if (first === undefined) {

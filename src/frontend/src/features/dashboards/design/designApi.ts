@@ -277,6 +277,12 @@ export interface VisualAxes {
 }
 
 /** A visual as the designer keeps and sends it. Columns and rows count from 0, from the reading start. */
+/** The colour of one Legend value: its key (null for the projects with none) and `#RRGGBB`. */
+export interface LegendColor {
+  key: string | null;
+  color: string;
+}
+
 export interface Visual {
   title: BilingualLabel;
   visualType: VisualType;
@@ -330,6 +336,8 @@ export interface Visual {
    * is on, and on any other visual.
    */
   showLegend?: boolean | null | undefined;
+  /** A column, bar or line chart's colour per value of its Legend (9 Dec 2026, legendColors.ts); absent or null when none is set. */
+  legendColors?: LegendColor[] | null | undefined;
   /** A TEXT visual's words; absent or null on any other visual. */
   text?: TextBox | null | undefined;
   /** A MAP visual's options; absent or null on any other visual, and on a map that shows both. */

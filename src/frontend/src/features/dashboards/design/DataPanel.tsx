@@ -737,7 +737,7 @@ function GroupBySelect({
                     ...(visual.visualType === 'HEATMAP' ? { labels: null } : {}),
                     // A chart grouped by its Legend's field loses the Legend (legend.ts).
                     ...(takesLegend(visual.visualType) && chosen === visual.columnField
-                      ? { columnField: null }
+                      ? { columnField: null, legendColors: null }
                       : {}),
                   },
             );

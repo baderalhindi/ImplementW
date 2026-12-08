@@ -199,6 +199,7 @@ function withoutFigures(visual: VisualResult): Visual {
     columns: visual.columns,
     showTotals: visual.showTotals,
     showLegend: visual.showLegend,
+    legendColors: visual.legendColors,
     text: visual.text,
     map: visual.map,
     ...(visual.children === undefined || visual.children === null
@@ -1642,6 +1643,9 @@ export function DashboardDesignerPage(): ReactElement {
                         bounds={boundsOf(current)}
                         textRefused={textRefusedOf(current.key)}
                         drawsDonut={drawsDonutWidget(current, sources.view)}
+                        {...(current.visualType === 'CONTAINER' || isTextBox(current)
+                          ? {}
+                          : { figures: figuresOf(current) })}
                         onChange={(next) => {
                           place(current.key, next);
                         }}

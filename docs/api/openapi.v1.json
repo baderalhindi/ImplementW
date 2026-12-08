@@ -38888,6 +38888,47 @@
         },
         "description": "What the Excel's dashboard answers (the 5 Nov 2026 review §3). A section is null when the caller holds no permission for it: permissions decide, never a role code. Averages are simple\naverages of project percentages. A project without both percentages is unmeasured, never zero."
       },
+      "PortfolioLegendColor": {
+        "required": [
+          "key",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "color": {
+            "type": "string"
+          }
+        },
+        "description": "The colour a chart with a Legend draws one of its Legend's values in (9 Dec 2026, as Power BI's legend colours): the value's key (a code, yes/no or\nitem id; null for the projects with none), and a colour as `#RRGGBB`. A value with no colour set takes the chart's palette."
+      },
+      "PortfolioLegendColorRequest": {
+        "required": [
+          "key",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "What a TEXT visual says (the 20 Nov 2026 text box): its words in both languages as a visual's title is (R-17: present, not blank, each in its own\nlanguage), its line breaks kept and no other control character; its size, alignment and bold. Its formatting (the 20 Nov 2026 text formatting) is optional,\neach absent or null property its default: no custom font size, no italic or underline, the theme's text and border colours, no background, no border, at\nthe top. Whether the visual is a text box, the trimmed length (2000), the font size's range and the colours' shape are checked by the service."
+      },
       "PortfolioMapOptions": {
         "type": "object",
         "properties": {
@@ -39467,8 +39508,7 @@
               }
             ]
           }
-        },
-        "description": "What a TEXT visual says (the 20 Nov 2026 text box): its words in both languages as a visual's title is (R-17: present, not blank, each in its own\nlanguage), its line breaks kept and no other control character; its size, alignment and bold. Its formatting (the 20 Nov 2026 text formatting) is optional,\neach absent or null property its default: no custom font size, no italic or underline, the theme's text and border colours, no background, no border, at\nthe top. Whether the visual is a text box, the trimmed length (2000), the font size's range and the colours' shape are checked by the service."
+        }
       },
       "PortfolioTextSize": {
         "enum": [
@@ -39998,6 +40038,15 @@
               "null",
               "boolean"
             ]
+          },
+          "legendColors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioLegendColorRequest"
+            }
           }
         }
       },
@@ -40250,6 +40299,15 @@
               "null",
               "boolean"
             ]
+          },
+          "legendColors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioLegendColor"
+            }
           }
         },
         "description": "A visual with its figures; IReadOnlyList&lt;PortfolioVisualGroup&gt;? PortfolioVisualResult.Groups is null when the caller holds no permission for its grouping, and the dashboard leaves it out."
