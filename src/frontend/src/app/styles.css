@@ -8357,12 +8357,28 @@ tr[data-flagged='true'] {
 }
 
 /*
- * The pane folds (8 Dec 2026), as Power BI's Visualizations pane: a chevron at the gallery heading's end hides the gallery and the
- * properties; folded, the pane is a strip holding the chevron over its name, written down the strip beside the canvas.
+ * The pane folds (8 Dec 2026), as Power BI's Visualizations pane: a bare chevron at the gallery heading's end hides the gallery and the
+ * properties; folded, the pane is a thin strip down the screen beside the canvas, the chevron at its top over the pane's name.
  */
 .designer__pane-toggle {
   flex: none;
+  inline-size: 2rem;
+  min-block-size: 2rem;
   margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.designer__pane-toggle:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.designer__pane-toggle svg {
+  stroke-width: 1.5;
 }
 
 .designer__pane-chevron {
@@ -8373,20 +8389,28 @@ tr[data-flagged='true'] {
   flex-direction: row;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2);
+  padding: var(--space-1);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-card);
   background: var(--color-background);
 }
 
+.designer__pane--hidden .designer__pane-toggle {
+  margin-inline-start: 0;
+}
+
 .designer__pane-name {
+  font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
 @media (min-width: 64rem) {
   .designer__pane--hidden {
     flex-direction: column;
+    inline-size: 2.5rem;
+    block-size: calc(100vh - var(--header-block-size) - 2 * var(--space-4));
+    padding-block: var(--space-2);
   }
 
   .designer__pane--hidden .designer__pane-name {
