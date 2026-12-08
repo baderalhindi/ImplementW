@@ -866,9 +866,12 @@ describe('the gallery without the sections list (19 Nov 2026)', () => {
     expect(
       within(gallery)
         .getAllByRole('button')
-        // The gallery's "?" (its note, 24 Nov 2026) is not a tile.
+        // The gallery's "?" (its note, 24 Nov 2026) and the pane's hide chevron (8 Dec 2026) are not tiles.
         .filter(
-          (button) => !widgets.contains(button) && !button.classList.contains('help-tip__button'),
+          (button) =>
+            !widgets.contains(button) &&
+            !button.classList.contains('help-tip__button') &&
+            !button.classList.contains('designer__pane-toggle'),
         )
         .map((button) => plain(button.textContent)),
     ).toEqual(types.map((type) => en(`dashboards.designer.type.${type}`)));

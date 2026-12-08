@@ -8338,6 +8338,10 @@ tr[data-flagged='true'] {
     grid-template-columns: minmax(0, 1fr) 22rem;
   }
 
+  .designer__workspace--pane-hidden {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
   .designer__pane {
     position: sticky;
     inset-block-start: calc(var(--header-block-size) + var(--space-4));
@@ -8350,6 +8354,44 @@ tr[data-flagged='true'] {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+/*
+ * The pane folds (8 Dec 2026), as Power BI's Visualizations pane: a chevron at the gallery heading's end hides the gallery and the
+ * properties; folded, the pane is a strip holding the chevron over its name, written down the strip beside the canvas.
+ */
+.designer__pane-toggle {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.designer__pane-chevron {
+  display: inline-flex;
+}
+
+.designer__pane--hidden {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-background);
+}
+
+.designer__pane-name {
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+@media (min-width: 64rem) {
+  .designer__pane--hidden {
+    flex-direction: column;
+  }
+
+  .designer__pane--hidden .designer__pane-name {
+    writing-mode: vertical-rl;
+  }
 }
 
 .designer__gallery,
