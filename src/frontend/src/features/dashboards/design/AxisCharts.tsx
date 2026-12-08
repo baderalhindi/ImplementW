@@ -186,8 +186,11 @@ export function AxisColumnChart({
   series,
   missing,
   format,
+  figures = true,
   ...props
 }: AxisProps & {
+  /** Whether each column writes its figure over it; false where they would crowd (a Legend of many values), each still in its tooltip. */
+  figures?: boolean;
   groups: {
     key: string;
     text: string;
@@ -257,18 +260,20 @@ export function AxisColumnChart({
                             />
                           )}
                           {/* A figure missing beside others is a dash, named in its column's tooltip. */}
-                          <span
-                            className="axis-chart__value"
-                            dir="ltr"
-                            style={{
-                              insetBlockEnd:
-                                bar === null || bar.below
-                                  ? percentOf(scale, scale.base)
-                                  : percentOf(scale, value ?? scale.base),
-                            }}
-                          >
-                            {value === null ? '–' : format(value, index)}
-                          </span>
+                          {figures && (
+                            <span
+                              className="axis-chart__value"
+                              dir="ltr"
+                              style={{
+                                insetBlockEnd:
+                                  bar === null || bar.below
+                                    ? percentOf(scale, scale.base)
+                                    : percentOf(scale, value ?? scale.base),
+                              }}
+                            >
+                              {value === null ? '–' : format(value, index)}
+                            </span>
+                          )}
                         </span>
                       );
                     })

@@ -85,6 +85,9 @@ function barTotal(values: readonly (number | null)[]): number | null {
   return known.length === 0 ? null : known.reduce((sum, value) => sum + value, 0);
 }
 
+/** A column chart split by a Legend writes its columns' figures up to this many series; beyond, the figures are in the tooltips only. */
+const MAX_WRITTEN_SERIES = 3;
+
 const SERIES_COLORS = [
   'var(--chart-category-1)',
   'var(--chart-category-2)',
@@ -518,6 +521,7 @@ export function VisualBody({
           }))}
           missing={t('dashboards.insights.notAvailable')}
           format={(value, index) => (series[index] ?? first).format(value)}
+          figures={legend === null || series.length <= MAX_WRITTEN_SERIES}
         />
       );
     case 'HEATMAP': {

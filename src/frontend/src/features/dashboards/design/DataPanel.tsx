@@ -309,7 +309,10 @@ export function DataPanel({
   const secondaryRefused = !onFields || values.length >= max || legendOf(visual) !== null;
   const addSecondary = (key: string) => {
     const field = descriptor(key);
-    const [aggregation] = field === undefined ? [] : aggregationsFor(field, type);
+    const allowed = field === undefined ? [] : aggregationsFor(field, type);
+    // The primary value's calculation where the field takes it (an average beside an average), else the field's first.
+    const primary = values.find((value) => !isSecondary(value))?.aggregation;
+    const aggregation = primary !== undefined && allowed.includes(primary) ? primary : allowed[0];
     if (aggregation !== undefined) {
       setReplaced(null);
       onChange({ ...visual, values: [...values, { field: key, aggregation, secondary: true }] });
@@ -597,7 +600,7 @@ function ColumnFieldSelect({
       <label className="designer-field-well__label" htmlFor={`${id}-columns`}>
         {label}
       </label>
-      <div>
+      <div className="designer-field-well__box">
         <select
           id={`${id}-columns`}
           className="field__input"
@@ -641,7 +644,7 @@ function LegendSelect({
       <label className="designer-field-well__label" htmlFor={`${id}-legend`}>
         {label}
       </label>
-      <div>
+      <div className="designer-field-well__box">
         <select
           id={`${id}-legend`}
           className="field__input"
@@ -702,7 +705,13 @@ function GroupBySelect({
       <label className="designer-field-well__label" htmlFor={`${id}-group`}>
         {label}
       </label>
-      <div className={dateField ? 'designer-data__group-by' : undefined}>
+      <div
+        className={
+          dateField
+            ? 'designer-field-well__box designer-data__group-by'
+            : 'designer-field-well__box'
+        }
+      >
         <select
           id={`${id}-group`}
           className="field__input"

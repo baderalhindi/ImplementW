@@ -8828,8 +8828,7 @@ tr[data-flagged='true'] {
   color: var(--color-text);
 }
 
-.designer-field-well__box,
-.designer-field-well .field > :last-child {
+.designer-field-well__box {
   padding: var(--space-1);
   border: 1px dashed var(--color-border);
   border-radius: var(--radius);
