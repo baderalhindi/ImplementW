@@ -9942,7 +9942,12 @@ tr[data-flagged='true'] {
 
 /* A ring made larger writes its total larger too, in the same proportion (1.75rem at its usual 10.5rem). */
 .distribution--donut[style*='--donut-size'] .donut__value {
-  font-size: calc(var(--donut-size) / 6);
+  /* A sixth of the ring, or less for a long figure, so it fits the hole on one line (9 Dec 2026). */
+  font-size: min(
+    calc(var(--donut-size) / 6),
+    calc(var(--donut-size) * 1.15 / var(--centre-chars, 1))
+  );
+  white-space: nowrap;
 }
 
 .distribution--donut[style*='--donut-size'] .donut__label {
@@ -9989,7 +9994,10 @@ tr[data-flagged='true'] {
 }
 
 .distribution--donut.is-unlabelled .donut__value {
-  font-size: calc(var(--donut-size) / 4.5);
+  font-size: min(
+    calc(var(--donut-size) / 4.5),
+    calc(var(--donut-size) * 1.15 / var(--centre-chars, 1))
+  );
 }
 
 /* The one tooltip (HoverTip): the hovered mark's colour key and name, its figure, then a further line; it opens towards the window's middle. */
