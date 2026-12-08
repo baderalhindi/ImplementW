@@ -38,6 +38,7 @@ export function DonutWithLegend({
   onActive,
   pie = false,
   legend = true,
+  formatTotal,
 }: {
   buckets: ChartBucket[];
   /** The table's name for a screen reader: the chart's title. */
@@ -51,6 +52,8 @@ export function DonutWithLegend({
   pie?: boolean;
   /** Whether the legend is drawn (a designed visual's "Show the legend"); without it, the ring alone in a visual, its values named on hover. */
   legend?: boolean;
+  /** How the centre writes the total: as the legend's figures are (DonutChart). */
+  formatTotal?: ((total: number) => string) | undefined;
 }): ReactElement {
   const { t } = useI18n();
   const lift = (key: string) => (active === null ? '' : active === key ? 'is-active' : 'is-dimmed');
@@ -96,6 +99,7 @@ export function DonutWithLegend({
         onActive={onActive}
         totalLabel={totalLabel}
         pie={pie}
+        formatTotal={formatTotal}
       />
       <table className="widget__distribution distribution__donut">
         <caption className="visually-hidden">{caption}</caption>

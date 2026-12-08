@@ -13,6 +13,8 @@ export const DONUT_BESIDE_MIN_PX = 120;
 export const DONUT_STACKED_MIN_PX = 64;
 /** The space between a ring and the legend under it. */
 const STACK_GAP_PX = 16;
+/** The space between a ring and the legend beside it. */
+const BESIDE_GAP_PX = 24;
 
 /** Where a ring's legend goes: beside it, under it, or nowhere (the ring alone, its values named on hover). */
 export type DonutLegendPlace = 'beside' | 'stacked' | 'ring';
@@ -32,6 +34,8 @@ export function donutLayout(
   box: BoxSize | null,
   legendHeight = 0,
   legend = true,
+  /** The legend's own width, its names and figures unwrapped: a wider legend (figures in SAR) keeps that much room beside the ring (9 Dec 2026). */
+  legendWidth = 0,
 ): DonutLayout | null {
   if (box === null) {
     return null;
@@ -40,7 +44,7 @@ export function donutLayout(
   if (!legend) {
     return { size: Math.max(0, largest(box.width, box.height)), place: 'ring' };
   }
-  const besideWidth = box.width - LEGEND_ROOM_PX;
+  const besideWidth = box.width - Math.max(LEGEND_ROOM_PX, legendWidth + BESIDE_GAP_PX);
   const beside = besideWidth < DONUT_BESIDE_MIN_PX ? 0 : largest(box.height, besideWidth);
   const under = largest(box.width, box.height - legendHeight - STACK_GAP_PX);
   return beside > 0 && beside >= under
@@ -74,6 +78,27 @@ export function roomOf(box: HTMLElement): BoxSize | null {
  * The ring's size and its legend's place for the donut box `element`, measured again whenever its room changes: only in a designed visual (which gives the donut its
  * room); elsewhere null, the usual size.
  */
+/**
+ * A legend table's width with nothing wrapped: a hidden copy laid out at its content's width beside it, measured and taken away, so the room the
+ * table is given now (squeezed beside the ring, or spread under it) does not change the answer.
+ */
+function naturalWidth(table: HTMLTableElement): number {
+  const copy = table.cloneNode(true) as HTMLTableElement;
+  copy.setAttribute('aria-hidden', 'true');
+  Object.assign(copy.style, {
+    position: 'absolute',
+    visibility: 'hidden',
+    inlineSize: 'max-content',
+    maxInlineSize: 'none',
+    insetBlockStart: '0',
+    insetInlineStart: '0',
+  });
+  table.after(copy);
+  const width = copy.offsetWidth;
+  copy.remove();
+  return width;
+}
+
 export function useDonutLayout(
   element: RefObject<HTMLElement | null>,
   legend = true,
@@ -95,7 +120,15 @@ export function useDonutLayout(
       // laid out larger than the room, and a ring sized from it would grow it further.
       const room = box.closest('.is-scaled') === null ? roomOf(box) : null;
       const table = box.querySelector('table');
-      const next = room === null ? null : donutLayout(room, table?.offsetHeight ?? 0, legend);
+      const next =
+        room === null
+          ? null
+          : donutLayout(
+              room,
+              table?.offsetHeight ?? 0,
+              legend,
+              table === null ? 0 : naturalWidth(table),
+            );
       setLayout((current) =>
         current?.size === next?.size && current?.place === next?.place ? current : next,
       );

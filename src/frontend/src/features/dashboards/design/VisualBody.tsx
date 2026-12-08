@@ -500,6 +500,7 @@ export function VisualBody({
           onActive={setActive}
           pie={visual.visualType === 'PIE'}
           legend={visual.showLegend !== false}
+          formatTotal={(total) => first.format(total)}
         />
       );
     }

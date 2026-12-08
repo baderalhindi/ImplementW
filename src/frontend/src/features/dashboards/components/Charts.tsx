@@ -55,6 +55,7 @@ export function DonutChart({
   totalLabel,
   summary,
   pie = false,
+  formatTotal,
 }: {
   buckets: ChartBucket[];
   active: string | null;
@@ -64,6 +65,8 @@ export function DonutChart({
   summary?: { value: string; label: string };
   /** A full disc: the ring drawn as thick as its radius, with no centre to write in (the 17 Nov 2026 designer). */
   pie?: boolean;
+  /** How the centre writes the total: as the figures are written (64.7 billion SAR, 9 Dec 2026); a count as it is otherwise. */
+  formatTotal?: ((total: number) => string) | undefined;
 }): ReactElement {
   const navigate = useNavigate();
   const radius = pie ? SIZE / 4 : RADIUS;
@@ -136,7 +139,9 @@ export function DonutChart({
           }
         >
           <span className="donut__value" dir="ltr">
-            {hovered === undefined ? (summary?.value ?? total) : (hovered.value ?? hovered.count)}
+            {hovered === undefined
+              ? (summary?.value ?? formatTotal?.(total) ?? total)
+              : (hovered.value ?? hovered.count)}
           </span>
           <span className="donut__label">
             {hovered !== undefined && <span className="distribution__key" />}

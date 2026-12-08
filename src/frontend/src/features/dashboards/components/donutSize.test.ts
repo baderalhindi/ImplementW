@@ -43,4 +43,17 @@ describe('donut layout', () => {
   test('an unmeasured room is left as it is', () => {
     expect(donutLayout(null)).toBeNull();
   });
+
+  test('a legend wider than its least room keeps its own width beside the ring, else goes under it (9 Dec 2026)', () => {
+    // 560 wide: a 330px legend leaves 206 beside it; under it, a 240 tall legend leaves the ring 144 of 400.
+    expect(donutLayout({ width: 560, height: 400 }, 240, true, 330)).toEqual({
+      size: 206,
+      place: 'beside',
+    });
+    // 420 wide: 66 beside is under the least, so the legend goes under the ring.
+    expect(donutLayout({ width: 420, height: 400 }, 240, true, 330)).toEqual({
+      size: 144,
+      place: 'stacked',
+    });
+  });
 });
