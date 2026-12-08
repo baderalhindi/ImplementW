@@ -888,11 +888,14 @@ describe('chart axes (19 Nov 2026, axes contract)', () => {
     ).toBeTruthy();
     expect(formatBox(X)).toBeTruthy();
 
+    // A bar takes one value: its box is one select showing it, no list (9 Dec 2026).
     await addVisual(user, 'BAR');
     expect(within(settings()).getByRole('combobox', { name: Y })).toBeTruthy();
+    expect(dataBox(X).contains(valuePicker())).toBe(true);
+    expect(valuePicker().value).toMatch(/^measure:/);
     expect(
-      within(dataBox(X)).getByRole('list', { name: en('dashboards.designer.measuresLabel') }),
-    ).toBeTruthy();
+      within(dataBox(X)).queryByRole('list', { name: en('dashboards.designer.measuresLabel') }),
+    ).toBeNull();
 
     // Any other type keeps its one Data box and has no Format part.
     await addVisual(user, 'TABLE');
@@ -1061,7 +1064,7 @@ describe('chart axes (19 Nov 2026, axes contract)', () => {
 });
 
 describe('the data boxes (8 Dec 2026, Power BI field wells)', () => {
-  test('a donut names its grouping Legend and its figure Values, picked in the Values box', async () => {
+  test('a donut names its grouping Legend and its figure Values, one select showing the figure it draws', async () => {
     designerApi();
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
@@ -1073,10 +1076,19 @@ describe('the data boxes (8 Dec 2026, Power BI field wells)', () => {
     const valuesBox = within(settings()).getByRole('group', {
       name: en('dashboards.designer.wellValues'),
     });
+    // One value: no list and no "Add data fields here", the select shows the figure (9 Dec 2026).
     expect(
-      within(valuesBox).getByRole('list', { name: en('dashboards.designer.measuresLabel') }),
-    ).toBeTruthy();
+      within(valuesBox).queryByRole('list', { name: en('dashboards.designer.measuresLabel') }),
+    ).toBeNull();
     expect(valuesBox.contains(valuePicker())).toBe(true);
+    expect(valuePicker().value).toBe('measure:PROJECTS');
+    expect(
+      Array.from(valuePicker().options).some(
+        (option) => option.text === en('dashboards.designer.addDataFields'),
+      ),
+    ).toBe(false);
+    await user.selectOptions(valuePicker(), 'measure:VALUE_SAR');
+    expect(valuePicker().value).toBe('measure:VALUE_SAR');
     expect(
       within(settings()).queryByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
     ).toBeNull();

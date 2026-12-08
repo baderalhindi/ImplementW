@@ -438,10 +438,10 @@ describe("a map's settings", () => {
       pane().queryByRole('option', { name: en('dashboards.designer.measure.AVERAGE_ACTUAL') }),
     ).toBeNull();
 
-    // The Figure box's picker (9 Dec 2026).
+    // The Figure box: one select showing the figure (9 Dec 2026).
     await user.selectOptions(
       pane().getByRole('combobox', {
-        name: en('dashboards.designer.addValue', { well: en('dashboards.designer.mapFigure') }),
+        name: en('dashboards.designer.mapFigure'),
       }),
       'measure:VALUE_SAR',
     );
@@ -500,7 +500,7 @@ describe("a map's settings", () => {
 
     await user.selectOptions(
       pane().getByRole('combobox', {
-        name: en('dashboards.designer.addValue', { well: en('dashboards.designer.mapFigure') }),
+        name: en('dashboards.designer.mapFigure'),
       }),
       `field:${FIELD.ACTUAL_EXPENDITURE}`,
     );

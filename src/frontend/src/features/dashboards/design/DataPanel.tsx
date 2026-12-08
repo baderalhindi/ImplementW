@@ -202,6 +202,31 @@ export function DataPanel({
       ),
     });
   };
+  // A field value's calculation select: Sum, Average, Count and the like, as the field takes them.
+  const calculation = (value: FieldValue, index: number) => {
+    const field = descriptor(value.field);
+    const allowed = field === undefined ? [value.aggregation] : aggregationsFor(field, type);
+    return (
+      <select
+        className="field__input designer-data__aggregation"
+        aria-label={t('dashboards.designer.aggregationLabel', {
+          field: fieldName(value.field, language),
+        })}
+        value={value.aggregation}
+        disabled={allowed.length === 1}
+        onChange={(event) => {
+          setAggregation(index, event.target.value as FieldAggregation);
+        }}
+      >
+        {allowed.map((aggregation) => (
+          <option key={aggregation} value={aggregation}>
+            {t(`dashboards.designer.aggregation.${aggregation}`)}
+          </option>
+        ))}
+      </select>
+    );
+  };
+  const singleCalculation = values[0] === undefined ? null : calculation(values[0], 0);
   const valueChips = (secondary: boolean, label: string) => (
     <ul className="designer-data__chosen" aria-label={label}>
       {onFields
@@ -209,30 +234,13 @@ export function DataPanel({
             if (isSecondary(value) !== secondary) {
               return [];
             }
-            const field = descriptor(value.field);
-            const allowed =
-              field === undefined ? [value.aggregation] : aggregationsFor(field, type);
             const name = fieldName(value.field, language);
             return [
               <li key={value.field} className="designer-data__value">
                 <span className="designer-data__value-name" dir="auto">
                   {name}
                 </span>
-                <select
-                  className="field__input designer-data__aggregation"
-                  aria-label={t('dashboards.designer.aggregationLabel', { field: name })}
-                  value={value.aggregation}
-                  disabled={allowed.length === 1}
-                  onChange={(event) => {
-                    setAggregation(index, event.target.value as FieldAggregation);
-                  }}
-                >
-                  {allowed.map((aggregation) => (
-                    <option key={aggregation} value={aggregation}>
-                      {t(`dashboards.designer.aggregation.${aggregation}`)}
-                    </option>
-                  ))}
-                </select>
+                {calculation(value, index)}
                 <RemoveButton
                   label={t('dashboards.designer.removeValue', { field: name })}
                   // The primary axis keeps one value.
@@ -357,27 +365,54 @@ export function DataPanel({
           <fieldset
             key={well.role}
             className="designer-field-well"
-            aria-describedby={`${id}-limit`}
+            aria-describedby={max > 1 ? `${id}-limit` : undefined}
           >
             <legend className="designer-field-well__label">{t(well.label)}</legend>
             <div className="designer-field-well__box">
-              {chosenValues}
-              <ValuePicker
-                label={t('dashboards.designer.addValue', { well: t(well.label) })}
-                figures={figures.filter(
-                  (measure) => onFields || !visual.measures.includes(measure),
-                )}
-                sources={sources}
-                taken={(key) => onFields && values.some((value) => value.field === key)}
-                // A box with room takes another; a box of one swaps its value for the one picked.
-                disabled={max > 1 && chosen >= max}
-                onMeasure={(measure) => {
-                  pickMeasure(measure, true);
-                }}
-                onField={(field) => {
-                  pickField(field, true);
-                }}
-              />
+              {max === 1 ? (
+                // A box of one value is one select showing that value (9 Dec 2026); picking another swaps it. A field's calculation sits beside it.
+                <div className="designer-data__group-by">
+                  <ValuePicker
+                    label={t(well.label)}
+                    chosen={
+                      onFields
+                        ? `field:${values[0]?.field ?? ''}`
+                        : `measure:${visual.measures[0] ?? ''}`
+                    }
+                    figures={figures}
+                    sources={sources}
+                    taken={() => false}
+                    disabled={false}
+                    onMeasure={(measure) => {
+                      pickMeasure(measure, true);
+                    }}
+                    onField={(field) => {
+                      pickField(field, true);
+                    }}
+                  />
+                  {onFields && singleCalculation}
+                </div>
+              ) : (
+                <>
+                  {chosenValues}
+                  <ValuePicker
+                    label={t('dashboards.designer.addValue', { well: t(well.label) })}
+                    chosen={null}
+                    figures={figures.filter(
+                      (measure) => onFields || !visual.measures.includes(measure),
+                    )}
+                    sources={sources}
+                    taken={(key) => onFields && values.some((value) => value.field === key)}
+                    disabled={max > 1 && chosen >= max}
+                    onMeasure={(measure) => {
+                      pickMeasure(measure, true);
+                    }}
+                    onField={(field) => {
+                      pickField(field, true);
+                    }}
+                  />
+                </>
+              )}
             </div>
             {replaced !== null && (
               <p className="designer-data__note" role="status">
@@ -387,14 +422,11 @@ export function DataPanel({
             {fields.error !== undefined && fields.error !== null && (
               <p className="designer__hint">{t('dashboards.designer.fieldsUnavailable')}</p>
             )}
-            <p id={`${id}-limit`} className="field__hint">
-              {t(
-                max === 1 ? 'dashboards.designer.measuresOne' : 'dashboards.designer.measuresHint',
-                {
-                  count: max,
-                },
-              )}
-            </p>
+            {max > 1 && (
+              <p id={`${id}-limit`} className="field__hint">
+                {t('dashboards.designer.measuresHint', { count: max })}
+              </p>
+            )}
           </fieldset>
         );
     }
@@ -537,9 +569,11 @@ function LegendSelect({
 /**
  * A values box's picker (9 Dec 2026), as its Legend's: "Add data fields here", then the Portfolio figures and each source's fields the type takes,
  * a figure with its kind beside it; a field already drawn is not offered again. Picked, the value joins the box with its calculation to choose.
+ * A box of one value is this select alone, showing the value it holds.
  */
 function ValuePicker({
   label,
+  chosen,
   figures,
   sources,
   taken,
@@ -548,6 +582,8 @@ function ValuePicker({
   onField,
 }: {
   label: string;
+  /** The value a box of one shows, as an option's value (`measure:` or `field:` and its key); null for a box that adds values. */
+  chosen: string | null;
   figures: readonly Measure[];
   sources: readonly {
     code: string;
@@ -563,11 +599,15 @@ function ValuePicker({
   const { t, language } = useI18n();
   const MEASURE = 'measure:';
   const FIELD = 'field:';
+  const offeredValues = [
+    ...figures.map((measure) => `${MEASURE}${measure}`),
+    ...sources.flatMap((one) => one.fields.map((field) => `${FIELD}${field.key}`)),
+  ];
   return (
     <select
       className="field__input"
       aria-label={label}
-      value=""
+      value={chosen ?? ''}
       disabled={disabled}
       onChange={(event) => {
         const chosen = event.target.value;
@@ -583,7 +623,16 @@ function ValuePicker({
         }
       }}
     >
-      <option value="">{t('dashboards.designer.addDataFields')}</option>
+      {(chosen === null || !offeredValues.includes(chosen)) && (
+        // While the catalogue loads, a box of one names its field from the field's key.
+        <option value={chosen ?? ''}>
+          {chosen === null
+            ? t('dashboards.designer.addDataFields')
+            : chosen.startsWith(MEASURE)
+              ? t(`dashboards.designer.measure.${chosen.slice(MEASURE.length) as Measure}`)
+              : fieldName(chosen.slice(FIELD.length), language)}
+        </option>
+      )}
       {figures.length > 0 && (
         <optgroup label={t('dashboards.designer.portfolioFigures')}>
           {figures.map((measure) => {
