@@ -109,7 +109,8 @@ public sealed record PortfolioVisualRequest(
     string? ColumnField = null,
     PortfolioHeatmapLabelsRequest? Labels = null,
     int? Page = null,
-    bool? ShowLegend = null)
+    bool? ShowLegend = null,
+    PortfolioLegendPosition? LegendPosition = null)
 {
     internal void Validate(string at, List<FieldError> errors)
     {
@@ -184,7 +185,7 @@ public sealed record PortfolioVisualRequest(
             Filters?.Select(f => new PortfolioFieldFilter(f!.Field!, f.Values!)).ToList(), GroupDateUnit, Axes?.ToAxes(), WidgetCode,
             Children?.Select(c => c!.ToInput()).ToList(), HiddenColumns?.Select(c => c!).ToList(),
             Columns?.Select(c => new PortfolioTableColumn(c!.Kind!.Value, c.Key!, c.Aggregation)).ToList(), ShowTotals, Text?.ToTextBox(),
-            Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels(), Page, ShowLegend);
+            Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels(), Page, ShowLegend, LegendPosition);
 
     /// <summary>No title: none sent, or both languages blank.</summary>
     private static bool IsUntitled(BilingualLabelRequest? title) =>

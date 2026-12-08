@@ -4,6 +4,7 @@ import { hoverTip } from '@/shared/ui/hoverTip.ts';
 
 import { Marks } from '../components/Charts.tsx';
 import { type Scale } from './axes.ts';
+import { useLegendSide } from './legendPosition.ts';
 import { type VisualAxes } from './designApi.ts';
 
 // A designed column or bar chart with real axes (docs/architecture/dashboard-designer-axes.md): the value axis in round ticks with gridlines
@@ -205,8 +206,13 @@ export function AxisColumnChart({
 }): ReactElement {
   const { scale, axes } = props;
   const linked = groups.some((group) => group.href !== undefined);
+  const legendSide = useLegendSide();
   return (
-    <div className="axis-chart" aria-hidden={linked ? undefined : true}>
+    <div
+      className="axis-chart"
+      aria-hidden={linked ? undefined : true}
+      data-legend={legendSide ?? undefined}
+    >
       <SeriesLegend series={series} />
       <div className="axis-chart__frame axis-chart__frame--column">
         <AxisTitle

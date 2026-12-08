@@ -33,6 +33,7 @@ import {
 } from './riskFields.ts';
 import { sentText } from './textBox.ts';
 import { takesLegend } from './legend.ts';
+import { keptLegendPosition } from './legendPosition.ts';
 
 // The governed fields a designed visual draws (TASK-112, data fields contract): their names, the calculations each visual type takes, how a
 // calculated value reads and what a visual's filters may test. The API checks the same rules (PortfolioDesignService); nothing here
@@ -403,6 +404,7 @@ export function normalized<T extends Visual>(visual: T): T {
     columns,
     showTotals: _showTotals,
     showLegend: _showLegend,
+    legendPosition: _legendPosition,
     text,
     map,
     ...rest
@@ -461,6 +463,8 @@ export function normalized<T extends Visual>(visual: T): T {
     visual.showLegend === false
       ? { showLegend: false }
       : {}),
+    // Only where a legend is drawn, and only when it is not Auto (keptLegendPosition): a design saved before reads back equal.
+    ...(keptLegendPosition(visual) === null ? {} : { legendPosition: keptLegendPosition(visual) }),
   } as T;
 }
 

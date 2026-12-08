@@ -330,11 +330,19 @@ export interface Visual {
    * is on, and on any other visual.
    */
   showLegend?: boolean | null | undefined;
+  /**
+   * Where its legend goes (9 Dec 2026): on a pie, a donut or a DASHBOARD_WIDGET section whose legend is on, and on a column, bar or line chart;
+   * absent or null for Auto (legendPosition.ts).
+   */
+  legendPosition?: LegendPosition | null | undefined;
   /** A TEXT visual's words; absent or null on any other visual. */
   text?: TextBox | null | undefined;
   /** A MAP visual's options; absent or null on any other visual, and on a map that shows both. */
   map?: MapOptions | null | undefined;
 }
+
+/** Where a legend goes, as Power BI's legend position; null is Auto. */
+export type LegendPosition = 'TOP' | 'BOTTOM' | 'LEFT' | 'RIGHT';
 
 /** A heatmap's name for one value of its rows' or columns' field: the value's key as its cells carry it, and its name in both languages. */
 export interface HeatmapLabel {

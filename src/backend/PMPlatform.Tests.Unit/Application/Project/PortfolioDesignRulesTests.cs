@@ -2056,6 +2056,44 @@ public sealed class PortfolioDesignRulesTests
         Assert.Null(PortfolioDesignService.ResultOf(table, _ => [], types).ShowLegend);
     }
 
+    /// <summary>
+    /// A legend's position (9 Dec 2026): stored and echoed on a visual that draws a legend (a donut whose legend is on, a widget section, a column, bar or
+    /// line chart); dropped on a donut whose legend is off and on any other visual; Auto (null) stores nothing.
+    /// </summary>
+    [Fact]
+    public void ALegendPositionIsKeptOnlyWhereALegendIsDrawn()
+    {
+        IReadOnlyDictionary<string, PortfolioFieldType> types = new Dictionary<string, PortfolioFieldType>(StringComparer.Ordinal);
+        PortfolioVisualInput donut = Visual(PortfolioVisualType.Donut) with { LegendPosition = PortfolioLegendPosition.Bottom };
+
+        Assert.Equal("BOTTOM", JsonNode.Parse(PortfolioDesignService.DataFieldsOf(donut)!)!["legendPosition"]!.GetValue<string>());
+        Assert.Equal(PortfolioLegendPosition.Bottom, PortfolioDesignService.ResultOf(donut, _ => [], types).LegendPosition);
+        Assert.Equal(
+            PortfolioLegendPosition.Left,
+            PortfolioDesignService.ResultOf(Visual(PortfolioVisualType.Column) with { LegendPosition = PortfolioLegendPosition.Left }, _ => [], types).LegendPosition);
+        Assert.Equal(
+            PortfolioLegendPosition.Top,
+            PortfolioDesignService.ResultOf(Visual() with { LegendPosition = PortfolioLegendPosition.Top }, _ => [], types).LegendPosition);
+
+        Assert.Null(PortfolioDesignService.DataFieldsOf(Visual(PortfolioVisualType.Donut)));
+        PortfolioVisualInput hidden = donut with { ShowLegend = false };
+        Assert.Null(JsonNode.Parse(PortfolioDesignService.DataFieldsOf(hidden)!)!["legendPosition"]);
+        Assert.Null(PortfolioDesignService.ResultOf(hidden, _ => [], types).LegendPosition);
+
+        PortfolioVisualInput card = Visual(PortfolioVisualType.Card, PortfolioGroupBy.None) with { LegendPosition = PortfolioLegendPosition.Right };
+        Assert.Null(PortfolioDesignService.ResultOf(card, _ => [], types).LegendPosition);
+
+        PortfolioVisualInput widget = Visual(PortfolioVisualType.Section, PortfolioGroupBy.None) with
+        {
+            Measures = [],
+            Section = PortfolioSection.DashboardWidget,
+            WidgetCode = "PROJECTS_BY_LIFECYCLE",
+            LegendPosition = PortfolioLegendPosition.Right,
+        };
+        Assert.Equal(PortfolioLegendPosition.Right, PortfolioDesignService.ResultOf(widget, _ => [], types).LegendPosition);
+        Assert.Null(PortfolioDesignService.ResultOf(widget with { Section = PortfolioSection.PortfolioTable, WidgetCode = null }, _ => [], types).LegendPosition);
+    }
+
     /// <summary>What <c>data_fields</c> holds for a map: its options (the defaults when sent none) beside its values and filters; read back as saved.</summary>
     [Fact]
     public void AMapsOptionsAreStoredInItsDataFieldsAndReadBack()

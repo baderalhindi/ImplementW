@@ -5,6 +5,7 @@ import { hoverTip } from '@/shared/ui/hoverTip.ts';
 
 import { type Scale } from './axes.ts';
 import { type AxisProps } from './AxisCharts.tsx';
+import { useLegendSide } from './legendPosition.ts';
 import { useBoxSize } from './useBoxSize.ts';
 
 // A designed line chart (TASK-112, more fields): one line per field value over the visual's groups, which run left to right in both languages
@@ -107,9 +108,10 @@ export function LineChart({
   const yOf = (column: number) => (secondary?.of[column] === true ? ySecondary : y);
   const end = width - right;
   const every = Math.ceil(points.length / MAX_LABELS);
+  const legendSide = useLegendSide();
 
   return (
-    <div className="line-chart">
+    <div className="line-chart" data-legend={legendSide ?? undefined}>
       <ul className="trend__legend">
         {series.map((entry, index) => (
           <li key={entry.key}>

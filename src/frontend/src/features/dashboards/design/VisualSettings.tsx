@@ -7,7 +7,12 @@ import { AxesFormat } from './AxesFormat.tsx';
 import { takesAxes } from './axes.ts';
 import { boxesContainer, isBoxSection } from './boxSections.ts';
 import { DataPanel } from './DataPanel.tsx';
-import { type FieldDescriptor, type Visual, type VisualType } from './designApi.ts';
+import {
+  type FieldDescriptor,
+  type LegendPosition,
+  type Visual,
+  type VisualType,
+} from './designApi.ts';
 import {
   hiddenColumnsOf,
   isLastShown,
@@ -24,6 +29,8 @@ import {
   withHeatmapLabel,
 } from './heatmap.ts';
 import { fieldName } from './fields.ts';
+import { legendOf } from './legend.ts';
+import { LEGEND_POSITIONS } from './legendPosition.ts';
 import { mapOptionsOf } from './mapVisual.ts';
 import { isEditableSection, madeEditable } from './tableColumns.ts';
 import { TextBoxSettings } from './TextBoxSettings.tsx';
@@ -308,32 +315,66 @@ function MakeEditable({
 }
 
 /**
- * A pie's or donut's legend (1 Dec 2026): shown, beside the ring or under it as its box gives the larger ring; or hidden, the ring alone filling
- * its box, each value named on hover.
+ * A visual's legend: a pie's or donut's shown or hidden (1 Dec 2026), the ring alone filling its box when hidden, each value named on hover; and
+ * where it goes (9 Dec 2026, as Power BI's legend position): Auto, the place that draws the chart largest, or over, under, left or right of it.
+ * A column, bar or line chart's legend is always shown, so it has the position only.
  */
 function LegendChoice({
   visual,
   onChange,
+  toggles,
 }: {
   visual: Visual;
   onChange: (next: Visual) => void;
+  /** Whether the legend can be hidden: a pie's, a donut's, a widget's donut. */
+  toggles: boolean;
 }): ReactElement {
   const { t } = useI18n();
+  const id = useId();
+  const shown = !toggles || visual.showLegend !== false;
   return (
     <fieldset className="field field--group designer-well">
       <legend className="field__label designer-well__label">
         {t('dashboards.designer.legend')}
       </legend>
-      <label className="field__checkbox">
-        <input
-          type="checkbox"
-          checked={visual.showLegend !== false}
-          onChange={(event) => {
-            onChange({ ...visual, showLegend: event.target.checked ? null : false });
-          }}
-        />
-        {t('dashboards.designer.showLegend')}
-      </label>
+      {toggles && (
+        <label className="field__checkbox">
+          <input
+            type="checkbox"
+            checked={shown}
+            onChange={(event) => {
+              onChange({ ...visual, showLegend: event.target.checked ? null : false });
+            }}
+          />
+          {t('dashboards.designer.showLegend')}
+        </label>
+      )}
+      {shown && (
+        <div className="field">
+          <label className="field__label" htmlFor={`${id}-legend-position`}>
+            {t('dashboards.designer.legendPosition')}
+          </label>
+          <select
+            id={`${id}-legend-position`}
+            className="field__input"
+            value={visual.legendPosition ?? 'AUTO'}
+            onChange={(event) => {
+              const position = event.target.value;
+              onChange({
+                ...visual,
+                legendPosition: position === 'AUTO' ? null : (position as LegendPosition),
+              });
+            }}
+          >
+            <option value="AUTO">{t('dashboards.designer.legendPositionAuto')}</option>
+            {LEGEND_POSITIONS.map((position) => (
+              <option key={position} value={position}>
+                {t(`dashboards.designer.legendPosition${position}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </fieldset>
   );
 }
@@ -445,7 +486,7 @@ export function VisualSettings({
                   : 'dashboards.designer.sectionSettings',
             )}
           </p>
-          {drawsDonut && <LegendChoice visual={visual} onChange={onChange} />}
+          {drawsDonut && <LegendChoice visual={visual} onChange={onChange} toggles />}
           {isBoxSection(visual.section) && onReplace !== undefined && (
             <MakeEditable
               hint="dashboards.designer.makeEditableBoxesHint"
@@ -508,7 +549,13 @@ export function VisualSettings({
           />
           {isMap && <MapOptionsChoice visual={visual} onChange={onChange} />}
           {(visual.visualType === 'PIE' || visual.visualType === 'DONUT') && (
-            <LegendChoice visual={visual} onChange={onChange} />
+            <LegendChoice visual={visual} onChange={onChange} toggles />
+          )}
+          {/* A column or line chart always names its values; a bar chart only when split by its Legend. */}
+          {(visual.visualType === 'COLUMN' ||
+            visual.visualType === 'LINE' ||
+            legendOf(visual) !== null) && (
+            <LegendChoice visual={visual} onChange={onChange} toggles={false} />
           )}
           {visual.visualType === 'HEATMAP' && (
             <HeatmapNames visual={visual} fields={fields.data ?? []} onChange={onChange} />

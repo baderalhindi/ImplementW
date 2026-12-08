@@ -9,7 +9,9 @@ import {
   useState,
 } from 'react';
 
+import { type Visual } from './designApi.ts';
 import { fitScale, fitsToBox, largestFit, MIN_FIT_SCALE } from './fitToBox.ts';
+import { keptLegendPosition, LegendPositionContext } from './legendPosition.ts';
 
 /**
  * A visual's body (`className`, the element scaled) drawn whole in the room its visual gives it: laid out at that room's size, and, where what
@@ -126,7 +128,7 @@ export function VisualBodyBox({
   fitted,
   children,
 }: {
-  visual: { visualType: string; section?: string | null | undefined };
+  visual: Pick<Visual, 'visualType' | 'section' | 'showLegend' | 'legendPosition'>;
   className: string;
   /** The visual's title: the name of its body when the body scrolls and so takes keyboard focus. */
   label: string;
@@ -134,14 +136,19 @@ export function VisualBodyBox({
   fitted?: boolean;
   children: ReactNode;
 }): ReactElement {
-  return (fitted ?? fitsToBox(visual)) ? (
-    <FitToBox className={className} label={label}>
-      {children}
-    </FitToBox>
-  ) : (
-    <ScrolledBody className={className} label={label}>
-      {children}
-    </ScrolledBody>
+  // What the body draws puts its legend where the visual sets it (legendPosition.ts, 9 Dec 2026).
+  return (
+    <LegendPositionContext.Provider value={keptLegendPosition(visual)}>
+      {(fitted ?? fitsToBox(visual)) ? (
+        <FitToBox className={className} label={label}>
+          {children}
+        </FitToBox>
+      ) : (
+        <ScrolledBody className={className} label={label}>
+          {children}
+        </ScrolledBody>
+      )}
+    </LegendPositionContext.Provider>
   );
 }
 

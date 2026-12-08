@@ -9219,6 +9219,42 @@ tr[data-flagged='true'] {
   gap: var(--space-3);
 }
 
+/*
+ * A chart's legend at its visual's legend position (9 Dec 2026): over the chart (Auto and Top), under it, or at its start or end side as a column
+ * of values, the chart taking the rest of the width.
+ */
+:is(.axis-chart, .line-chart)[data-legend='bottom']
+  > :is(.grouped-columns__legend, .trend__legend) {
+  order: 1;
+}
+
+:is(.axis-chart, .line-chart):is([data-legend='start'], [data-legend='end']) {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+:is(.axis-chart, .line-chart):is([data-legend='start'], [data-legend='end'])
+  > :is(.grouped-columns__legend, .trend__legend) {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-self: center;
+  gap: var(--space-2);
+  max-inline-size: 40%;
+  max-block-size: 100%;
+  overflow-y: auto;
+}
+
+:is(.axis-chart, .line-chart)[data-legend='end'] > :is(.grouped-columns__legend, .trend__legend) {
+  order: 1;
+}
+
+:is(.axis-chart, .line-chart):is([data-legend='start'], [data-legend='end'])
+  > :is(.axis-chart__frame, .line-chart__box) {
+  flex: 1;
+  min-inline-size: 0;
+}
+
 .axis-chart > .axis-chart__frame {
   flex: 1;
   min-block-size: 0;
@@ -9955,18 +9991,67 @@ tr[data-flagged='true'] {
 }
 
 /*
- * In a visual, DonutWithLegend puts the legend beside the ring or under it, whichever draws the larger ring (data-layout, 1 Dec 2026: a tall
- * visual left empty room above and below).
+ * In a visual, DonutWithLegend puts the legend at the side its visual sets, or at Auto where it draws the larger ring (data-layout, 1 Dec 2026;
+ * the four sides 9 Dec 2026). Beside the ring the legend is a table as wide as its values; over or under it, one wrapped line of values.
  */
-.distribution--donut[data-layout='beside'] {
-  grid-template-columns: auto minmax(0, 1fr);
+.distribution--donut:is([data-layout='start'], [data-layout='end']) {
+  grid-template-columns: auto auto;
+  justify-content: center;
   justify-items: stretch;
 }
 
-.distribution--donut[data-layout='stacked'] {
+.distribution--donut:is([data-layout='top'], [data-layout='bottom']) {
   grid-template-columns: minmax(0, 1fr);
   align-content: safe center;
   justify-items: center;
+  row-gap: var(--space-3);
+}
+
+.distribution--donut:is([data-layout='start'], [data-layout='top']) > .widget__distribution {
+  order: -1;
+}
+
+.distribution--donut[data-layout] > .widget__distribution.distribution__donut {
+  min-inline-size: 0;
+}
+
+/* The legend as one wrapped line: each value its colour key, its name and its figure, the line centred; the headings for a screen reader only. */
+.widget__distribution.distribution__donut.is-flow {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: none;
+}
+
+.widget__distribution.is-flow > thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.widget__distribution.is-flow > tbody {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+}
+
+.widget__distribution.is-flow > tbody > tr {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.widget__distribution.distribution__donut.is-flow tbody th,
+.widget__distribution.distribution__donut.is-flow tbody td {
+  padding: var(--space-1);
+  font-size: 0.875rem;
+}
+
+.widget__distribution.distribution__donut.is-flow tbody td {
+  padding-inline: 0 var(--space-2);
 }
 
 /*

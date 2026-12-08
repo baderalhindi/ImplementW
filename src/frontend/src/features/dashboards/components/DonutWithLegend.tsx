@@ -14,6 +14,7 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 import { hoverTip } from '@/shared/ui/hoverTip.ts';
 
 import { type ChartBucket } from '../charts.ts';
+import { useLegendSide } from '../design/legendPosition.ts';
 
 import { DonutChart } from './Charts.tsx';
 import { donutGroupOf, DonutSizesContext } from './donutSizeContext.ts';
@@ -60,7 +61,8 @@ export function DonutWithLegend({
   // The ring grows with the room it is given (a visual made larger), its legend beside it or under it, whichever draws it larger (1 Dec 2026).
   // Only in a designed visual, which gives the donut its room; elsewhere a donut keeps its usual size.
   const box = useRef<HTMLDivElement>(null);
-  const layout = useDonutLayout(box, legend);
+  // Where the visual puts its legend (its legend position, 9 Dec 2026); null is Auto.
+  const layout = useDonutLayout(box, legend, useLegendSide());
   // Donuts in visuals of one width on a page draw one ring, the least their rooms give (DonutSizesProvider, 2 Dec 2026).
   const sizes = useContext(DonutSizesContext);
   const id = useId();
@@ -82,6 +84,8 @@ export function DonutWithLegend({
   const shared = group === null ? undefined : sizes?.least(group);
   const size = own === null ? null : Math.min(own, shared ?? own);
   const ringOnly = layout?.place === 'ring';
+  // Over or under the ring, the legend is one wrapped line of values, as Power BI draws a top or bottom legend; beside it, a table.
+  const flow = layout?.place === 'top' || layout?.place === 'bottom';
   return (
     <div
       ref={box}
@@ -101,18 +105,30 @@ export function DonutWithLegend({
         pie={pie}
         formatTotal={formatTotal}
       />
-      <table className="widget__distribution distribution__donut">
+      <table
+        className={
+          flow
+            ? 'widget__distribution distribution__donut is-flow'
+            : 'widget__distribution distribution__donut'
+        }
+        role="table"
+      >
         <caption className="visually-hidden">{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t('dashboards.distribution.value')}</th>
-            <th scope="col">{countHeading}</th>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">
+              {t('dashboards.distribution.value')}
+            </th>
+            <th scope="col" role="columnheader">
+              {countHeading}
+            </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {buckets.map((bucket) => (
             <tr
               key={bucket.key}
+              role="row"
               data-bucket={bucket.key}
               className={lift(bucket.key)}
               style={{ '--chart-color': bucket.color } as CSSProperties}
@@ -123,7 +139,7 @@ export function DonutWithLegend({
                 onActive(null);
               }}
             >
-              <th scope="row">
+              <th scope="row" role="rowheader">
                 <span className="distribution__key" aria-hidden="true" />
                 {bucket.href === undefined ? (
                   bucket.members === undefined ? (
@@ -145,7 +161,7 @@ export function DonutWithLegend({
                   </Link>
                 )}
               </th>
-              <td>
+              <td role="cell">
                 <span
                   className="widget__count figure"
                   dir={bucket.value === undefined ? 'ltr' : undefined}

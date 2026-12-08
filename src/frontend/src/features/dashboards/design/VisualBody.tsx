@@ -20,6 +20,7 @@ import { ColumnTable } from './ColumnTable.tsx';
 import { HeatmapChart } from './HeatmapChart.tsx';
 import { heatmapLabel, heatmapMatrix, RISK_HEATMAP_COLUMNS, RISK_HEATMAP_ROWS } from './heatmap.ts';
 import { legendGroups, legendOf } from './legend.ts';
+import { useLegendSide } from './legendPosition.ts';
 import { LineChart } from './LineChart.tsx';
 import { MapVisual } from './MapVisual.tsx';
 import { RISK_COUNT_FIELD } from './riskFields.ts';
@@ -112,6 +113,7 @@ export function VisualBody({
   places?: DashboardPlace[] | undefined;
 }): ReactElement {
   const { t, language } = useI18n();
+  const legendSide = useLegendSide();
   const lookups = useProjectLookups();
   const riskMatrix = useDesignRiskMatrix();
   const [active, setActive] = useState<string | null>(null);
@@ -349,51 +351,59 @@ export function VisualBody({
         visual.groupBy === 'STAGE'
           ? (groups.find((group) => group.key === null)?.projects ?? 0)
           : 0;
+      const bars = (
+        <AxisBarChart
+          {...axisProps(
+            groups.flatMap((group) => {
+              // A bar split by its Legend is its series stacked: the scale runs to the whole bar.
+              const total = barTotal(group.values);
+              return total === null ? [] : [total];
+            }),
+          )}
+          buckets={groups.map((group, index) => {
+            const total = legend === null ? (group.values[0] ?? null) : barTotal(group.values);
+            return {
+              key: group.key ?? 'none',
+              value: total,
+              figure: first.format(total),
+              text: text(index),
+              color: 'var(--chart-single)',
+              href: first.drill(group.key),
+              hint: projectsHint(group.projects),
+              ...(legend === null
+                ? {}
+                : {
+                    segments: series.map((one, at) => ({
+                      key: one.key,
+                      value: group.values[at] ?? null,
+                      name: one.text,
+                      figure: one.format(group.values[at] ?? null),
+                      color: seriesColor(at),
+                    })),
+                  }),
+            };
+          })}
+          active={active}
+          onActive={setActive}
+        />
+      );
       return (
         <>
-          {legend !== null && (
-            <SeriesLegend
-              series={series.map((one, index) => ({
-                key: one.key,
-                text: one.text,
-                color: seriesColor(index),
-              }))}
-            />
+          {legend !== null ? (
+            // A bar chart split by its Legend names its series as a column chart does, at the visual's legend position.
+            <div className="axis-chart" data-legend={legendSide ?? undefined}>
+              <SeriesLegend
+                series={series.map((one, index) => ({
+                  key: one.key,
+                  text: one.text,
+                  color: seriesColor(index),
+                }))}
+              />
+              {bars}
+            </div>
+          ) : (
+            bars
           )}
-          <AxisBarChart
-            {...axisProps(
-              groups.flatMap((group) => {
-                // A bar split by its Legend is its series stacked: the scale runs to the whole bar.
-                const total = barTotal(group.values);
-                return total === null ? [] : [total];
-              }),
-            )}
-            buckets={groups.map((group, index) => {
-              const total = legend === null ? (group.values[0] ?? null) : barTotal(group.values);
-              return {
-                key: group.key ?? 'none',
-                value: total,
-                figure: first.format(total),
-                text: text(index),
-                color: 'var(--chart-single)',
-                href: first.drill(group.key),
-                hint: projectsHint(group.projects),
-                ...(legend === null
-                  ? {}
-                  : {
-                      segments: series.map((one, at) => ({
-                        key: one.key,
-                        value: group.values[at] ?? null,
-                        name: one.text,
-                        figure: one.format(group.values[at] ?? null),
-                        color: seriesColor(at),
-                      })),
-                    }),
-              };
-            })}
-            active={active}
-            onActive={setActive}
-          />
           {withoutStage > 0 && filters !== undefined && (
             // Review round 8, point 09: projects with no stage yet have no plan set up; the chart says where to set it.
             <StagePlanHint

@@ -38888,6 +38888,15 @@
         },
         "description": "What the Excel's dashboard answers (the 5 Nov 2026 review §3). A section is null when the caller holds no permission for it: permissions decide, never a role code. Averages are simple\naverages of project percentages. A project without both percentages is unmeasured, never zero."
       },
+      "PortfolioLegendPosition": {
+        "enum": [
+          "TOP",
+          "BOTTOM",
+          "LEFT",
+          "RIGHT",
+          null
+        ]
+      },
       "PortfolioMapOptions": {
         "type": "object",
         "properties": {
@@ -39998,6 +40007,16 @@
               "null",
               "boolean"
             ]
+          },
+          "legendPosition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioLegendPosition"
+              }
+            ]
           }
         }
       },
@@ -40249,6 +40268,16 @@
             "type": [
               "null",
               "boolean"
+            ]
+          },
+          "legendPosition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioLegendPosition"
+              }
             ]
           }
         },
