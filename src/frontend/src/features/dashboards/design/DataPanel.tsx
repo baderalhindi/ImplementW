@@ -39,7 +39,7 @@ import {
 import { ColumnsWell } from './ColumnsWell.tsx';
 import { type DataWell, wellsOf } from './dataWells.ts';
 import { legendFieldsFor, legendOf, takesLegend, withLegend } from './legend.ts';
-import { FieldGroup, FieldRow, RemoveButton } from './FieldList.tsx';
+import { FieldRow, RemoveButton } from './FieldList.tsx';
 import { groupBysOf, sourceOf, takesSource } from './recordSources.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { SourceSelect } from './SourceSelect.tsx';
@@ -61,12 +61,6 @@ const REPLACED_NOTE = {
   byHistory: 'dashboards.designer.replacedByHistory',
   byCurrent: 'dashboards.designer.replacedByCurrent',
 } as const;
-
-/** The Data panel's first group: the Portfolio figures (`measures`), before the governed fields' sources. */
-const FIGURES = 'FIGURES';
-
-/** The Data panel's Project details on Risks: the project attributes a risk is grouped by. */
-const DETAILS = 'DETAILS';
 
 /**
  * The selected visual's data, as Power BI's field list offers it (TASK-112): the Portfolio figures and the governed fields by source, searched
@@ -100,9 +94,6 @@ export function DataPanel({
     />
   ) : null;
   const id = useId();
-  const [search, setSearch] = useState('');
-  // Every group starts open, so each field is in view at once; a group is closed by its heading.
-  const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const [replaced, setReplaced] = useState<Replaced | null>(null);
   const type = visual.visualType;
   const catalogue = fields.data ?? [];
@@ -125,32 +116,14 @@ export function DataPanel({
   }
 
   const offered = catalogue.filter((field) => aggregationsFor(field, type).length > 0);
-  const query = search.trim().toLocaleLowerCase();
-  const matches = (words: string) => query === '' || words.toLocaleLowerCase().includes(query);
   // A visual on Risks counts risks: the Portfolio figures, which count projects, are not offered.
-  const figures = (source === 'PROJECTS' ? measuresFor(type) : []).filter((measure) =>
-    matches(t(`dashboards.designer.measure.${measure}`)),
-  );
-  const sources = [...new Set(offered.map((field) => field.projectionCode))].flatMap((code) => {
-    const name = sourceName(code, language);
-    const inSource = offered.filter(
-      (field) =>
-        field.projectionCode === code &&
-        (matches(name) || matches(fieldName(field.key, language)) || matches(field.fieldCode)),
-    );
-    const overTime = inSource.some((field) => field.grain === 'SNAPSHOT');
-    return inSource.length === 0 ? [] : [{ code, name, overTime, fields: inSource }];
-  });
-
-  const toggleGroup = (group: string) => {
-    setClosed((before) => {
-      const next = new Set(before);
-      if (!next.delete(group)) {
-        next.add(group);
-      }
-      return next;
-    });
-  };
+  const figures = source === 'PROJECTS' ? measuresFor(type) : [];
+  const sources = [...new Set(offered.map((field) => field.projectionCode))].map((code) => ({
+    code,
+    name: sourceName(code, language),
+    overTime: offered.some((field) => field.projectionCode === code && field.grain === 'SNAPSHOT'),
+    fields: offered.filter((field) => field.projectionCode === code),
+  }));
 
   const pickMeasure = (measure: Measure, on: boolean) => {
     if (onFields) {
@@ -213,16 +186,6 @@ export function DataPanel({
     });
   };
 
-  const sourceOpen = (group: string) => query !== '' || !closed.has(group);
-  // On Risks, the risks' project attributes are offered as Project details: ticking one groups the visual by it, through each risk's project.
-  const details =
-    source === 'PROJECTS' || groupsByFieldOnly(type, grainOf(visual, catalogue))
-      ? []
-      : groupBysOf(type, source).filter(
-          (groupBy) => groupBy !== 'NONE' && matches(t(`dashboards.designer.groupBy.${groupBy}`)),
-        );
-  const groupedByDetail = (groupBy: GroupBy) =>
-    (visual.groupField ?? null) === null && visual.groupBy === groupBy;
   // The visual's data as Power BI's field wells (8 Dec 2026): a box per role the type takes, named as Power BI names it (dataWells.ts), then the
   // field list that fills the values box, then the visual's filters.
   const wells = wellsOf(type);
@@ -397,7 +360,33 @@ export function DataPanel({
             aria-describedby={`${id}-limit`}
           >
             <legend className="designer-field-well__label">{t(well.label)}</legend>
-            <div className="designer-field-well__box">{chosenValues}</div>
+            <div className="designer-field-well__box">
+              {chosenValues}
+              <ValuePicker
+                label={t('dashboards.designer.addValue', { well: t(well.label) })}
+                figures={figures.filter(
+                  (measure) => onFields || !visual.measures.includes(measure),
+                )}
+                sources={sources}
+                taken={(key) => onFields && values.some((value) => value.field === key)}
+                // A box with room takes another; a box of one swaps its value for the one picked.
+                disabled={max > 1 && chosen >= max}
+                onMeasure={(measure) => {
+                  pickMeasure(measure, true);
+                }}
+                onField={(field) => {
+                  pickField(field, true);
+                }}
+              />
+            </div>
+            {replaced !== null && (
+              <p className="designer-data__note" role="status">
+                {t(REPLACED_NOTE[replaced])}
+              </p>
+            )}
+            {fields.error !== undefined && fields.error !== null && (
+              <p className="designer__hint">{t('dashboards.designer.fieldsUnavailable')}</p>
+            )}
             <p id={`${id}-limit`} className="field__hint">
               {t(
                 max === 1 ? 'dashboards.designer.measuresOne' : 'dashboards.designer.measuresHint',
@@ -410,132 +399,11 @@ export function DataPanel({
         );
     }
   };
-  const valuesWell = wells.find((well) => well.role === 'VALUES');
 
   return (
     <>
       {sourceSelect}
       <div className="designer-field-wells">{wells.map(box)}</div>
-      <section className="designer-data" aria-labelledby={`${id}-data`}>
-        <h3 id={`${id}-data`} className="designer-field-well__label">
-          {t('dashboards.designer.dataLabel')}
-        </h3>
-        <p className="field__hint">
-          {t('dashboards.designer.dataListHint', {
-            well: valuesWell === undefined ? '' : t(valuesWell.label),
-          })}
-        </p>
-        {replaced !== null && (
-          <p className="designer-data__note" role="status">
-            {t(REPLACED_NOTE[replaced])}
-          </p>
-        )}
-        <input
-          type="search"
-          className="field__input designer-data__search"
-          aria-label={t('dashboards.designer.searchFields')}
-          placeholder={t('dashboards.designer.searchFields')}
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-          }}
-        />
-        <div className="designer-data__list">
-          {figures.length > 0 && (
-            <FieldGroup
-              name={t('dashboards.designer.portfolioFigures')}
-              hint={null}
-              chosen={onFields ? 0 : visual.measures.length}
-              open={sourceOpen(FIGURES)}
-              onToggle={() => {
-                toggleGroup(FIGURES);
-              }}
-            >
-              {figures.map((measure) => {
-                const checked = !onFields && visual.measures.includes(measure);
-                return (
-                  <FieldRow
-                    key={measure}
-                    name={t(`dashboards.designer.measure.${measure}`)}
-                    hint={measureHint(measure, t)}
-                    checked={checked}
-                    disabled={
-                      checked ? visual.measures.length === 1 : !onFields && max > 1 && chosen >= max
-                    }
-                    onChange={(on) => {
-                      pickMeasure(measure, on);
-                    }}
-                  />
-                );
-              })}
-            </FieldGroup>
-          )}
-          {sources.map((source) => (
-            <FieldGroup
-              key={source.code}
-              name={source.name}
-              hint={source.overTime ? t('dashboards.designer.overTime') : null}
-              chosen={
-                values.filter((value) => source.fields.some((f) => f.key === value.field)).length
-              }
-              open={sourceOpen(source.code)}
-              onToggle={() => {
-                toggleGroup(source.code);
-              }}
-            >
-              {source.fields.map((field) => {
-                const checked = values.some((value) => value.field === field.key);
-                return (
-                  <FieldRow
-                    key={field.key}
-                    name={fieldName(field.key, language)}
-                    hint={t(`dashboards.designer.fieldType.${field.type}`)}
-                    checked={checked}
-                    disabled={checked ? values.length === 1 : onFields && max > 1 && chosen >= max}
-                    onChange={(on) => {
-                      pickField(field, on);
-                    }}
-                  />
-                );
-              })}
-            </FieldGroup>
-          ))}
-          {details.length > 0 && (
-            <FieldGroup
-              name={t('dashboards.designer.projectDetails')}
-              hint={null}
-              chosen={details.filter(groupedByDetail).length}
-              open={sourceOpen(DETAILS)}
-              onToggle={() => {
-                toggleGroup(DETAILS);
-              }}
-            >
-              {details.map((groupBy) => {
-                const checked = groupedByDetail(groupBy);
-                return (
-                  <FieldRow
-                    key={groupBy}
-                    name={t(`dashboards.designer.groupBy.${groupBy}`)}
-                    hint={null}
-                    checked={checked}
-                    disabled={checked}
-                    onChange={() => {
-                      setReplaced(null);
-                      onChange({ ...visual, groupBy, groupField: null, groupDateUnit: null });
-                    }}
-                  />
-                );
-              })}
-            </FieldGroup>
-          )}
-          {query !== '' && figures.length === 0 && sources.length === 0 && details.length === 0 && (
-            <p className="designer__hint">{t('dashboards.designer.noFieldMatch')}</p>
-          )}
-        </div>
-        {fields.error !== undefined && fields.error !== null && (
-          <p className="designer__hint">{t('dashboards.designer.fieldsUnavailable')}</p>
-        )}
-      </section>
       {onFields || type === 'MAP' ? (
         // A map filters its figures whatever they are (docs/architecture/dashboard-designer-map-visual.md).
         <FiltersEditor visual={visual} catalogue={catalogue} onChange={onChange} />
@@ -663,6 +531,88 @@ function LegendSelect({
         {t('dashboards.designer.legendHint')}
       </p>
     </div>
+  );
+}
+
+/**
+ * A values box's picker (9 Dec 2026), as its Legend's: "Add data fields here", then the Portfolio figures and each source's fields the type takes,
+ * a figure with its kind beside it; a field already drawn is not offered again. Picked, the value joins the box with its calculation to choose.
+ */
+function ValuePicker({
+  label,
+  figures,
+  sources,
+  taken,
+  disabled,
+  onMeasure,
+  onField,
+}: {
+  label: string;
+  figures: readonly Measure[];
+  sources: readonly {
+    code: string;
+    name: string;
+    overTime: boolean;
+    fields: readonly FieldDescriptor[];
+  }[];
+  taken: (key: string) => boolean;
+  disabled: boolean;
+  onMeasure: (measure: Measure) => void;
+  onField: (field: FieldDescriptor) => void;
+}): ReactElement {
+  const { t, language } = useI18n();
+  const MEASURE = 'measure:';
+  const FIELD = 'field:';
+  return (
+    <select
+      className="field__input"
+      aria-label={label}
+      value=""
+      disabled={disabled}
+      onChange={(event) => {
+        const chosen = event.target.value;
+        if (chosen.startsWith(MEASURE)) {
+          onMeasure(chosen.slice(MEASURE.length) as Measure);
+          return;
+        }
+        const field = sources
+          .flatMap((one) => one.fields)
+          .find((candidate) => `${FIELD}${candidate.key}` === chosen);
+        if (field !== undefined) {
+          onField(field);
+        }
+      }}
+    >
+      <option value="">{t('dashboards.designer.addDataFields')}</option>
+      {figures.length > 0 && (
+        <optgroup label={t('dashboards.designer.portfolioFigures')}>
+          {figures.map((measure) => {
+            const hint = measureHint(measure, t);
+            const name = t(`dashboards.designer.measure.${measure}`);
+            return (
+              <option key={measure} value={`${MEASURE}${measure}`}>
+                {hint === null ? name : `${name} · ${hint}`}
+              </option>
+            );
+          })}
+        </optgroup>
+      )}
+      {sources.map((one) => {
+        const open = one.fields.filter((field) => !taken(field.key));
+        return open.length === 0 ? null : (
+          <optgroup
+            key={one.code}
+            label={one.overTime ? `${one.name} · ${t('dashboards.designer.overTime')}` : one.name}
+          >
+            {open.map((field) => (
+              <option key={field.key} value={`${FIELD}${field.key}`}>
+                {fieldName(field.key, language)}
+              </option>
+            ))}
+          </optgroup>
+        );
+      })}
+    </select>
   );
 }
 

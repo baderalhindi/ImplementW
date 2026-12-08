@@ -180,16 +180,6 @@ function riskFieldName(key: string): string {
   return en(`dashboards.designer.field.RISK.${code}`);
 }
 
-/** A field tick's accessible name: the field's name, then perhaps its type's word. */
-function riskFieldPattern(key: string): RegExp {
-  const descriptor = present(
-    riskFieldsFixture().fields.find((field) => field.key === key),
-    key,
-  );
-  const typeWord = en(`dashboards.designer.fieldType.${descriptor.type}`);
-  return new RegExp(`^${escaped(riskFieldName(key))}\\s*(${escaped(typeWord)})?$`);
-}
-
 const fieldColumn = (key: string): TableColumn => ({ kind: 'FIELD', key, aggregation: 'NONE' });
 const dimension = (key: string): TableColumn => ({ kind: 'DIMENSION', key, aggregation: 'NONE' });
 
@@ -345,38 +335,41 @@ describe('a visual switched to Risks', () => {
     await previewedLast(mock, { source: 'RISKS', columns: [...RISK_LIST, dimension('SECTOR')] });
   });
 
-  test('the Data panel hides the Portfolio figures and lists the risk fields, with the project details', async () => {
+  test('the values picker hides the Portfolio figures and offers the risk fields; the X-axis the project details', async () => {
     const mock = api();
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
     await addVisual(user, 'COLUMN');
     await previewedLast(mock, { visualType: 'COLUMN' });
-    expect(
-      within(settings()).getAllByText(en('dashboards.designer.portfolioFigures')).length,
-    ).toBeGreaterThan(0);
+    const groupLabels = () =>
+      Array.from(settings().querySelectorAll('optgroup')).map((group) => group.label);
+    expect(groupLabels()).toContain(en('dashboards.designer.portfolioFigures'));
 
     await chooseSource(user, 'RISKS');
     await previewedLast(mock, { source: 'RISKS' });
     await waitFor(() => {
-      expect(within(settings()).queryByText(en('dashboards.designer.portfolioFigures'))).toBeNull();
+      expect(groupLabels()).not.toContain(en('dashboards.designer.portfolioFigures'));
     });
-    // Risks' own fields under their source, and the project dimensions under Project details.
-    expect(
-      within(settings()).getAllByText(en('dashboards.designer.fieldSource.RISK')).length,
-    ).toBeGreaterThan(0);
-    expect(
-      within(settings()).getAllByText(en('dashboards.designer.projectDetails')).length,
-    ).toBeGreaterThan(0);
+    // Risks' own fields under their source; the project dimensions group the chart on its X-axis.
+    expect(groupLabels()).toContain(en('dashboards.designer.fieldSource.RISK'));
     const pane = within(settings());
-    const count = riskFieldPattern(RISK_FIELD.RISK);
-    const tick =
-      pane.queryByRole('checkbox', { name: count }) ?? pane.getByRole('radio', { name: count });
-    expect((tick as HTMLInputElement).checked).toBe(true);
+    const xAxis = pane.getByRole<HTMLSelectElement>('combobox', {
+      name: en('dashboards.designer.axisX'),
+    });
+    expect(Array.from(xAxis.options).map((option) => option.value)).toContain('SECTOR');
+    // The number of risks is the value drawn.
+    expect(
+      Array.from(settings().querySelectorAll('.designer-data__value-name')).map((name) =>
+        plain(name.textContent),
+      ),
+    ).toContain(plain(riskFieldName(RISK_FIELD.RISK)));
     // No project field is offered for a risk.
     expect(
-      pane.queryByText(
-        en('dashboards.designer.field.FINANCIAL_KPI_FINANCIAL_POSITION.ACTUAL_EXPENDITURE_TO_DATE'),
-      ),
+      pane.queryByRole('option', {
+        name: en(
+          'dashboards.designer.field.FINANCIAL_KPI_FINANCIAL_POSITION.ACTUAL_EXPENDITURE_TO_DATE',
+        ),
+      }),
     ).toBeNull();
   });
 

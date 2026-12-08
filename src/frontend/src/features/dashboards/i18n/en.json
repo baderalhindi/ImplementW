@@ -377,6 +377,7 @@
     "addSecondary": "Add a value on the secondary y-axis",
     "secondaryHint": "Drawn against its own scale on the right.",
     "secondaryWithLegend": "A line with a Legend has no secondary y-axis.",
+    "addValue": "Add a value to {well}",
     "keyboardHint": "Drag a visual by its handle to move it and by its corner to size it. To move several together, drag a box around them on empty space, or click them with Ctrl, ⌘ or Shift held, then drag one. With the keyboard, use the arrow keys on either handle; Delete removes the visuals selected.",
     "severalSelected": "{count} visuals selected. Drag any of them, or use the arrow keys on its handle, to move them together. Choose one alone to change it.",
     "empty": "Add a visual from the list to start.",

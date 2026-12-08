@@ -367,9 +367,10 @@ describe('the new figures', () => {
     for (const [measure, label] of NEW_FIGURES) {
       expect(en(`dashboards.designer.measure.${measure}`)).toBe(en(label));
       expect(
-        within(settings()).getByRole('checkbox', {
+        // An option of the values picker (9 Dec 2026): its name, then its kind after a dot.
+        within(settings()).getByRole('option', {
           name: (name) =>
-            name.replace(/\s/g, '') === `${en(label)}${source(measure)}`.replace(/\s/g, ''),
+            name.replace(/[\s·]/g, '') === `${en(label)}${source(measure)}`.replace(/\s/g, ''),
         }),
       ).toBeTruthy();
     }
