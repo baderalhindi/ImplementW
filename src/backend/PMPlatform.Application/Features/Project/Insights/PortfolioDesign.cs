@@ -149,8 +149,9 @@ public sealed record PortfolioHeatmapLabels(IReadOnlyList<PortfolioHeatmapLabel>
 /// figure per city or region and may set its <paramref name="Map"/> options (the 20 Nov 2026 map visual); any other visual has none. A card, chart, line or
 /// table counts the risks of its projects instead when its <paramref name="Source"/> is <see cref="PortfolioRecordSource.Risks"/> (the 20 Nov 2026 record
 /// sources); null is <see cref="PortfolioRecordSource.Projects"/>. A <see cref="PortfolioVisualType.Heatmap"/> is grouped by two fields, its rows by
-/// <paramref name="GroupField"/> and its columns by <paramref name="ColumnField"/> (the 22 Nov 2026 heatmap), and may name their values in <paramref name="Labels"/>;
-/// any other visual has neither. A top-level visual is on its <paramref name="Page"/> of the design, from 1 (the 1 Dec 2026 pages); null is page 1. A child
+/// <paramref name="GroupField"/> and its columns by <paramref name="ColumnField"/> (the 22 Nov 2026 heatmap), and may name their values in <paramref name="Labels"/>.
+/// A <see cref="PortfolioVisualType.Column"/>, <see cref="PortfolioVisualType.Bar"/> or <see cref="PortfolioVisualType.Line"/> may split its one figure by
+/// <paramref name="ColumnField"/>, its Legend (the 8 Dec 2026 field wells): a series per value of that field. Any other visual has neither. A top-level visual is on its <paramref name="Page"/> of the design, from 1 (the 1 Dec 2026 pages); null is page 1. A child
 /// names none: it is on its container's page. A <see cref="PortfolioVisualType.Pie"/> or <see cref="PortfolioVisualType.Donut"/>, and a
 /// <see cref="PortfolioSection.DashboardWidget"/> section whose widget draws a donut, draws its legend unless <paramref name="ShowLegend"/> is false
 /// (1 Dec 2026); it is kept on no other visual.
@@ -672,7 +673,8 @@ internal sealed partial class PortfolioDesignService(
         : v.Columns is { Count: > 0 } && v.VisualType != PortfolioVisualType.Table ? new FieldIssue("columns", FieldIssue.NotAllowed)
         : v.Text is not null && v.VisualType != PortfolioVisualType.Text ? new FieldIssue("text", FieldIssue.NotAllowed)
         : v.Map is not null && v.VisualType != PortfolioVisualType.Map ? new FieldIssue("map", FieldIssue.NotAllowed)
-        : v.ColumnField is not null && v.VisualType != PortfolioVisualType.Heatmap ? new FieldIssue("columnField", FieldIssue.NotAllowed)
+        : v.ColumnField is not null && v.VisualType != PortfolioVisualType.Heatmap && !LegendTypes.Contains(v.VisualType)
+            ? new FieldIssue("columnField", FieldIssue.NotAllowed)
         : v.Labels is not null && v.VisualType != PortfolioVisualType.Heatmap ? new FieldIssue("labels", FieldIssue.NotAllowed)
         : (v.VisualType == PortfolioVisualType.Container ? ContainerIssue(v)
             : v.VisualType == PortfolioVisualType.Text ? TextBoxIssue(v.Text) ?? DrawsNothingIssue(v)
@@ -681,6 +683,7 @@ internal sealed partial class PortfolioDesignService(
                 : v.VisualType == PortfolioVisualType.Heatmap ? HeatmapIssue(v, catalogue)
                 : DrawingIssue(v, catalogue))
                 ?? AxesIssue(v)
+                ?? LegendIssue(v, catalogue)
                 ?? WidgetCodeIssue(v, widgetCodes))
             ?? HiddenColumnsIssue(v);
     }
@@ -784,6 +787,21 @@ internal sealed partial class PortfolioDesignService(
             || v.GroupDateUnit is not null
             ? new("section", FieldIssue.NotAllowed)
         : section != PortfolioSection.DashboardWidget && !sections.Add(section) ? new("section", FieldIssue.Duplicate)
+        : null;
+
+    /// <summary>The charts that may split their figure by a Legend field (the 8 Dec 2026 field wells).</summary>
+    private static readonly HashSet<PortfolioVisualType> LegendTypes = [PortfolioVisualType.Column, PortfolioVisualType.Bar, PortfolioVisualType.Line];
+
+    /// <summary>
+    /// What is wrong with a chart's Legend, or null (the 8 Dec 2026 field wells): none is fine; given, the chart draws one figure (one measure or one value, as
+    /// Power BI takes one Y value with a legend), and the Legend is a CODE, BOOLEAN or ITEM field the designer offers, not of the snapshots and not the field
+    /// the chart is grouped by.
+    /// </summary>
+    private static FieldIssue? LegendIssue(PortfolioVisualInput v, Dictionary<string, PortfolioFieldDescriptor> catalogue) =>
+        v.ColumnField is not { } legend || !LegendTypes.Contains(v.VisualType) ? null
+        : (v.Values?.Count ?? 0) + (v.Measures?.Count ?? 0) != 1 ? new FieldIssue("columnField", FieldIssue.NotAllowed)
+        : !MatrixAxisFits(legend, catalogue) ? new FieldIssue("columnField", FieldIssue.NotAllowed)
+        : legend == v.GroupField ? new FieldIssue("columnField", FieldIssue.Duplicate)
         : null;
 
     /// <summary>
@@ -1298,7 +1316,7 @@ internal sealed partial class PortfolioDesignService(
 
         List<FieldRow> projects = records is not null ? FilteredRecords(visual, rows, records, catalogue) : FilteredProjects(visual, rows, cells, catalogue);
         List<FieldRow> members = snapshotVisual
-            ? [.. projects.SelectMany(p => SnapshotsOf(p.Project, key => CellsOf(cells, p.Project, key), snapshotKeys)).Where(r => snapshotFilters.All(f => Passes(f, r, catalogue)))]
+            ? [.. projects.SelectMany(p => SnapshotsOf(p, key => CellsOf(cells, p.Project, key), snapshotKeys)).Where(r => snapshotFilters.All(f => Passes(f, r, catalogue)))]
             : projects;
 
         PortfolioVisualGroup GroupOf(string? key, BilingualLabel? label, IReadOnlyList<FieldRow> group)
@@ -1323,6 +1341,7 @@ internal sealed partial class PortfolioDesignService(
             return Cells(members, FieldOf(rowField), rowField, FieldOf(columnField), columnField, records, GroupOf);
         }
 
+        IEnumerable<(string? Key, BilingualLabel? Label, List<FieldRow> Members)> byRow;
         if (visual.GroupField is { } field)
         {
             // A date's groups run in time order; any other field's from the largest group. The rows whose value is not revealed come last.
@@ -1331,20 +1350,42 @@ internal sealed partial class PortfolioDesignService(
             IEnumerable<IGrouping<string?, FieldRow>> ordered = descriptor?.IsDate() == true
                 ? byValue.OrderBy(g => g.Key is null).ThenBy(g => g.Key, StringComparer.Ordinal)
                 : byValue.OrderBy(g => g.Key is null).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
-            return [.. ordered.Select(g => GroupOf(g.Key, g.Key is { } named && descriptor?.Type == PortfolioFieldType.Item ? records?.Labels.GetValueOrDefault(named) : null, [.. g]))];
+            byRow = ordered.Select(g => (g.Key, g.Key is { } named && descriptor?.Type == PortfolioFieldType.Item ? records?.Labels.GetValueOrDefault(named) : null, (List<FieldRow>)[.. g]));
         }
-
-        if (visual.GroupBy == PortfolioGroupBy.None)
+        else if (visual.GroupBy == PortfolioGroupBy.None)
         {
-            return [GroupOf(null, null, members)];
+            byRow = [(null, null, members)];
+        }
+        else
+        {
+            List<IGrouping<string?, FieldRow>> groups = [.. members.GroupBy(m => KeyOf(visual.GroupBy, m.Project))];
+            // A scale keeps its own order; anything else runs from the largest group. The projects with no value come last.
+            IEnumerable<IGrouping<string?, FieldRow>> scaled = visual.GroupBy is PortfolioGroupBy.Stage or PortfolioGroupBy.Status or PortfolioGroupBy.OnPlan
+                ? groups.OrderBy(g => g.Key is null).ThenBy(g => ScaleOrder(visual.GroupBy, g.First().Project, stages))
+                : groups.OrderBy(g => g.Key is null).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
+            byRow = scaled.Select(g => (g.Key, visual.GroupBy == PortfolioGroupBy.Stage && g.Key is { } code ? stages?.Find(code)?.Name : null, (List<FieldRow>)[.. g]));
         }
 
-        List<IGrouping<string?, FieldRow>> groups = [.. members.GroupBy(m => KeyOf(visual.GroupBy, m.Project))];
-        // A scale keeps its own order; anything else runs from the largest group. The projects with no value come last.
-        IEnumerable<IGrouping<string?, FieldRow>> scaled = visual.GroupBy is PortfolioGroupBy.Stage or PortfolioGroupBy.Status or PortfolioGroupBy.OnPlan
-            ? groups.OrderBy(g => g.Key is null).ThenBy(g => ScaleOrder(visual.GroupBy, g.First().Project, stages))
-            : groups.OrderBy(g => g.Key is null).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
-        return [.. scaled.Select(g => GroupOf(g.Key, visual.GroupBy == PortfolioGroupBy.Stage && g.Key is { } code ? stages?.Find(code)?.Name : null, [.. g]))];
+        return visual.ColumnField is { } legendField && LegendTypes.Contains(visual.VisualType)
+            ? Series([.. byRow], members, FieldOf(legendField), legendField, records, GroupOf)
+            : [.. byRow.Select(r => GroupOf(r.Key, r.Label, r.Members))];
+    }
+
+    /// <summary>
+    /// A chart's groups split by its Legend (the 8 Dec 2026 field wells): for each of its groups in order, one per value of the Legend field, every value even
+    /// when none of the group's members has it (a count of 0, an average not available), so each group has the same series. The series run as a heatmap's
+    /// columns do (<see cref="AxisOf"/>); each carries its value in <see cref="PortfolioVisualGroup.ColumnKey"/>.
+    /// </summary>
+    private static List<PortfolioVisualGroup> Series(
+        List<(string? Key, BilingualLabel? Label, List<FieldRow> Members)> rows, List<FieldRow> members, PortfolioFieldDescriptor? legend, string legendKey,
+        PortfolioRecords? records, Func<string?, BilingualLabel?, IReadOnlyList<FieldRow>, PortfolioVisualGroup> groupOf)
+    {
+        List<string?> series = AxisOf(members, legend, legendKey);
+        BilingualLabel? LabelOf(string? key) =>
+            key is { } named && legend?.Type == PortfolioFieldType.Item ? records?.Labels.GetValueOrDefault(named) : null;
+        return [.. rows.SelectMany(r => series.Select(c => groupOf(
+                r.Key, r.Label, [.. r.Members.Where(m => GroupKeyOf(legend, null, m.Cell(legendKey)) == c)])
+            with { ColumnKey = c, ColumnLabel = LabelOf(c) }))];
     }
 
     /// <summary>
@@ -1408,8 +1449,11 @@ internal sealed partial class PortfolioDesignService(
             Dimensions.TryGetValue(filter.Field, out PortfolioGroupBy dimension) ? KeyOf(dimension, row.Project) : FilterKeyOf(catalogue.GetValueOrDefault(filter.Field), row.Cell(filter.Field)),
             StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>A project's published snapshots as rows, oldest first: each of <paramref name="keys"/> (snapshot-grain) read from that snapshot's cell.</summary>
-    private static IEnumerable<FieldRow> SnapshotsOf(PortfolioProjectRow project, Func<string, IReadOnlyList<PortfolioFieldCell>> cellsOf, IReadOnlyCollection<string> keys)
+    /// <summary>
+    /// A project's published snapshots as rows, oldest first: each of <paramref name="keys"/> (snapshot-grain) read from that snapshot's cell, any other key
+    /// from the project's own row (a line's Legend by a project field, the 8 Dec 2026 field wells).
+    /// </summary>
+    private static IEnumerable<FieldRow> SnapshotsOf(FieldRow project, Func<string, IReadOnlyList<PortfolioFieldCell>> cellsOf, IReadOnlyCollection<string> keys)
     {
         Dictionary<(string Key, int Index), string?> byIndex = [];
         foreach (string key in keys)
@@ -1423,7 +1467,8 @@ internal sealed partial class PortfolioDesignService(
             }
         }
 
-        return byIndex.Keys.Select(k => k.Index).Distinct().Order().Select(index => new FieldRow(project, key => byIndex.GetValueOrDefault((key, index))));
+        return byIndex.Keys.Select(k => k.Index).Distinct().Order().Select(index => new FieldRow(
+            project.Project, key => keys.Contains(key) ? byIndex.GetValueOrDefault((key, index)) : project.Cell(key)));
     }
 
     /// <summary>A filter's comparable value of a field's cell: a yes/no as <c>TRUE</c> or <c>FALSE</c>, a date as its year, anything else as the source wrote it.</summary>
@@ -1549,7 +1594,8 @@ internal sealed partial class PortfolioDesignService(
             ? JsonSerializer.Serialize(
                 new PortfolioVisualDataFields(
                     v.Values, v.GroupField, v.Filters, v.GroupDateUnit, IsColumnTable(v) ? v.Columns : null, IsColumnTable(v) ? v.ShowTotals : null, MapOptionsOf(v),
-                    SourceOf(v), v.VisualType == PortfolioVisualType.Heatmap ? v.ColumnField : null, HeatmapLabelsOf(v), ShowLegendOf(v)),
+                    SourceOf(v), v.VisualType == PortfolioVisualType.Heatmap || LegendTypes.Contains(v.VisualType) ? v.ColumnField : null, HeatmapLabelsOf(v),
+                    ShowLegendOf(v)),
                 StoredJson)
             : null;
 

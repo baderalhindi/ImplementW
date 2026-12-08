@@ -15,10 +15,11 @@ import { bucketColors, type ChartBucket } from '../charts.ts';
 import { GaugeChart } from '../components/Charts.tsx';
 import { DonutWithLegend } from '../components/DonutWithLegend.tsx';
 import { drawnAxes, valueScale } from './axes.ts';
-import { AxisBarChart, AxisColumnChart, type AxisProps } from './AxisCharts.tsx';
+import { AxisBarChart, AxisColumnChart, type AxisProps, SeriesLegend } from './AxisCharts.tsx';
 import { ColumnTable } from './ColumnTable.tsx';
 import { HeatmapChart } from './HeatmapChart.tsx';
 import { heatmapLabel, heatmapMatrix, RISK_HEATMAP_COLUMNS, RISK_HEATMAP_ROWS } from './heatmap.ts';
+import { legendGroups, legendOf } from './legend.ts';
 import { LineChart } from './LineChart.tsx';
 import { MapVisual } from './MapVisual.tsx';
 import { RISK_COUNT_FIELD } from './riskFields.ts';
@@ -78,6 +79,12 @@ interface Series {
   drill: (key: string | null) => string | undefined;
 }
 
+/** A stacked bar's whole: the sum of its series' figures, null when none has one. */
+function barTotal(values: readonly (number | null)[]): number | null {
+  const known = values.filter((value): value is number => value !== null);
+  return known.length === 0 ? null : known.reduce((sum, value) => sum + value, 0);
+}
+
 const SERIES_COLORS = [
   'var(--chart-category-1)',
   'var(--chart-category-2)',
@@ -105,7 +112,10 @@ export function VisualBody({
   const lookups = useProjectLookups();
   const riskMatrix = useDesignRiskMatrix();
   const [active, setActive] = useState<string | null>(null);
-  const groups = visual.groups ?? [];
+  // A chart with a Legend (legend.ts) is drawn from a group per category with a value per Legend value.
+  const legend = legendGroups(visual);
+  const legendField = legendOf(visual);
+  const groups = legend?.groups ?? visual.groups ?? [];
 
   if (hasColumns(visual)) {
     // A column table (tableColumns.ts) is drawn from its `table`, not its groups.
@@ -133,7 +143,7 @@ export function VisualBody({
   const fieldValues = visual.values ?? [];
   const onFields = fieldValues.length > 0;
   const groupField = visual.groupField ?? null;
-  const series: Series[] = onFields
+  const figureSeries: Series[] = onFields
     ? fieldValues.map((value, index) => {
         const type = valueTypeOf(visual, index, fields);
         return {
@@ -160,6 +170,49 @@ export function VisualBody({
         drill: (key) =>
           filters === undefined ? undefined : drillPath(measure, visual.groupBy, key, filters),
       }));
+  const [figure] = figureSeries;
+  // With a Legend, one series per value of its field, each written as its one figure is, coloured as a status scale or categorically.
+  const series: Series[] =
+    legend === null || legendField === null || figure === undefined
+      ? figureSeries
+      : legend.series.map((one) => ({
+          ...figure,
+          key: `legend:${one.key ?? 'none'}`,
+          text: fieldGroupText(
+            legendField,
+            null,
+            {
+              key: one.key,
+              label: one.label,
+              projects: 0,
+              measured: 0,
+              valueEntered: 0,
+              values: [],
+              onPlan: null,
+            },
+            t,
+            language,
+            riskMatrix,
+          ),
+        }));
+  const seriesColors =
+    legend === null || legendField === null
+      ? SERIES_COLORS
+      : isStatusScale(fieldParts(legendField).projectionCode)
+        ? bucketColors(
+            legend.series.map((one) =>
+              one.key === null
+                ? 'neutral'
+                : labelOfValue(fieldParts(legendField).projectionCode, one.key, null, language, t)
+                    .tone,
+            ),
+            true,
+          )
+        : bucketColors(
+            legend.series.map(() => 'neutral'),
+            false,
+          );
+  const seriesColor = (index: number) => seriesColors[index] ?? 'var(--chart-single)';
   const first = series[0];
   if (first === undefined) {
     return <p className="state">{t('dashboards.noData')}</p>;
@@ -284,21 +337,46 @@ export function VisualBody({
           : 0;
       return (
         <>
+          {legend !== null && (
+            <SeriesLegend
+              series={series.map((one, index) => ({
+                key: one.key,
+                text: one.text,
+                color: seriesColor(index),
+              }))}
+            />
+          )}
           <AxisBarChart
             {...axisProps(
-              groups.flatMap((group) =>
-                (group.values[0] ?? null) === null ? [] : [group.values[0] ?? 0],
-              ),
+              groups.flatMap((group) => {
+                // A bar split by its Legend is its series stacked: the scale runs to the whole bar.
+                const total = barTotal(group.values);
+                return total === null ? [] : [total];
+              }),
             )}
-            buckets={groups.map((group, index) => ({
-              key: group.key ?? 'none',
-              value: group.values[0] ?? null,
-              figure: first.format(group.values[0] ?? null),
-              text: text(index),
-              color: 'var(--chart-single)',
-              href: first.drill(group.key),
-              hint: projectsHint(group.projects),
-            }))}
+            buckets={groups.map((group, index) => {
+              const total = legend === null ? (group.values[0] ?? null) : barTotal(group.values);
+              return {
+                key: group.key ?? 'none',
+                value: total,
+                figure: first.format(total),
+                text: text(index),
+                color: 'var(--chart-single)',
+                href: first.drill(group.key),
+                hint: projectsHint(group.projects),
+                ...(legend === null
+                  ? {}
+                  : {
+                      segments: series.map((one, at) => ({
+                        key: one.key,
+                        value: group.values[at] ?? null,
+                        name: one.text,
+                        figure: one.format(group.values[at] ?? null),
+                        color: seriesColor(at),
+                      })),
+                    }),
+              };
+            })}
             active={active}
             onActive={setActive}
           />
@@ -425,7 +503,7 @@ export function VisualBody({
           series={series.map((one, index) => ({
             key: one.key,
             text: one.text,
-            color: SERIES_COLORS[index] ?? 'var(--chart-single)',
+            color: seriesColor(index),
           }))}
           missing={t('dashboards.insights.notAvailable')}
           format={(value, index) => (series[index] ?? first).format(value)}
@@ -531,7 +609,7 @@ export function VisualBody({
             series={series.map((one, index) => ({
               key: one.key,
               text: one.text,
-              color: SERIES_COLORS[index] ?? 'var(--chart-single)',
+              color: seriesColor(index),
             }))}
             format={(value, index) => (series[index] ?? first).format(value)}
           />

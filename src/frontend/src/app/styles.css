@@ -9473,6 +9473,16 @@ tr[data-flagged='true'] {
   border-end-start-radius: 4px;
 }
 
+/* A bar split by its Legend (8 Dec 2026): its segments stacked edge to edge, square but for the last one's end. */
+.axis-chart__bar.widget__bar.axis-chart__segment {
+  border-radius: 0;
+}
+
+.axis-chart__bar.widget__bar.axis-chart__segment:last-child {
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+
 [dir='rtl'] .axis-chart__bar.widget__bar {
   transform-origin: right center;
 }

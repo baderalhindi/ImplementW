@@ -713,8 +713,46 @@ public sealed class PortfolioDesignRiskTests
     }
 
     [Fact]
-    public void OnlyAHeatmapNamesAColumnField() =>
-        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.NotAllowed), Issue(Risks() with { ColumnField = PortfolioRiskFields.Impact }));
+    public void OnlyAHeatmapOrAColumnBarOrLineChartNamesAColumnField()
+    {
+        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.NotAllowed), Issue(Risks(PortfolioVisualType.Donut) with { ColumnField = PortfolioRiskFields.Impact }));
+        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.NotAllowed), Issue(RiskCard() with { ColumnField = PortfolioRiskFields.Impact }));
+    }
+
+    // The 8 Dec 2026 field wells: a column, bar or line chart splits its one figure by a Legend field, a series per value.
+
+    private static PortfolioVisualInput WithLegend(PortfolioVisualType type = PortfolioVisualType.Bar, string legend = PortfolioRiskFields.Impact) =>
+        Risks(type, groupField: PortfolioRiskFields.Probability) with { ColumnField = legend };
+
+    [Fact]
+    public void AChartTakesALegendForItsOneFigure()
+    {
+        Assert.Null(Issue(WithLegend()));
+        Assert.Null(Issue(WithLegend(PortfolioVisualType.Column)));
+        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.NotAllowed), Issue(WithLegend(PortfolioVisualType.Column) with { Values = [Count(), Count(PortfolioRiskFields.Score)] }));
+        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.Duplicate), Issue(WithLegend(legend: PortfolioRiskFields.Probability)));
+        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.NotAllowed), Issue(WithLegend(legend: PortfolioRiskFields.IdentifiedDate)));
+    }
+
+    [Fact]
+    public void ALegendSplitsEachGroupIntoTheSameSeriesInOrder()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(
+            null, Risk(a, probability: "3", impact: "3"), Risk(a, probability: "3", impact: "1"), Risk(a, probability: "1", impact: "3"));
+
+        IReadOnlyList<PortfolioVisualGroup> groups = Groups(WithLegend(PortfolioVisualType.Column), [a], records);
+
+        // Each probability level carries every impact level the risks have, in the field's own order, a count of 0 where none.
+        Assert.Equal([("1", "1"), ("1", "2"), ("1", "3")], groups.Where(g => g.Key == "1").Take(3).Select(g => (g.Key, g.ColumnKey)));
+        Assert.Equal(1m, groups.Single(g => (g.Key, g.ColumnKey) == ("3", "3")).Values[0]);
+        Assert.Equal(0m, groups.Single(g => (g.Key, g.ColumnKey) == ("1", "1")).Values[0]);
+        Assert.Equal(groups.Count(g => g.Key == "1"), groups.Count(g => g.Key == "3"));
+    }
+
+    [Fact]
+    public void AChartsLegendIsStoredAndReadBack() =>
+        Assert.Contains("\"columnField\":\"RISK.IMPACT\"", PortfolioDesignService.DataFieldsOf(WithLegend()), StringComparison.Ordinal);
 
     [Fact]
     public void AHeatmapHasACellForEveryPairOfLevelsInTheirOrderTheUnassessedLast()

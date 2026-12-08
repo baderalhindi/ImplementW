@@ -36,6 +36,7 @@ import {
 } from './fields.ts';
 import { ColumnsWell } from './ColumnsWell.tsx';
 import { type DataWell, wellsOf } from './dataWells.ts';
+import { legendFieldsFor, legendOf, takesLegend, withLegend } from './legend.ts';
 import { FieldGroup, FieldRow, RemoveButton } from './FieldList.tsx';
 import { groupBysOf, sourceOf, takesSource } from './recordSources.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
@@ -105,7 +106,8 @@ export function DataPanel({
   const catalogue = fields.data ?? [];
   const onFields = drawsFields(visual);
   const values = visual.values ?? [];
-  const max = onFields ? MAX_VALUES[type] : MAX_MEASURES[type];
+  // A chart with a Legend draws one figure, as Power BI's (legend.ts).
+  const max = legendOf(visual) !== null ? 1 : onFields ? MAX_VALUES[type] : MAX_MEASURES[type];
   const chosen = onFields ? values.length : visual.measures.length;
   const descriptor = (key: string) => catalogue.find((field) => field.key === key);
 
@@ -297,6 +299,17 @@ export function DataPanel({
         return (
           <div key={well.role} className="designer-field-well">
             <ColumnFieldSelect
+              label={t(well.label)}
+              visual={visual}
+              catalogue={catalogue}
+              onChange={onChange}
+            />
+          </div>
+        );
+      case 'LEGEND':
+        return (
+          <div key={well.role} className="designer-field-well">
+            <LegendSelect
               label={t(well.label)}
               visual={visual}
               catalogue={catalogue}
@@ -539,6 +552,48 @@ function ColumnFieldSelect({
   );
 }
 
+/** A chart's Legend (legend.ts): none ("Add data fields here"), or a status, yes/no or item field; a Legend keeps the first figure only. */
+function LegendSelect({
+  label,
+  visual,
+  catalogue,
+  onChange,
+}: {
+  label: string;
+  visual: Visual;
+  catalogue: readonly FieldDescriptor[];
+  onChange: (next: Visual) => void;
+}): ReactElement {
+  const { t } = useI18n();
+  const id = useId();
+  const offered = legendFieldsFor(catalogue, visual.groupField ?? null);
+  return (
+    <div className="field">
+      <label className="designer-field-well__label" htmlFor={`${id}-legend`}>
+        {label}
+      </label>
+      <div>
+        <select
+          id={`${id}-legend`}
+          className="field__input"
+          aria-describedby={`${id}-legend-hint`}
+          value={visual.columnField ?? ''}
+          disabled={offered.length === 0}
+          onChange={(event) => {
+            onChange(withLegend(visual, event.target.value === '' ? null : event.target.value));
+          }}
+        >
+          <option value="">{t('dashboards.designer.addDataFields')}</option>
+          <FieldOptions fields={offered} />
+        </select>
+      </div>
+      <p id={`${id}-legend-hint`} className="field__hint">
+        {t('dashboards.designer.legendHint')}
+      </p>
+    </div>
+  );
+}
+
 const DATE_UNITS: readonly DateUnit[] = ['YEAR', 'MONTH'];
 
 /**
@@ -603,6 +658,10 @@ function GroupBySelect({
                       ? { columnField: visual.groupField ?? null }
                       : {}),
                     ...(visual.visualType === 'HEATMAP' ? { labels: null } : {}),
+                    // A chart grouped by its Legend's field loses the Legend (legend.ts).
+                    ...(takesLegend(visual.visualType) && chosen === visual.columnField
+                      ? { columnField: null }
+                      : {}),
                   },
             );
           }}

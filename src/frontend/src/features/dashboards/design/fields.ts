@@ -32,6 +32,7 @@ import {
   riskCountText,
 } from './riskFields.ts';
 import { sentText } from './textBox.ts';
+import { takesLegend } from './legend.ts';
 
 // The governed fields a designed visual draws (TASK-112, data fields contract): their names, the calculations each visual type takes, how a
 // calculated value reads and what a visual's filters may test. The API checks the same rules (PortfolioDesignService); nothing here
@@ -413,8 +414,10 @@ export function normalized<T extends Visual>(visual: T): T {
     labels.rows.length + labels.columns.length === 0
       ? {}
       : { labels }),
-    // Only on a heatmap, its columns (heatmap.ts).
-    ...(visual.visualType !== 'HEATMAP' || columnField === undefined || columnField === null
+    // Only on a heatmap, its columns (heatmap.ts), and on a column, bar or line chart, its Legend (legend.ts).
+    ...((visual.visualType !== 'HEATMAP' && !takesLegend(visual.visualType)) ||
+    columnField === undefined ||
+    columnField === null
       ? {}
       : { columnField }),
     ...(groupDateUnit === undefined || groupDateUnit === null ? {} : { groupDateUnit }),

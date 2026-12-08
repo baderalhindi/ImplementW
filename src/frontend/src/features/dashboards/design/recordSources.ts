@@ -75,6 +75,8 @@ export function withSource(
     ...visual,
     ...NO_FIELD_DATA,
     source: source === 'PROJECTS' ? null : source,
+    // A heatmap's columns or a chart's Legend name the other source's field.
+    columnField: null,
     columns: null,
     showTotals: null,
   };

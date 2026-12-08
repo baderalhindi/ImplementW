@@ -1,12 +1,12 @@
 import { type VisualType } from './designApi.ts';
 
 // A visual's data boxes (8 Dec 2026), as Power BI's field wells: each type lists the roles it takes, in Power BI's order and with its names — a
-// pie or donut its Legend and Values, a column or line chart its X-axis (the grouping) and Y-axis (the values), a bar chart the two the other
-// way round, a heatmap its Rows, Columns and Values, a map its Places and Figure, a card its Fields, a gauge its Value (neither is grouped). A table has its Columns
+// pie or donut its Legend and Values, a column or line chart its X-axis (the grouping), Y-axis (the values) and Legend (legend.ts), a bar chart
+// its Y-axis, X-axis and Legend, a heatmap its Rows, Columns and Values, a map its Places and Figure, a card its Fields, a gauge its Value (neither is grouped). A table has its Columns
 // (ColumnsWell) and draws no boxes from here.
 
-/** What a box holds: the grouping, a heatmap's column field, or the values (figures or fields). */
-export type WellRole = 'GROUP' | 'COLUMNS' | 'VALUES';
+/** What a box holds: the grouping, a heatmap's column field, the values (figures or fields), or a chart's Legend field. */
+export type WellRole = 'GROUP' | 'COLUMNS' | 'VALUES' | 'LEGEND';
 
 export type WellLabel =
   | 'dashboards.designer.axisX'
@@ -27,6 +27,7 @@ export interface DataWell {
 
 const group = (label: WellLabel): DataWell => ({ role: 'GROUP', label });
 const values = (label: WellLabel): DataWell => ({ role: 'VALUES', label });
+const LEGEND: DataWell = { role: 'LEGEND', label: 'dashboards.designer.wellLegend' };
 
 /** The boxes of a type, in order. */
 export function wellsOf(type: VisualType): readonly DataWell[] {
@@ -36,9 +37,9 @@ export function wellsOf(type: VisualType): readonly DataWell[] {
       return [group('dashboards.designer.wellLegend'), values('dashboards.designer.wellValues')];
     case 'COLUMN':
     case 'LINE':
-      return [group('dashboards.designer.axisX'), values('dashboards.designer.axisY')];
+      return [group('dashboards.designer.axisX'), values('dashboards.designer.axisY'), LEGEND];
     case 'BAR':
-      return [group('dashboards.designer.axisY'), values('dashboards.designer.axisX')];
+      return [group('dashboards.designer.axisY'), values('dashboards.designer.axisX'), LEGEND];
     case 'HEATMAP':
       return [
         group('dashboards.designer.heatmapRows'),
