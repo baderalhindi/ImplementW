@@ -38461,9 +38461,15 @@
           },
           "aggregation": {
             "$ref": "#/components/schemas/PortfolioFieldAggregation"
+          },
+          "secondary": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         },
-        "description": "One value a visual draws: a field of the data catalogue (string PortfolioFieldDescriptor.Key) and its calculation."
+        "description": "One value a visual draws: a field of the data catalogue (string PortfolioFieldDescriptor.Key) and its calculation. A line's value may be drawn on\nits secondary y-axis when Secondary is true (the 8 Dec 2026 field wells); null is the primary axis, and is what any other value carries."
       },
       "PortfolioFieldValueRequest": {
         "required": [
@@ -38487,9 +38493,15 @@
                 "$ref": "#/components/schemas/PortfolioFieldAggregation"
               }
             ]
+          },
+          "secondary": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         },
-        "description": "A value a visual draws: a field key of the data catalogue and its aggregation; how they fit the visual is checked by the service."
+        "description": "A value a visual draws: a field key of the data catalogue and its aggregation, and for a line whether it is on the secondary y-axis (true; false or null is\nthe primary); how they fit the visual is checked by the service."
       },
       "PortfolioFollowUpReasons": {
         "required": [

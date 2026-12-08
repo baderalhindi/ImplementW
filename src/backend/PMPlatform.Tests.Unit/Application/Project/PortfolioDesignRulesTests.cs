@@ -2197,4 +2197,36 @@ public sealed class PortfolioDesignRulesTests
         Assert.Equal(Figures(bar), Figures(map));
         Assert.Equal([2m, 1m, 1m, 0m], map.Select(g => g.Values.Single()));
     }
+
+    // The 8 Dec 2026 field wells: a line's value on its secondary y-axis, and a line's Legend by a project field.
+
+    private static PortfolioFieldValue OnSecondary(string field, PortfolioFieldAggregation aggregation) => new(field, aggregation, Secondary: true);
+
+    [Fact]
+    public void ALineDrawsAValueOnItsSecondaryAxisBesideOneOnItsPrimary() =>
+        Assert.Null(Issue(Line(values: [Value(HistoryActual, PortfolioFieldAggregation.Average), OnSecondary("PROGRESS.PUBLISHED_PROGRESS_HISTORY.PLANNED_PERCENT", PortfolioFieldAggregation.Average)])));
+
+    [Fact]
+    public void TheSecondaryAxisIsALinesAlongsideItsPrimaryAndNeverWithALegend()
+    {
+        PortfolioFieldValue secondary = OnSecondary("PROGRESS.PUBLISHED_PROGRESS_HISTORY.PLANNED_PERCENT", PortfolioFieldAggregation.Average);
+        Assert.Equal(new FieldIssue("visuals[0].values", FieldIssue.NotAllowed), Issue(Line(values: [secondary])));
+        Assert.Equal(
+            new FieldIssue("visuals[0].values", FieldIssue.NotAllowed),
+            Issue(ByField(PortfolioVisualType.Column, Health, null, null, Value(Spend, PortfolioFieldAggregation.Sum), OnSecondary(ActualPercent, PortfolioFieldAggregation.Average))));
+        // A Legend takes one value, so a second one on the secondary axis is refused with it.
+        Assert.NotNull(Issue(Line(values: [Value(HistoryActual, PortfolioFieldAggregation.Average), secondary]) with { ColumnField = Funding }));
+    }
+
+    [Fact]
+    public void ALineOverTheHistoryTakesALegendByAProjectField() =>
+        Assert.Null(Issue(Line() with { ColumnField = Funding }));
+
+    [Fact]
+    public void AValueOnTheSecondaryAxisIsStoredOnlyWhenItIsAndReadBack()
+    {
+        string? stored = PortfolioDesignService.DataFieldsOf(Line(values: [Value(HistoryActual, PortfolioFieldAggregation.Average), OnSecondary("PROGRESS.PUBLISHED_PROGRESS_HISTORY.PLANNED_PERCENT", PortfolioFieldAggregation.Average)]));
+        Assert.Contains("\"secondary\":true", stored, StringComparison.Ordinal);
+        Assert.DoesNotContain("secondary", PortfolioDesignService.DataFieldsOf(Line()), StringComparison.Ordinal);
+    }
 }

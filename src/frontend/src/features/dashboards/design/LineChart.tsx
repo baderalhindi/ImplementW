@@ -3,6 +3,7 @@ import { type CSSProperties, type ReactElement, useId, useRef } from 'react';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { hoverTip } from '@/shared/ui/hoverTip.ts';
 
+import { type Scale } from './axes.ts';
 import { type AxisProps } from './AxisCharts.tsx';
 import { useBoxSize } from './useBoxSize.ts';
 
@@ -19,6 +20,8 @@ const DEFAULT_PLOT = 172;
 const MIN_PLOT = 96;
 const TOP = 12;
 const RIGHT = 16;
+/** Room at the end for a secondary y-axis's ticks. */
+const SECONDARY_RIGHT = 64;
 /** Above this many groups only every n-th is labelled, so the labels do not overlap. */
 const MAX_LABELS = 8;
 const DASHES = [undefined, '7 4', '2 4'];
@@ -68,7 +71,10 @@ export function LineChart({
   axes,
   categoryTitle,
   valueTitle,
+  secondary,
 }: AxisProps & {
+  /** A secondary y-axis on the right (8 Dec 2026): its scale and ticks, and which series (by index) are drawn against it. */
+  secondary?: { scale: Scale; tick: (value: number) => string; of: readonly boolean[] } | undefined;
   title: string;
   points: LinePoint[];
   series: { key: string; text: string; color: string }[];
@@ -91,9 +97,15 @@ export function LineChart({
   const plot = measured === null ? DEFAULT_PLOT : Math.max(measured.height - TOP - under, MIN_PLOT);
   const bottom = TOP + plot;
   const height = bottom + under;
-  const x = (index: number) => xAt(width, left, index, points.length);
+  const right = secondary === undefined ? RIGHT : SECONDARY_RIGHT;
+  const x = (index: number) => xAt(width - right + RIGHT, left, index, points.length);
   // A value past a given start or end is drawn outside the plot, which clips it.
-  const y = (value: number) => bottom - ((value - scale.low) / (scale.high - scale.low)) * plot;
+  const yOn = (on: Scale) => (value: number) =>
+    bottom - ((value - on.low) / (on.high - on.low)) * plot;
+  const y = yOn(scale);
+  const ySecondary = secondary === undefined ? y : yOn(secondary.scale);
+  const yOf = (column: number) => (secondary?.of[column] === true ? ySecondary : y);
+  const end = width - right;
   const every = Math.ceil(points.length / MAX_LABELS);
 
   return (
@@ -125,7 +137,7 @@ export function LineChart({
         >
           <defs>
             <clipPath id={clip}>
-              <rect x={left} y={TOP - 6} width={width - RIGHT - left} height={plot + 12} />
+              <rect x={left} y={TOP - 6} width={end - left} height={plot + 12} />
             </clipPath>
           </defs>
           {axes.value.gridlines &&
@@ -134,11 +146,21 @@ export function LineChart({
                 key={value}
                 className="line-chart__gridline"
                 x1={left}
-                x2={width - RIGHT}
+                x2={end}
                 y1={y(value)}
                 y2={y(value)}
               />
             ))}
+          {valueShown && secondary !== undefined && (
+            <g className="line-chart__axis">
+              <line x1={end} x2={end} y1={TOP} y2={bottom} />
+              {secondary.scale.ticks.map((value) => (
+                <text key={value} x={end + 8} y={ySecondary(value) + 4} textAnchor="start">
+                  {secondary.tick(value)}
+                </text>
+              ))}
+            </g>
+          )}
           {valueShown && (
             <g className="line-chart__axis">
               <line x1={left} x2={left} y1={TOP} y2={bottom} />
@@ -162,7 +184,7 @@ export function LineChart({
           )}
           {categoryShown && (
             <g className="line-chart__axis">
-              <line x1={left} x2={width - RIGHT} y1={bottom} y2={bottom} />
+              <line x1={left} x2={end} y1={bottom} y2={bottom} />
               {points.map((point, index) =>
                 index % every === 0 || index === points.length - 1 ? (
                   <text
@@ -187,7 +209,7 @@ export function LineChart({
               {categoryTitleShown && (
                 <text
                   className="line-chart__title"
-                  x={(left + width - RIGHT) / 2}
+                  x={(left + end) / 2}
                   y={bottom + 48}
                   textAnchor="middle"
                 >
@@ -202,7 +224,7 @@ export function LineChart({
               const style = { '--chart-color': entry.color } as CSSProperties;
               return (
                 <g key={entry.key}>
-                  {runs(values, x, y).map((path) => (
+                  {runs(values, x, yOf(column)).map((path) => (
                     <path
                       key={path}
                       d={path}
@@ -225,11 +247,16 @@ export function LineChart({
                           className="line-chart__point"
                           style={style}
                           cx={x(index)}
-                          cy={y(value)}
+                          cy={yOf(column)(value)}
                           r={4}
                         />
                         {/* A larger, unseen target round the point, so the pointer finds it. */}
-                        <circle className="line-chart__hit" cx={x(index)} cy={y(value)} r={12} />
+                        <circle
+                          className="line-chart__hit"
+                          cx={x(index)}
+                          cy={yOf(column)(value)}
+                          r={12}
+                        />
                       </g>
                     ),
                   )}

@@ -9,6 +9,7 @@ import {
   type FieldAggregation,
   type FieldDescriptor,
   type FieldFilter,
+  type FieldValue,
   type GroupBy,
   type Measure,
   type Visual,
@@ -31,6 +32,7 @@ import {
   MAX_FILTERS,
   MAX_VALUES,
   NO_FIELD_DATA,
+  onAxes,
   sourceName,
   withFilter,
 } from './fields.ts';
@@ -200,7 +202,7 @@ export function DataPanel({
         ? [value]
         : [...values, value];
     if (next.length > 0) {
-      onChange({ ...visual, values: next });
+      onChange({ ...visual, values: onAxes(type, next) });
     }
   };
 
@@ -224,15 +226,31 @@ export function DataPanel({
   // The visual's data as Power BI's field wells (8 Dec 2026): a box per role the type takes, named as Power BI names it (dataWells.ts), then the
   // field list that fills the values box, then the visual's filters.
   const wells = wellsOf(type);
-  const chosenValues = (
-    <ul className="designer-data__chosen" aria-label={t('dashboards.designer.measuresLabel')}>
+  // A line's values on its secondary y-axis are listed in their own box (8 Dec 2026); every other value in the values box.
+  const hasSecondary = wells.some((well) => well.role === 'SECONDARY');
+  const isSecondary = (value: FieldValue) => hasSecondary && value.secondary === true;
+  const primaryCount = values.filter((value) => !isSecondary(value)).length;
+  const removeValue = (index: number) => {
+    onChange({
+      ...visual,
+      values: onAxes(
+        type,
+        values.filter((_, at) => at !== index),
+      ),
+    });
+  };
+  const valueChips = (secondary: boolean, label: string) => (
+    <ul className="designer-data__chosen" aria-label={label}>
       {onFields
-        ? values.map((value, index) => {
+        ? values.flatMap((value, index) => {
+            if (isSecondary(value) !== secondary) {
+              return [];
+            }
             const field = descriptor(value.field);
             const allowed =
               field === undefined ? [value.aggregation] : aggregationsFor(field, type);
             const name = fieldName(value.field, language);
-            return (
+            return [
               <li key={value.field} className="designer-data__value">
                 <span className="designer-data__value-name" dir="auto">
                   {name}
@@ -254,34 +272,49 @@ export function DataPanel({
                 </select>
                 <RemoveButton
                   label={t('dashboards.designer.removeValue', { field: name })}
-                  disabled={values.length === 1}
+                  // The primary axis keeps one value.
+                  disabled={!secondary && primaryCount === 1}
                   onClick={() => {
-                    onChange({
-                      ...visual,
-                      values: values.filter((_, at) => at !== index),
-                    });
+                    removeValue(index);
                   }}
                 />
-              </li>
-            );
+              </li>,
+            ];
           })
-        : visual.measures.map((measure) => {
-            const name = t(`dashboards.designer.measure.${measure}`);
-            return (
-              <li key={measure} className="designer-data__value">
-                <span className="designer-data__value-name">{name}</span>
-                <RemoveButton
-                  label={t('dashboards.designer.removeValue', { field: name })}
-                  disabled={visual.measures.length === 1}
-                  onClick={() => {
-                    pickMeasure(measure, false);
-                  }}
-                />
-              </li>
-            );
-          })}
+        : secondary
+          ? []
+          : visual.measures.map((measure) => {
+              const name = t(`dashboards.designer.measure.${measure}`);
+              return (
+                <li key={measure} className="designer-data__value">
+                  <span className="designer-data__value-name">{name}</span>
+                  <RemoveButton
+                    label={t('dashboards.designer.removeValue', { field: name })}
+                    disabled={visual.measures.length === 1}
+                    onClick={() => {
+                      pickMeasure(measure, false);
+                    }}
+                  />
+                </li>
+              );
+            })}
     </ul>
   );
+  const chosenValues = valueChips(false, t('dashboards.designer.measuresLabel'));
+  // What the secondary axis may take: the line's fields of its grain not drawn yet, while the line has room and no Legend.
+  const valueGrain = grainOf(visual, catalogue);
+  const secondaryOffered = offered.filter(
+    (field) => field.grain === valueGrain && !values.some((value) => value.field === field.key),
+  );
+  const secondaryRefused = !onFields || values.length >= max || legendOf(visual) !== null;
+  const addSecondary = (key: string) => {
+    const field = descriptor(key);
+    const [aggregation] = field === undefined ? [] : aggregationsFor(field, type);
+    if (aggregation !== undefined) {
+      setReplaced(null);
+      onChange({ ...visual, values: [...values, { field: key, aggregation, secondary: true }] });
+    }
+  };
   const box = (well: DataWell): ReactElement => {
     switch (well.role) {
       case 'GROUP':
@@ -316,6 +349,42 @@ export function DataPanel({
               onChange={onChange}
             />
           </div>
+        );
+      case 'SECONDARY':
+        return (
+          <fieldset
+            key={well.role}
+            className="designer-field-well"
+            aria-describedby={`${id}-secondary`}
+          >
+            <legend className="designer-field-well__label">{t(well.label)}</legend>
+            <div className="designer-field-well__box">
+              {values.some(isSecondary) && valueChips(true, t(well.label))}
+              <select
+                className="field__input"
+                aria-label={t('dashboards.designer.addSecondary')}
+                value=""
+                disabled={secondaryRefused || secondaryOffered.length === 0}
+                onChange={(event) => {
+                  addSecondary(event.target.value);
+                }}
+              >
+                <option value="">{t('dashboards.designer.addDataFields')}</option>
+                {secondaryOffered.map((field) => (
+                  <option key={field.key} value={field.key}>
+                    {fieldName(field.key, language)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p id={`${id}-secondary`} className="field__hint">
+              {t(
+                legendOf(visual) === null
+                  ? 'dashboards.designer.secondaryHint'
+                  : 'dashboards.designer.secondaryWithLegend',
+              )}
+            </p>
+          </fieldset>
         );
       case 'VALUES':
         return (

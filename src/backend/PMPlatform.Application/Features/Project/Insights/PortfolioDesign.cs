@@ -13,8 +13,13 @@ using PMPlatform.Domain.Project;
 
 namespace PMPlatform.Application.Features.Project.Insights;
 
-/// <summary>One value a visual draws: a field of the data catalogue (<see cref="PortfolioFieldDescriptor.Key"/>) and its calculation.</summary>
-public sealed record PortfolioFieldValue(string Field, PortfolioFieldAggregation Aggregation);
+/// <summary>
+/// One value a visual draws: a field of the data catalogue (<see cref="PortfolioFieldDescriptor.Key"/>) and its calculation. A line's value may be drawn on
+/// its secondary y-axis when <paramref name="Secondary"/> is true (the 8 Dec 2026 field wells); null is the primary axis, and is what any other value carries.
+/// </summary>
+public sealed record PortfolioFieldValue(
+    string Field, PortfolioFieldAggregation Aggregation,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Secondary = null);
 
 /// <summary>
 /// A visual's filter: a CODE field key or a dimension key (<c>PROJECT.&lt;GROUP_BY&gt;</c>) and the values that pass. A project passes when its value is
@@ -684,6 +689,7 @@ internal sealed partial class PortfolioDesignService(
                 : DrawingIssue(v, catalogue))
                 ?? AxesIssue(v)
                 ?? LegendIssue(v, catalogue)
+                ?? SecondaryAxisIssue(v)
                 ?? WidgetCodeIssue(v, widgetCodes))
             ?? HiddenColumnsIssue(v);
     }
@@ -802,6 +808,16 @@ internal sealed partial class PortfolioDesignService(
         : (v.Values?.Count ?? 0) + (v.Measures?.Count ?? 0) != 1 ? new FieldIssue("columnField", FieldIssue.NotAllowed)
         : !MatrixAxisFits(legend, catalogue) ? new FieldIssue("columnField", FieldIssue.NotAllowed)
         : legend == v.GroupField ? new FieldIssue("columnField", FieldIssue.Duplicate)
+        : null;
+
+    /// <summary>
+    /// What is wrong with a value on the secondary y-axis, or null (the 8 Dec 2026 field wells): only a line's values may be, never with a Legend, and at least one
+    /// value stays on the primary axis.
+    /// </summary>
+    private static FieldIssue? SecondaryAxisIssue(PortfolioVisualInput v) =>
+        v.Values is not { } values || !values.Any(value => value?.Secondary == true) ? null
+        : v.VisualType != PortfolioVisualType.Line || v.ColumnField is not null || values.All(value => value?.Secondary == true)
+            ? new FieldIssue("values", FieldIssue.NotAllowed)
         : null;
 
     /// <summary>
@@ -977,7 +993,7 @@ internal sealed partial class PortfolioDesignService(
             return new("values", FieldIssue.NotAllowed);
         }
 
-        if (values.Distinct().Count() != values.Count)
+        if (values.DistinctBy(v => (v.Field, v.Aggregation)).Count() != values.Count)
         {
             return new("values", FieldIssue.Duplicate);
         }

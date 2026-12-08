@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { type Visual, type VisualGroup } from './designApi.ts';
+import { onAxes } from './fields.ts';
 import { legendFieldsFor, legendGroups, withLegend } from './legend.ts';
 
 // A chart's Legend (8 Dec 2026, the field wells).
@@ -75,5 +76,34 @@ describe('a chart with a Legend', () => {
       'G',
     );
     expect(offered.map((one) => one.key)).toEqual(['A', 'B', 'C']);
+  });
+});
+
+describe('a line with a secondary y-axis', () => {
+  const primary = { field: 'A', aggregation: 'AVERAGE' } as const;
+  const onRight = { field: 'B', aggregation: 'AVERAGE', secondary: true } as const;
+
+  test('keeps the flag on a line, and only there', () => {
+    expect(onAxes('LINE', [primary, onRight])).toEqual([primary, onRight]);
+    expect(onAxes('COLUMN', [primary, onRight])).toEqual([
+      primary,
+      { field: 'B', aggregation: 'AVERAGE' },
+    ]);
+  });
+
+  test('keeps one value on the primary axis', () => {
+    expect(onAxes('LINE', [onRight])).toEqual([{ field: 'B', aggregation: 'AVERAGE' }]);
+  });
+
+  test('a Legend takes the first value onto the primary axis', () => {
+    const visual = {
+      visualType: 'LINE',
+      measures: [],
+      values: [onRight, primary],
+      columnField: null,
+    } as unknown as Visual;
+    expect(withLegend(visual, 'PROJECT.FUNDING').values).toEqual([
+      { field: 'B', aggregation: 'AVERAGE' },
+    ]);
   });
 });

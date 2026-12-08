@@ -180,7 +180,7 @@ public sealed record PortfolioVisualRequest(
 
     internal PortfolioVisualInput ToInput() =>
         new(IsUntitled(Title) ? null : Title!.ToLabel(), VisualType!.Value, Measures ?? [], GroupBy!.Value, LayoutColumn!.Value, LayoutRow!.Value, LayoutWidth!.Value, LayoutHeight!.Value, Section,
-            Values?.Select(v => new PortfolioFieldValue(v!.Field!, v.Aggregation!.Value)).ToList(), GroupField,
+            Values?.Select(v => new PortfolioFieldValue(v!.Field!, v.Aggregation!.Value, v.Secondary == true ? true : null)).ToList(), GroupField,
             Filters?.Select(f => new PortfolioFieldFilter(f!.Field!, f.Values!)).ToList(), GroupDateUnit, Axes?.ToAxes(), WidgetCode,
             Children?.Select(c => c!.ToInput()).ToList(), HiddenColumns?.Select(c => c!).ToList(),
             Columns?.Select(c => new PortfolioTableColumn(c!.Kind!.Value, c.Key!, c.Aggregation)).ToList(), ShowTotals, Text?.ToTextBox(),
@@ -270,8 +270,11 @@ public sealed record PortfolioMapOptionsRequest(bool? ShowList = null, bool? Sho
     internal PortfolioMapOptions ToOptions() => new(ShowList ?? true, ShowCounts ?? true);
 }
 
-/// <summary>A value a visual draws: a field key of the data catalogue and its aggregation; how they fit the visual is checked by the service.</summary>
-public sealed record PortfolioFieldValueRequest(string? Field, PortfolioFieldAggregation? Aggregation);
+/// <summary>
+/// A value a visual draws: a field key of the data catalogue and its aggregation, and for a line whether it is on the secondary y-axis (true; false or null is
+/// the primary); how they fit the visual is checked by the service.
+/// </summary>
+public sealed record PortfolioFieldValueRequest(string? Field, PortfolioFieldAggregation? Aggregation, bool? Secondary = null);
 
 /// <summary>
 /// A column of a TABLE visual (the 20 Nov 2026 Power BI-style table): its kind, its key and its calculation (null for a measure); whether they fit is checked

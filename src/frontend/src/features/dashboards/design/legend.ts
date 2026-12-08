@@ -42,7 +42,10 @@ export function withLegend(visual: Visual, legend: string | null): Visual {
   return {
     ...visual,
     columnField: legend,
-    ...(values.length > 1 ? { values: values.slice(0, 1) } : {}),
+    // Its one value is on the primary axis: a line with a Legend has no secondary one.
+    ...(values.length > 0
+      ? { values: values.slice(0, 1).map(({ field, aggregation }) => ({ field, aggregation })) }
+      : {}),
     ...(visual.measures.length > 1 ? { measures: visual.measures.slice(0, 1) } : {}),
   };
 }

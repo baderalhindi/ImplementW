@@ -245,6 +245,8 @@ export interface TableResult {
 export interface FieldValue {
   field: string;
   aggregation: FieldAggregation;
+  /** A line's value drawn on its secondary y-axis (8 Dec 2026, the field wells); absent on the primary, and on any other visual. */
+  secondary?: boolean | undefined;
 }
 
 /** A visual's own filter: a CODE field's key or a project attribute (`PROJECT.STATUS`), and the values a project must have. */

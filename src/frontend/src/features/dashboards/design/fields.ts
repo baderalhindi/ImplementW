@@ -337,21 +337,41 @@ export function valuesFor(
   type: VisualType,
   fields: readonly FieldDescriptor[],
 ): FieldValue[] {
-  return values
-    .flatMap((value) => {
-      const field = fields.find((candidate) => candidate.key === value.field);
-      if (field === undefined) {
-        // Not in the catalogue (not loaded, or no longer offered): kept as it is, and the API says if it no longer saves.
-        return [value];
-      }
-      const allowed = aggregationsFor(field, type);
-      const [first] = allowed;
-      if (first === undefined) {
-        return [];
-      }
-      return [allowed.includes(value.aggregation) ? value : { ...value, aggregation: first }];
-    })
-    .slice(0, MAX_VALUES[type]);
+  return onAxes(
+    type,
+    values
+      .flatMap((value) => {
+        const field = fields.find((candidate) => candidate.key === value.field);
+        if (field === undefined) {
+          // Not in the catalogue (not loaded, or no longer offered): kept as it is, and the API says if it no longer saves.
+          return [value];
+        }
+        const allowed = aggregationsFor(field, type);
+        const [first] = allowed;
+        if (first === undefined) {
+          return [];
+        }
+        return [allowed.includes(value.aggregation) ? value : { ...value, aggregation: first }];
+      })
+      .slice(0, MAX_VALUES[type]),
+  );
+}
+
+/** A value as it is sent and compared: its field and calculation, and `secondary` only when it is on a secondary axis. */
+function sentValue({ field, aggregation, secondary }: FieldValue): FieldValue {
+  return secondary === true ? { field, aggregation, secondary } : { field, aggregation };
+}
+
+/**
+ * The values on the axes `type` has (8 Dec 2026, the field wells): only a line has a secondary y-axis, and it keeps one value on its primary one; any
+ * other type draws every value on its one axis.
+ */
+export function onAxes(type: VisualType, values: readonly FieldValue[]): FieldValue[] {
+  const flat = values.map(({ field, aggregation }) => ({ field, aggregation }));
+  if (type !== 'LINE' || values.every((value) => value.secondary === true)) {
+    return flat;
+  }
+  return values.map(sentValue);
 }
 
 /** A visual with no field data: what a visual drawing the Portfolio figures, or a section, carries. */
@@ -405,7 +425,9 @@ export function normalized<T extends Visual>(visual: T): T {
     ...(visual.visualType === 'MAP' ? { map: mapOptionsOf({ map }) } : {}),
     axes: sentAxes(visual),
     ...(widgetCode === undefined || widgetCode === null ? {} : { widgetCode }),
-    ...(values === undefined || values === null || values.length === 0 ? {} : { values }),
+    ...(values === undefined || values === null || values.length === 0
+      ? {}
+      : { values: values.map(sentValue) }),
     ...(groupField === undefined || groupField === null ? {} : { groupField }),
     // Only on a heatmap, its names for its values where it names any (heatmap.ts).
     ...(visual.visualType !== 'HEATMAP' ||

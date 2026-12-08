@@ -245,16 +245,27 @@ export function VisualBody({
       : fieldName(groupField, language);
 
   /** The axes of a bar, column or line chart over `values`: a percentage from 0 to 100, a date from its earliest, any other from zero. */
-  const axisProps = (values: number[]): AxisProps => {
+  /** The value axis over `values` of the series `drawn` (a line's primary or secondary ones; every series otherwise), within `range`. */
+  const valueAxis = (
+    values: number[],
+    drawn: Series[],
+    range: { min: number | null; max: number | null },
+  ): Pick<AxisProps, 'scale' | 'tick'> => {
+    const [lead = first] = drawn;
+    const alike = drawn.every((one) => one.unit === lead.unit);
+    return {
+      scale: valueScale(values, range, {
+        percent: drawn.every((one) => one.percent),
+        zero: !(alike && lead.unit === 'DATE'),
+      }),
+      tick: (value) => (alike ? lead.format(value) : formatPoints(value)),
+    };
+  };
+  const axisProps = (values: number[], drawn: Series[] = series): AxisProps => {
     const axes = drawnAxes(visual);
-    const alike = series.every((one) => one.unit === first.unit);
     return {
       axes,
-      scale: valueScale(values, axes.value, {
-        percent: series.every((one) => one.percent),
-        zero: !(alike && first.unit === 'DATE'),
-      }),
-      tick: (value) => (alike ? first.format(value) : formatPoints(value)),
+      ...valueAxis(values, drawn, axes.value),
       categoryTitle: axes.category.title?.[language] ?? null,
       valueTitle: axes.value.title?.[language] ?? null,
     };
@@ -596,10 +607,31 @@ export function VisualBody({
             point.group.key !== null,
         )
         .sort((a, b) => a.group.key.localeCompare(b.group.key));
+      // A value on the secondary y-axis (8 Dec 2026) is drawn against its own scale, from its own figures; the rest against the primary one.
+      const secondary = series.map(
+        (_, index) => legend === null && fieldValues[index]?.secondary === true,
+      );
+      const figuresOn = (onSecondary: boolean) =>
+        points.flatMap((point) =>
+          point.group.values.filter(
+            (value, index): value is number =>
+              value !== null && (secondary[index] ?? false) === onSecondary,
+          ),
+        );
+      const seriesOn = (onSecondary: boolean) =>
+        series.filter((_, index) => (secondary[index] ?? false) === onSecondary);
       return (
         <>
           <LineChart
-            {...axisProps(figuresOf(points.map((point) => point.group)))}
+            {...axisProps(figuresOn(false), seriesOn(false))}
+            secondary={
+              secondary.includes(true)
+                ? {
+                    ...valueAxis(figuresOn(true), seriesOn(true), { min: null, max: null }),
+                    of: secondary,
+                  }
+                : undefined
+            }
             title={visualName(visual, language)}
             points={points.map((point) => ({
               key: point.group.key,

@@ -14,9 +14,9 @@ describe('the data boxes of each type', () => {
     expect(names('PIE')).toEqual(['Legend', 'Values']);
   });
 
-  test('a column or line chart its X-axis, Y-axis and Legend, a bar chart its Y-axis, X-axis and Legend', () => {
+  test('a column chart its X-axis, Y-axis and Legend, a line its Secondary y-axis too, a bar chart its Y-axis, X-axis and Legend', () => {
     expect(names('COLUMN')).toEqual(['X-axis', 'Y-axis', 'Legend']);
-    expect(names('LINE')).toEqual(['X-axis', 'Y-axis', 'Legend']);
+    expect(names('LINE')).toEqual(['X-axis', 'Y-axis', 'Secondary y-axis', 'Legend']);
     expect(names('BAR')).toEqual(['Y-axis', 'X-axis', 'Legend']);
   });
 
