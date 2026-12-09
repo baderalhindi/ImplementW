@@ -1,0 +1,38 @@
+# Dashboard designer: every visual is a normal visual
+
+Date: 9 Dec 2026. Task: TASK-112.
+
+## Decision
+
+The user asked for no fixed visuals on the Portfolio dashboard: every visual should be a normal designer visual, with anything extra offered as a setting of the visual.
+
+The API reads every design (standard, shared and personal) through `PortfolioDesignService.WithoutSections`, and saves through it too. Each fixed section or governed widget that the designer's catalogue can draw becomes the normal visual that draws the same figures. It keeps its place, size, page and titles.
+
+| Was | Becomes |
+| --- | --- |
+| `DASHBOARD_WIDGET` PROJECTS_BY_LIFECYCLE | Donut, Projects by STATUS |
+| PUBLISHED_HEALTH, CURRENT_HEALTH, SCHEDULE_HEALTH, REPORTING_COMPLETENESS | Donut of the projects by the widget's CODE field, filtered to the field's codes, so projects with no value are not counted |
+| RISK_EXPOSURE | Column chart of risks (source RISKS) by RISK.RATING, filtered to the open statuses |
+| KPI_CONDITION | Container of six cards: active KPIs, on target, near target, off target, not rated, not yet reported (sums of the KPI_CONDITION fields) |
+| PUBLISHED_FINANCIALS, CURRENT_FINANCIALS | Container of three cards: approved budget, actual expenditure to date, forecast at completion (sums) |
+| `DASHBOARD_WIDGETS` (all widgets in one) | The nine visuals above, laid out on the widget grid's spans |
+| ON_PLAN_COUNTS, FOLLOW_UP_REASONS | Container of a card per box (as "Make editable" made them before) |
+| PORTFOLIO_TABLE, INITIATIVE_TABLE, SECTOR_TABLE, STATUS_TABLE, CURRENT_STAGE_TABLE | Column table with the section's columns, less the hidden ones (as "Make editable" made them before) |
+| PROJECT_LOCATIONS | Map, Projects by CITY |
+
+A container of cards whose cards need more rows than the section had grows. The visuals below it on its page move down by as much, so nothing overlaps.
+
+The frontend no longer converts anything. "Make editable", the split of the widgets section and the gallery's Widgets group are removed.
+
+## Not converted yet
+
+These three sections stay as they are, because no field of the designer's catalogue holds their data:
+
+- TOP_FOLLOW_UP needs each project's follow-up reason, current obstacle and next action.
+- ENTITY_COMPLETION and ENTITY_COMPLETION_TABLE need the update requests each entity was issued and answered in a period.
+
+Converting them means adding that data to the catalogue first.
+
+## What the converted widgets no longer draw
+
+The governed widget frame drew a data-status badge ("Official · approved" or "Live · current value"), a coverage and source footer, and an "Open" link to the widget's register. A normal visual draws none of these. Offering them as settings of a visual is a follow-up.

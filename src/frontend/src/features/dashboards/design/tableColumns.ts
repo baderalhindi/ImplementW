@@ -12,7 +12,6 @@ import {
   type Measure,
   ON_PLAN_MEASURES,
   type RecordSource,
-  type Section,
   type TableAggregation,
   type TableCell,
   type TableColumn,
@@ -36,7 +35,6 @@ import {
   riskCountText,
   riskMissingText,
 } from './riskFields.ts';
-import { type HiddenColumns } from './sectionColumns.ts';
 
 // A Power BI-style table (20 Nov 2026, docs/architecture/dashboard-designer-power-table.md): columns, each a project attribute, a data field or a
 // portfolio figure; the columns left as "Don't summarize" group the rows, the others are calculated within each row. The API calculates every
@@ -369,102 +367,6 @@ export function withoutColumns(visual: Visual): Visual {
     values: onFields ? values : null,
     groupBy: grouping?.kind === 'DIMENSION' ? (grouping.key as GroupBy) : 'NONE',
     groupField: onFields && grouping?.kind === 'FIELD' ? grouping.key : null,
-  };
-}
-
-/** The table sections Make editable turns into a column table, with the attribute their rows are. */
-const EDITABLE_SECTIONS = {
-  PORTFOLIO_TABLE: 'PORTFOLIO',
-  INITIATIVE_TABLE: 'INITIATIVE',
-  SECTOR_TABLE: 'SECTOR',
-  STATUS_TABLE: 'STATUS',
-  CURRENT_STAGE_TABLE: 'STAGE',
-} as const satisfies Partial<Record<Section, TableDimension>>;
-
-export type EditableSection = keyof typeof EDITABLE_SECTIONS;
-
-export function isEditableSection(section: Section | null | undefined): section is EditableSection {
-  return section !== null && section !== undefined && section in EDITABLE_SECTIONS;
-}
-
-/** The field a section's value is: the registration budget, summed, so its calculation can be changed (to an average, say). */
-export const VALUE_FIELD = 'PROJECT.PROJECT_PROFILE.REGISTRATION_BUDGET';
-
-const measureColumn = (key: TableMeasure): TableColumn => ({
-  kind: 'MEASURE',
-  key,
-  aggregation: null,
-});
-
-/** Each section column (sectionColumns.ts) and the column that draws it in a column table. */
-const SECTION_FIGURES: Readonly<Record<string, TableColumn>> = {
-  PROJECTS: measureColumn('PROJECTS'),
-  VALUE: { kind: 'FIELD', key: VALUE_FIELD, aggregation: 'SUM' },
-  MEASURED: measureColumn('MEASURED'),
-  AVERAGE_PLANNED: measureColumn('AVERAGE_PLANNED'),
-  AVERAGE_ACTUAL: measureColumn('AVERAGE_ACTUAL'),
-  GAP: measureColumn('GAP_POINTS'),
-  ON_PLAN: measureColumn('ON_PLAN'),
-  NEEDING_FOLLOW_UP: measureColumn('NEEDING_FOLLOW_UP'),
-  PERCENT: measureColumn('PROJECT_SHARE'),
-};
-
-const BREAKDOWN_CODES = [
-  'PROJECTS',
-  'VALUE',
-  'MEASURED',
-  'AVERAGE_PLANNED',
-  'AVERAGE_ACTUAL',
-  'GAP',
-  'ON_PLAN',
-  'NEEDING_FOLLOW_UP',
-];
-
-const SECTION_CODES: Record<EditableSection, readonly string[]> = {
-  PORTFOLIO_TABLE: BREAKDOWN_CODES,
-  INITIATIVE_TABLE: BREAKDOWN_CODES,
-  SECTOR_TABLE: BREAKDOWN_CODES,
-  STATUS_TABLE: ['PROJECTS', 'PERCENT'],
-  CURRENT_STAGE_TABLE: ['PROJECTS', 'VALUE'],
-};
-
-/**
- * The columns a table section becomes: what its rows are (Don't summarize), then the figures it shows, less those its design hides; its value
- * is the registration budget's sum (a field), the other figures are portfolio figures.
- */
-export function editableColumns(section: EditableSection, hidden: HiddenColumns): TableColumn[] {
-  const figures = SECTION_CODES[section]
-    .filter((code) => !hidden.has(code))
-    .flatMap((code) => {
-      const column = SECTION_FIGURES[code];
-      return column === undefined ? [] : [column];
-    });
-  return [
-    { kind: 'DIMENSION', key: EDITABLE_SECTIONS[section], aggregation: 'NONE' },
-    ...(figures.length === 0 ? [measureColumn('PROJECTS')] : figures),
-  ];
-}
-
-/**
- * Make editable: the table section as a column table at the same place, size and titles, with the same columns; the visual unchanged for any
- * other. The sector's spend table is not carried over.
- */
-export function madeEditable(visual: Visual, hidden: HiddenColumns): Visual {
-  if (!isEditableSection(visual.section)) {
-    return visual;
-  }
-  return {
-    ...visual,
-    ...NO_FIELD_DATA,
-    visualType: 'TABLE',
-    measures: [],
-    groupBy: 'NONE',
-    section: null,
-    widgetCode: null,
-    hiddenColumns: null,
-    axes: null,
-    columns: editableColumns(visual.section, hidden),
-    showTotals: true,
   };
 }
 

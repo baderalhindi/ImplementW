@@ -84,12 +84,6 @@ import { VisualBodyBox } from './FitToBox.tsx';
 import { VisualIcon } from './VisualIcon.tsx';
 import { type SizeBounds, VisualSettings } from './VisualSettings.tsx';
 import {
-  hasWidgetsToSplit,
-  newWidgetVisual,
-  splitWidgets,
-  unplacedWidgets,
-} from './widgetVisuals.ts';
-import {
   COLUMNS,
   freePlace,
   gridPlace,
@@ -97,9 +91,7 @@ import {
   MAX_HEIGHT,
   MAX_VISUALS,
   newVisual,
-  packed,
   rowsOf,
-  settled,
   shiftedTogether,
   shownTitle,
   tenth,
@@ -437,14 +429,6 @@ export function DashboardDesignerPage(): ReactElement {
     };
   }, [design, pages, saved, t]);
 
-  // A design with all the widgets in one section (the standard one, or one saved before 19 Nov 2026) becomes one visual per widget once the
-  // dashboard's view says which widgets there are: an unsaved change, as any other, until it is saved. A discard goes back to the design as
-  // read, so it is split again. Adjusted while rendering, as React has state derived from other state adjusted.
-  const viewWidgets = view.data?.widgets;
-  if (viewWidgets !== undefined && hasWidgetsToSplit(visuals, viewWidgets)) {
-    setVisuals(packed(splitWidgets(visuals, viewWidgets, keyed)));
-  }
-
   /**
    * Removes the visuals `keys` (24 Nov 2026, "I can't delete more than one selection"): at once, unless a container with visuals in it is among
    * them, when the dialog asks first whether its visuals go with it.
@@ -594,26 +578,6 @@ export function DashboardDesignerPage(): ReactElement {
     );
   };
 
-  /**
-   * Replaces the top-level visual `key` by `next`, its children included (Make editable on a box section), keeping its key so it stays
-   * selected; what it now covers moves down. Refused when the design would hold more visuals than it may.
-   */
-  const replace = (key: string, next: Visual) => {
-    if (visualCount(design) - 1 + visualCount([next]) > MAX_VISUALS) {
-      setPlaceProblem(t('dashboards.designer.noRoom'));
-      return;
-    }
-    relayout((all) => {
-      const index = all.findIndex((visual) => visual.key === key);
-      return index < 0
-        ? all
-        : settled(
-            all.map((visual, at) => (at === index ? { ...keyed(next), key } : visual)),
-            index,
-          );
-    });
-  };
-
   const append = (visual: Visual | null) => {
     if (visual === null || visualCount(design) >= MAX_VISUALS) {
       setPlaceProblem(t('dashboards.designer.noRoom'));
@@ -628,9 +592,6 @@ export function DashboardDesignerPage(): ReactElement {
   const add = (type: VisualType) => {
     append(newVisual(type, visuals, fields.data ?? []));
   };
-
-  // The view's widgets no visual draws: each can be placed again from the gallery.
-  const unplaced = view.data === undefined ? [] : unplacedWidgets(design, view.data.widgets);
 
   /** Removes the visuals the dialog asked about, the visuals in their containers with them or kept on the dashboard. */
   const removeAsked = (keepVisuals: boolean) => {
@@ -1574,43 +1535,6 @@ export function DashboardDesignerPage(): ReactElement {
                         </button>
                       </li>
                     </ul>
-                    {unplaced.length > 0 && (
-                      <section className="designer__widgets" aria-labelledby="designer-widgets">
-                        <h3 id="designer-widgets" className="designer__subheading">
-                          {t('dashboards.designer.widgets')}
-                        </h3>
-                        <ul className="designer__widget-list">
-                          {unplaced.map((widget) => (
-                            <li key={widget.code}>
-                              <button
-                                type="button"
-                                className="designer__widget-tile"
-                                aria-label={t('dashboards.designer.addWidget', {
-                                  title: widget.title[language],
-                                })}
-                                onPointerDown={(event) => {
-                                  startGalleryDrag(event, widget.title[language], () =>
-                                    newWidgetVisual(widget, visuals),
-                                  );
-                                }}
-                                onClick={() => {
-                                  clickedTile(() => {
-                                    append(newWidgetVisual(widget, visuals));
-                                  });
-                                }}
-                              >
-                                <span className="designer__widget-name">
-                                  {widget.title[language]}
-                                </span>
-                                <span className="designer__widget-add" aria-hidden="true">
-                                  {t('dashboards.designer.add')}
-                                </span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    )}
                   </section>
                   <section className="designer__settings" aria-labelledby="designer-settings">
                     <h2 id="designer-settings" className="designer__heading">
@@ -1646,13 +1570,6 @@ export function DashboardDesignerPage(): ReactElement {
                         onChange={(next) => {
                           place(current.key, next);
                         }}
-                        onReplace={
-                          visuals.some((visual) => visual.key === current.key)
-                            ? (next) => {
-                                replace(current.key, next);
-                              }
-                            : undefined
-                        }
                         onDuplicate={() => {
                           duplicate(current);
                         }}

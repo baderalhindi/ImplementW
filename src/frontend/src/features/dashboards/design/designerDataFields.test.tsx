@@ -828,18 +828,17 @@ describe('the gallery without the sections list (19 Nov 2026)', () => {
       'TEXT',
       'CONTAINER',
     ];
-    // The visual types, the Map and Text box tiles (20 Nov 2026), the Container tile (19 Nov 2026), and the Widgets group of the view's
-    // widgets no visual draws (its own test is below). The Map places the one section the gallery offers (designerMapText.test.tsx).
-    const widgets = within(gallery).getByRole('region', {
-      name: en('dashboards.designer.widgets'),
-    });
+    // The visual types, the Map and Text box tiles (20 Nov 2026) and the Container tile (19 Nov 2026): no widget or section (9 Dec 2026,
+    // every visual a normal visual).
+    expect(
+      within(gallery).queryByRole('region', { name: en('dashboards.designer.widgets') }),
+    ).toBeNull();
     expect(
       within(gallery)
         .getAllByRole('button')
         // The gallery's "?" (its note, 24 Nov 2026) and the pane's hide chevron (8 Dec 2026) are not tiles.
         .filter(
           (button) =>
-            !widgets.contains(button) &&
             !button.classList.contains('help-tip__button') &&
             !button.classList.contains('designer__pane-toggle'),
         )

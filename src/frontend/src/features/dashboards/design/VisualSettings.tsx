@@ -5,7 +5,6 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import { AxesFormat } from './AxesFormat.tsx';
 import { takesAxes } from './axes.ts';
-import { boxesContainer, isBoxSection } from './boxSections.ts';
 import { DataPanel } from './DataPanel.tsx';
 import {
   type FieldDescriptor,
@@ -32,7 +31,6 @@ import { fieldName } from './fields.ts';
 import { legendOf } from './legend.ts';
 import { LEGEND_POSITIONS } from './legendPosition.ts';
 import { mapOptionsOf } from './mapVisual.ts';
-import { isEditableSection, madeEditable } from './tableColumns.ts';
 import { TextBoxSettings } from './TextBoxSettings.tsx';
 import { sourceOf, typesFor } from './recordSources.ts';
 import { asLine, MAX_HEIGHT, retitled, tenth, withType } from './visuals.ts';
@@ -286,35 +284,6 @@ function HeatmapNames({
 }
 
 /**
- * Make editable (20 Nov 2026, docs/architecture/dashboard-designer-power-table.md): the table section becomes a table visual with the same
- * columns, at the same place, size and titles, whose columns and calculations can then be changed; a box section becomes a container of a card
- * per box (dashboard-designer-box-sections.md). An unsaved change as any other.
- */
-function MakeEditable({
-  hint,
-  sectorSpend,
-  onClick,
-}: {
-  hint: 'dashboards.designer.makeEditableHint' | 'dashboards.designer.makeEditableBoxesHint';
-  sectorSpend: boolean;
-  onClick: () => void;
-}): ReactElement {
-  const { t } = useI18n();
-  const id = useId();
-  return (
-    <div className="field designer-make-editable">
-      <button type="button" className="button" aria-describedby={id} onClick={onClick}>
-        {t('dashboards.designer.makeEditable')}
-      </button>
-      <p id={id} className="field__hint">
-        {t(hint)}
-        {sectorSpend && <> {t('dashboards.designer.makeEditableSectorSpend')}</>}
-      </p>
-    </div>
-  );
-}
-
-/**
  * A visual's legend: a pie's or donut's shown or hidden (1 Dec 2026), the ring alone filling its box when hidden, each value named on hover; and
  * where it goes (9 Dec 2026, as Power BI's legend position): Auto, the place that draws the chart largest, or over, under, left or right of it.
  * A column, bar or line chart's legend is always shown, so it has the position only.
@@ -393,7 +362,6 @@ export function VisualSettings({
   textRefused,
   drawsDonut = false,
   onChange,
-  onReplace,
   onDuplicate,
   onRemove,
 }: {
@@ -410,8 +378,6 @@ export function VisualSettings({
   /** What the API refused in a text box's words, by language. */
   textRefused?: Partial<Record<'ar' | 'en', string>> | undefined;
   onChange: (next: Visual) => void;
-  /** Replaces the visual by another, children included: a box section made a container; absent where that cannot go (inside a container). */
-  onReplace?: ((next: Visual) => void) | undefined;
   onDuplicate: () => void;
   onRemove: () => void;
 }): ReactElement {
@@ -487,24 +453,6 @@ export function VisualSettings({
             )}
           </p>
           {drawsDonut && <LegendChoice visual={visual} onChange={onChange} toggles />}
-          {isBoxSection(visual.section) && onReplace !== undefined && (
-            <MakeEditable
-              hint="dashboards.designer.makeEditableBoxesHint"
-              sectorSpend={false}
-              onClick={() => {
-                onReplace(boxesContainer(visual));
-              }}
-            />
-          )}
-          {isEditableSection(visual.section) && (
-            <MakeEditable
-              hint="dashboards.designer.makeEditableHint"
-              sectorSpend={visual.section === 'SECTOR_TABLE'}
-              onClick={() => {
-                onChange(madeEditable(visual, hiddenColumnsOf(visual)));
-              }}
-            />
-          )}
           {isTable && <ColumnChoice visual={visual} onChange={onChange} />}
         </>
       ) : (

@@ -232,12 +232,13 @@ describe('the Source select', () => {
     await user.click(
       await screen.findByRole('button', {
         name: (name) =>
-          plain(name) === plain(en('dashboards.designer.editVisual', { title: 'By sector' })),
+          plain(name) ===
+          plain(en('dashboards.designer.editVisual', { title: 'Top 10 to follow up' })),
       }),
     );
     await waitFor(() => {
       expect(
-        within(settings()).getByRole('button', { name: en('dashboards.designer.makeEditable') }),
+        within(settings()).getByRole('button', { name: en('dashboards.designer.removeSection') }),
       ).toBeTruthy();
     });
     expect(sourceSelect()).toBeNull();

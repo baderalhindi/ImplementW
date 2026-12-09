@@ -429,6 +429,7 @@ internal sealed partial class PortfolioDesignService(
     public async Task<AdministrationResult<PortfolioDesignView>> SaveAsync(Guid callerId, PortfolioDesignInput design, bool own, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(design);
+        design = design.Visuals is null ? design : design with { Visuals = WithoutSections(design.Visuals) };
         if (Issue(design, fieldReader.Fields, await RiskFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue)
         {
             return AdministrationError.Rule(ProjectErrorCodes.PortfolioDesignInvalid, issue);
@@ -1181,6 +1182,7 @@ internal sealed partial class PortfolioDesignService(
         DateTimeOffset? updatedAt, CancellationToken cancellationToken, bool isPersonal = false)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();
+        visuals = WithoutSections(visuals);
 
         // What is calculated: every visual drawing figures, a container's children as the top-level visuals; a section, a container and a text box draw none
         // of their own.

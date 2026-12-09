@@ -5,7 +5,6 @@ import { translate } from '@/shared/i18n/i18n.ts';
 import { designFieldsFixture, FIELD } from '@/test/portfolioInsightFixtures.ts';
 
 import { type TableCell, type TableColumn, type TableRow, type Visual } from './designApi.ts';
-import { NO_HIDDEN_COLUMNS } from './sectionColumns.ts';
 import {
   addedColumn,
   cellExact,
@@ -14,15 +13,11 @@ import {
   columnAggregations,
   columnHeading,
   columnName,
-  editableColumns,
   freeAggregations,
-  isEditableSection,
-  madeEditable,
   MAX_COLUMNS,
   movedColumn,
   NEW_TABLE_COLUMNS,
   sortedRows,
-  VALUE_FIELD,
   withoutColumns,
 } from './tableColumns.ts';
 
@@ -164,96 +159,7 @@ describe('adding and moving columns', () => {
   });
 });
 
-describe('Make editable', () => {
-  const BREAKDOWN = [
-    measure('PROJECTS'),
-    field(VALUE_FIELD, 'SUM'),
-    measure('MEASURED'),
-    measure('AVERAGE_PLANNED'),
-    measure('AVERAGE_ACTUAL'),
-    measure('GAP_POINTS'),
-    measure('ON_PLAN'),
-    measure('NEEDING_FOLLOW_UP'),
-  ];
-
-  test('each table section’s columns, less the hidden ones', () => {
-    expect(VALUE_FIELD).toBe(FIELD.REGISTRATION_BUDGET);
-    expect(editableColumns('PORTFOLIO_TABLE', NO_HIDDEN_COLUMNS)).toEqual([
-      dimension('PORTFOLIO'),
-      ...BREAKDOWN,
-    ]);
-    expect(editableColumns('INITIATIVE_TABLE', NO_HIDDEN_COLUMNS)).toEqual([
-      dimension('INITIATIVE'),
-      ...BREAKDOWN,
-    ]);
-    expect(editableColumns('SECTOR_TABLE', new Set(['VALUE', 'GAP', 'SPLIT']))).toEqual([
-      dimension('SECTOR'),
-      ...BREAKDOWN.filter((column) => column.key !== VALUE_FIELD && column.key !== 'GAP_POINTS'),
-    ]);
-    expect(editableColumns('STATUS_TABLE', NO_HIDDEN_COLUMNS)).toEqual([
-      dimension('STATUS'),
-      measure('PROJECTS'),
-      measure('PROJECT_SHARE'),
-    ]);
-    expect(editableColumns('CURRENT_STAGE_TABLE', new Set(['PROJECTS']))).toEqual([
-      dimension('STAGE'),
-      field(VALUE_FIELD, 'SUM'),
-    ]);
-  });
-
-  test('is offered on the five table sections only', () => {
-    for (const section of [
-      'PORTFOLIO_TABLE',
-      'INITIATIVE_TABLE',
-      'SECTOR_TABLE',
-      'STATUS_TABLE',
-      'CURRENT_STAGE_TABLE',
-    ] as const) {
-      expect(isEditableSection(section), section).toBe(true);
-    }
-    for (const section of [
-      'TOP_FOLLOW_UP',
-      'ENTITY_COMPLETION_TABLE',
-      'ON_PLAN_COUNTS',
-      null,
-    ] as const) {
-      expect(isEditableSection(section), String(section)).toBe(false);
-    }
-  });
-
-  test('keeps the section’s place, size and titles, and is a plain table', () => {
-    const section: Visual = {
-      title: { ar: 'حسب القطاع', en: 'By sector' },
-      visualType: 'SECTION',
-      measures: [],
-      groupBy: 'NONE',
-      section: 'SECTOR_TABLE',
-      hiddenColumns: ['GAP'],
-      layoutColumn: 0,
-      layoutRow: 31,
-      layoutWidth: 12,
-      layoutHeight: 8,
-    };
-    const table = madeEditable(section, new Set(['GAP']));
-    expect(table).toMatchObject({
-      title: section.title,
-      visualType: 'TABLE',
-      measures: [],
-      groupBy: 'NONE',
-      section: null,
-      hiddenColumns: null,
-      layoutColumn: 0,
-      layoutRow: 31,
-      layoutWidth: 12,
-      layoutHeight: 8,
-      showTotals: true,
-    });
-    expect(table.columns?.map((column) => column.key)).not.toContain('GAP_POINTS');
-    // Any other visual as it is.
-    const top: Visual = { ...section, section: 'TOP_FOLLOW_UP' };
-    expect(madeEditable(top, NO_HIDDEN_COLUMNS)).toBe(top);
-  });
-
+describe('A column table changed to another type', () => {
   test('a column table changed to a chart keeps its grouping and figures', () => {
     const table: Visual = {
       title: { ar: 'ج', en: 'T' },
@@ -287,7 +193,7 @@ describe('a cell in words', () => {
     });
     const text = (column: TableColumn, type: string, value: TableCell) =>
       cellText(column, type, value, NAMES, t, 'en').replace(/[⁨⁩]/g, '');
-    expect(text(field(VALUE_FIELD, 'SUM'), 'SAR', cell(5718150197))).toBe(
+    expect(text(field(FIELD.REGISTRATION_BUDGET, 'SUM'), 'SAR', cell(5718150197))).toBe(
       sarCompact('5718150197', t).replace(/[⁨⁩]/g, ''),
     );
     expect(cellExact('SAR', cell(5718150197), t)?.replace(/[⁨⁩]/g, '')).toContain('5,718,150,197');
@@ -301,7 +207,7 @@ describe('a cell in words', () => {
       en('dashboards.insights.notAvailable'),
     );
     // A withheld amount is never a zero.
-    expect(text(field(VALUE_FIELD, 'SUM'), 'SAR', cell(null, { masked: true }))).toBe(
+    expect(text(field(FIELD.REGISTRATION_BUDGET, 'SUM'), 'SAR', cell(null, { masked: true }))).toBe(
       en('dashboards.insights.notAvailable'),
     );
     expect(
