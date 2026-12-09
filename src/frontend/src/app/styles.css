@@ -9976,6 +9976,42 @@ tr[data-flagged='true'] {
   align-items: center;
 }
 
+/*
+ * A donut widget in a visual takes the visual's height, no more (9 Dec 2026: a widget made shorter kept its full-height ring, its legend pushed
+ * below the visual's foot and scrolled away). Its card was only at least the visual's height, so the ring's room, measured from the card's body,
+ * grew with the ring; held to the visual's height, that body is what is left under the header and over the footer, and the ring and its legend
+ * are sized into it (donutSize.ts). Tables and lists keep growing and scroll inside the visual.
+ */
+.visual__body--section > .widget--in-visual:has(> .widget__body > .distribution--donut) {
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.widget--in-visual > .widget__body:has(> .distribution--donut) {
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+/* Its footer is one line, cut short with an ellipsis, so a short or narrow visual keeps its room for the ring and legend; the whole text is its title. */
+.widget--in-visual:has(> .widget__body > .distribution--donut) > .widget__footer {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/*
+ * A ring and its legend that do not fit their room at full size are drawn smaller as one (9 Dec 2026, donutLayout's scale): zoom, unlike a
+ * transform, lays them out at the smaller size, so they take only the room they are given. Below the least readable scale the room scrolls,
+ * never cutting the legend off.
+ */
+.distribution--donut[style*='--donut-zoom'] {
+  zoom: var(--donut-zoom);
+}
+
+.widget--in-visual > .widget__body:has(> .distribution--donut[data-overflow]) {
+  overflow: auto;
+}
+
 /* A ring made larger writes its total larger too, in the same proportion (1.75rem at its usual 10.5rem). */
 .distribution--donut[style*='--donut-size'] .donut__value {
   /* A sixth of the ring, or less for a long figure, so it fits the hole on one line (9 Dec 2026). */

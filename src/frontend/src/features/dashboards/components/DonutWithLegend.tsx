@@ -95,7 +95,18 @@ export function DonutWithLegend({
           : 'distribution distribution--donut'
       }
       data-layout={layout?.place}
-      style={size === null ? undefined : ({ '--donut-size': `${String(size)}px` } as CSSProperties)}
+      data-overflow={layout?.overflows === true ? '' : undefined}
+      style={
+        size === null
+          ? undefined
+          : ({
+              '--donut-size': `${String(size)}px`,
+              // Drawn smaller as a whole when the ring and its whole legend do not fit the room at full size (donutLayout).
+              ...(layout !== null && layout.scale < 1
+                ? { '--donut-zoom': String(layout.scale) }
+                : {}),
+            } as CSSProperties)
+      }
     >
       <DonutChart
         buckets={buckets}

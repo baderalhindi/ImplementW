@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactElement, useId } from 'react';
+import { type CSSProperties, type ReactElement, useId, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router';
 
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -95,6 +95,14 @@ export function WidgetCard({
 }): ReactElement {
   const { t, language } = useI18n();
   const titleId = useId();
+  // In a visual, a donut widget's footer is one line, cut short where it is longer than its visual (CSS): its whole text is its tooltip.
+  const inVisual = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const footer = inVisual.current?.querySelector<HTMLElement>(':scope > .widget__footer');
+    if (footer) {
+      footer.title = footer.textContent;
+    }
+  });
   const title = widget.title[language];
   const drill = drillPath(widget.drillTargetScreenId, projectId);
   const stale = widget.projection.freshness === 'STALE';
@@ -142,7 +150,7 @@ export function WidgetCard({
   if (placement === 'visual') {
     // The visual's frame is the named region; the card is its body.
     return (
-      <div className="widget widget--in-visual" {...data}>
+      <div ref={inVisual} className="widget widget--in-visual" {...data}>
         <div className="widget__header">{status}</div>
         {content}
       </div>
