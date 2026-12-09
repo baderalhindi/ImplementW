@@ -10228,9 +10228,9 @@ tr[data-flagged='true'] {
 
 /*
  * A text box (TASK-112, 20 Nov 2026, docs/architecture/dashboard-designer-map-text.md): the designer's own words, in the page's language, line
- * breaks kept, at its size, alignment (logical: start and end mirror in Arabic) and weight. Never fitted to its box: longer, it scrolls. On the
- * dashboard it reads as text: no title bar, no card round it. In the designer it keeps its bar (its name, handle and pencil, quieter than a
- * visual's title) and a light dashed outline, so it can be found and moved.
+ * breaks kept, at its size, alignment (logical: start and end mirror in Arabic) and weight. Fitted to its box as a visual is (FitToBox). On the
+ * dashboard it reads as text: no title bar, no card round it. In the designer its handle and pencil float over its corner and a light dashed
+ * outline marks it, so it can be found and moved.
  */
 .visual-text {
   margin: 0;
@@ -10296,22 +10296,44 @@ tr[data-flagged='true'] {
 }
 
 .designer__visual[data-visual='TEXT'] {
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  gap: 0;
+  /* The dashboard's padding, less the dashed outline's pixel, so the words get the dashboard's room. */
+  padding: calc(var(--space-2) - 1px) calc(var(--space-1) - 1px);
   border: 1px dashed var(--color-border-subtle);
   background: transparent;
   box-shadow: none;
 }
 
+/*
+ * A text box's words get the room they get on the dashboard (9 Dec 2026, "the text cropped"): its bar takes no row of its own but floats over
+ * the box's top corner, its handle and pencil only (its name stays for a screen reader), faded until the box is hovered or selected.
+ */
+.designer__visual[data-visual='TEXT'] > .designer__visual-bar {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  gap: var(--space-1);
+}
+
+.designer__visual[data-visual='TEXT'] > .designer__visual-bar .widget__title {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (hover: hover) {
+  .designer__visual[data-visual='TEXT']:not(:hover, :focus-within, .is-selected)
+    > .designer__visual-bar {
+    opacity: 0;
+  }
+}
+
 .visual-container > .designer__visual[data-visual='TEXT'] {
   border-style: dashed;
   background: transparent;
-}
-
-.designer__visual[data-visual='TEXT'] .designer__visual-bar .widget__title {
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
 }
 
 .designer__visual[data-visual='TEXT'] .designer__handle--move,
@@ -10380,7 +10402,13 @@ tr[data-flagged='true'] {
     .visual--text-fill,
     .visual--text-border
   ) {
+  padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
   border-radius: var(--radius-widget);
+}
+
+/* With a border of its own the designer draws that border, not its dashed outline: the dashboard's padding as it is. */
+.designer__visual[data-visual='TEXT'].visual--text-border {
+  padding: var(--space-3) var(--space-4);
 }
 
 /* The format pane: groups framed under their legends, each a column of compact rows. */
