@@ -63,13 +63,14 @@ export function DonutWithLegend({
   const box = useRef<HTMLDivElement>(null);
   // Where the visual puts its legend (its legend position, 9 Dec 2026); null is Auto.
   const layout = useDonutLayout(box, legend, useLegendSide());
-  // Donuts in visuals of one width on a page draw one ring, the least their rooms give (DonutSizesProvider, 2 Dec 2026).
+  // Donuts in visuals of one size on a page draw one ring, the least their rooms give (DonutSizesProvider, 2 Dec 2026).
   const sizes = useContext(DonutSizesContext);
   const id = useId();
   const [group, setGroup] = useState<string | null>(null);
+  // Read again on every drawing: a visual resized moves to its new size's group at once, and no longer draws the old group's rings.
   useLayoutEffect(() => {
     setGroup(donutGroupOf(box.current));
-  }, []);
+  });
   const own = layout?.size ?? null;
   const report = sizes?.report;
   useEffect(() => {
