@@ -23,7 +23,7 @@ import { legendGroups, legendOf } from './legend.ts';
 import { useLegendSide } from './legendPosition.ts';
 import { LineChart } from './LineChart.tsx';
 import { MapVisual } from './MapVisual.tsx';
-import { RISK_COUNT_FIELD } from './riskFields.ts';
+import { RISK_COUNT_FIELD, RISK_GROUP_FIELD, riskRatingTone } from './riskFields.ts';
 import { RiskMatrixVisual } from './RiskMatrixVisual.tsx';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { hasColumns } from './tableColumns.ts';
@@ -200,23 +200,33 @@ export function VisualBody({
             riskMatrix,
           ),
         }));
+  // A field whose values have colours of their own: a status scale (RAG), and a risk's rating (green, orange, red; 9 Dec 2026).
+  const toned = (field: string | null): field is string =>
+    field !== null &&
+    (field === RISK_GROUP_FIELD || isStatusScale(fieldParts(field).projectionCode));
+  const toneOf = (field: string, key: string | null): StatusTone =>
+    key === null || key === 'none' || key === 'other'
+      ? 'neutral'
+      : field === RISK_GROUP_FIELD
+        ? riskRatingTone(key, riskMatrix)
+        : labelOfValue(fieldParts(field).projectionCode, key, null, language, t).tone;
   const seriesColors =
     legend === null || legendField === null
       ? SERIES_COLORS
-      : isStatusScale(fieldParts(legendField).projectionCode)
-        ? bucketColors(
-            legend.series.map((one) =>
-              one.key === null
-                ? 'neutral'
-                : labelOfValue(fieldParts(legendField).projectionCode, one.key, null, language, t)
-                    .tone,
-            ),
-            true,
-          )
-        : bucketColors(
-            legend.series.map(() => 'neutral'),
-            false,
-          );
+      : bucketColors(
+          legend.series.map((one) =>
+            toned(legendField) ? toneOf(legendField, one.key) : 'neutral',
+          ),
+          toned(legendField),
+        );
+  // One figure grouped by a toned field: each bar or column in its value's colour.
+  const groupColors =
+    legend === null && toned(groupField)
+      ? bucketColors(
+          groups.map((group) => toneOf(groupField, group.key)),
+          true,
+        )
+      : null;
   const seriesColor = (index: number) => seriesColors[index] ?? 'var(--chart-single)';
   const first = series[0];
   if (first === undefined) {
@@ -367,7 +377,7 @@ export function VisualBody({
               value: total,
               figure: first.format(total),
               text: text(index),
-              color: 'var(--chart-single)',
+              color: groupColors?.[index] ?? 'var(--chart-single)',
               href: first.drill(group.key),
               hint: projectsHint(group.projects),
               ...(legend === null
@@ -474,19 +484,9 @@ export function VisualBody({
               shown.map((share) => ON_PLAN_TONE[share.key] ?? 'neutral'),
               true,
             )
-          : groupField !== null && isStatusScale(fieldParts(groupField).projectionCode)
+          : toned(groupField)
             ? bucketColors(
-                shown.map((share) =>
-                  share.key === 'none' || share.key === 'other'
-                    ? 'neutral'
-                    : labelOfValue(
-                        fieldParts(groupField).projectionCode,
-                        share.key,
-                        null,
-                        language,
-                        t,
-                      ).tone,
-                ),
+                shown.map((share) => toneOf(groupField, share.key)),
                 true,
               )
             : bucketColors(
@@ -524,6 +524,7 @@ export function VisualBody({
             values: group.values,
             href: first.drill(group.key),
             hint: projectsHint(group.projects),
+            color: groupColors?.[index],
           }))}
           series={series.map((one, index) => ({
             key: one.key,

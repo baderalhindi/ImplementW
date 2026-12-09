@@ -1,5 +1,6 @@
 import { impactLabel, probabilityLabel, type RiskMatrix } from '@/features/risks/riskRules.ts';
 import { type Language, translate, type TranslationKey } from '@/shared/i18n/i18n.ts';
+import { type StatusTone } from '@/shared/ui/StatusBadge.tsx';
 
 import {
   type FieldValue,
@@ -105,6 +106,34 @@ export function isRiskCount(
 /** "Number of risks", as a title, a series and a column heading read it. */
 export function riskCountText(language: Language): string {
   return translate(language, 'dashboards.designer.riskCount');
+}
+
+/** The usual ratings' colours (the user, 9 Dec 2026: "anything about risks that is high, medium or low is red, orange and green"). */
+const RATING_TONES: Readonly<Record<string, StatusTone>> = {
+  VERY_LOW: 'positive',
+  LOW: 'positive',
+  MEDIUM: 'warning',
+  HIGH: 'negative',
+  VERY_HIGH: 'negative',
+  CRITICAL: 'negative',
+};
+
+/**
+ * A risk rating's colour: green, orange or red as its word says; a rating of the matrix in force with another code by its place in the
+ * matrix's order, least severe green, the middle third orange, the rest red. Neutral when neither knows it.
+ */
+export function riskRatingTone(code: string, matrix: RiskMatrix | null): StatusTone {
+  const own = RATING_TONES[code];
+  if (own !== undefined) {
+    return own;
+  }
+  const ratings = matrix?.ratings ?? [];
+  const rank = ratings.findIndex((rating) => rating.code === code);
+  if (rank === -1) {
+    return 'neutral';
+  }
+  const share = ratings.length === 1 ? 1 : rank / (ratings.length - 1);
+  return share < 1 / 3 ? 'positive' : share < 2 / 3 ? 'warning' : 'negative';
 }
 
 /** The risk fields whose value is the current assessment's: none when the risk is not assessed. */

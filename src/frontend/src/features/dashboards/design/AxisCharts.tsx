@@ -198,6 +198,8 @@ export function AxisColumnChart({
     values: (number | null)[];
     href?: string | undefined;
     hint?: string | undefined;
+    /** The group's own colour, for one series grouped by a field whose values have colours (a risk's rating); else its series'. */
+    color?: string | undefined;
   }[];
   series: { key: string; text: string; color: string }[];
   missing: string;
@@ -213,7 +215,8 @@ export function AxisColumnChart({
       aria-hidden={linked ? undefined : true}
       data-legend={legendSide ?? undefined}
     >
-      <SeriesLegend series={series} />
+      {/* Columns each in their own value's colour are named on their axis: a one-swatch legend would say the wrong colour. */}
+      {!groups.every((group) => group.color !== undefined) && <SeriesLegend series={series} />}
       <div className="axis-chart__frame axis-chart__frame--column">
         <AxisTitle
           text={props.valueTitle}
@@ -239,6 +242,7 @@ export function AxisColumnChart({
                     <span className="axis-chart__missing">{missing}</span>
                   ) : (
                     series.map((entry, index) => {
+                      const color = group.color ?? entry.color;
                       const value = group.values[index] ?? null;
                       const bar = value === null ? null : span(scale, value);
                       const figure = value === null ? missing : format(value, index);
@@ -250,7 +254,7 @@ export function AxisColumnChart({
                             name: `${group.text} · ${entry.text}`,
                             figure,
                             detail: group.hint,
-                            color: entry.color,
+                            color,
                           })}
                         >
                           {bar !== null && (
@@ -260,7 +264,7 @@ export function AxisColumnChart({
                                 {
                                   insetBlockEnd: bar.start,
                                   blockSize: bar.size,
-                                  '--chart-color': entry.color,
+                                  '--chart-color': color,
                                 } as CSSProperties
                               }
                             />

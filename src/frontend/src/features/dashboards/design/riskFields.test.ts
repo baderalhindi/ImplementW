@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { riskMatrixOf } from '@/features/risks/riskRules.ts';
 import { translate, type TranslationKey } from '@/shared/i18n/i18n.ts';
 import { PROJECT_ID } from '@/test/projectFixtures.ts';
-import { standardMatrix } from '@/test/riskFixtures.ts';
+import { compactMatrix, standardMatrix } from '@/test/riskFixtures.ts';
 
 import { type TableCell, type TableColumn, type TableRow, type Visual } from './designApi.ts';
 import { countsRisks } from './riskMatrixContext.ts';
@@ -17,6 +17,7 @@ import {
   riskCodeText,
   riskCountText,
   riskMissingText,
+  riskRatingTone,
 } from './riskFields.ts';
 
 // The Risks record source's pure parts (20 Nov 2026, docs/architecture/dashboard-designer-record-sources.md).
@@ -199,5 +200,26 @@ describe('whether a design counts risks', () => {
     };
     expect(countsRisks([{ children: [risks] }])).toBe(true);
     expect(countsRisks([{ children: [{ ...risks, source: null }] }])).toBe(false);
+  });
+});
+
+describe('a risk rating in colour (9 Dec 2026: high, medium and low are red, orange and green)', () => {
+  test('the usual ratings by their word, with or without the matrix', () => {
+    const matrix = riskMatrixOf(standardMatrix());
+    for (const at of [matrix, null]) {
+      expect(
+        ['VERY_LOW', 'LOW', 'MEDIUM', 'HIGH', 'VERY_HIGH', 'CRITICAL'].map((code) =>
+          riskRatingTone(code, at),
+        ),
+      ).toEqual(['positive', 'positive', 'warning', 'negative', 'negative', 'negative']);
+    }
+  });
+
+  test('another matrix’s ratings by their order, least severe green; a rating neither knows is neutral', () => {
+    const matrix = riskMatrixOf(compactMatrix());
+    expect(riskRatingTone('MINOR', matrix)).toBe('positive');
+    expect(riskRatingTone('MAJOR', matrix)).toBe('negative');
+    expect(riskRatingTone('UNHEARD_OF', matrix)).toBe('neutral');
+    expect(riskRatingTone('MINOR', null)).toBe('neutral');
   });
 });

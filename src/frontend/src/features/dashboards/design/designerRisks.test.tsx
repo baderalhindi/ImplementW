@@ -607,6 +607,26 @@ describe('risk visuals drawn on the dashboard', () => {
     expect(words).toContain('3');
   });
 
+  test('risks by rating are red for High and green for Low (9 Dec 2026)', async () => {
+    api(SAVED_RISKS, RISK_TABLE);
+    renderApp({ path: DASHBOARD, session: session() });
+
+    const donut = present(
+      (await screen.findAllByText(DONUT_TITLE))
+        .map((element) => element.closest('section'))
+        .find((section) => section !== null),
+      'The donut',
+    );
+    const colours = [...donut.querySelectorAll<HTMLElement>('[data-bucket]')].map((row) => [
+      row.dataset.bucket,
+      row.style.getPropertyValue('--chart-color'),
+    ]);
+    expect(colours).toEqual([
+      ['HIGH', 'var(--chart-negative)'],
+      ['LOW', 'var(--chart-positive)'],
+    ]);
+  });
+
   test('a risk list reads each cell’s words, links the project and the risk, and writes the review date', async () => {
     api(SAVED_RISKS, RISK_TABLE);
     renderApp({ path: DASHBOARD, session: session() });
