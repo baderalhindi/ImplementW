@@ -387,7 +387,7 @@ export function VisualSettings({
   const isSection = visual.visualType === 'SECTION';
   const isTable = isSection && isTableSection(visual.section);
   const isContainer = visual.visualType === 'CONTAINER';
-  // A text box has its words, not data: its titles are its name.
+  // A text box has its words, not data, and no title.
   const isText = visual.visualType === 'TEXT';
   // A map is a map: it changes its figure, places, filters and options, not its type.
   const isMap = visual.visualType === 'MAP';
@@ -398,39 +398,44 @@ export function VisualSettings({
 
   return (
     <div className="form designer__form">
-      <div className="field">
-        <label className="field__label" htmlFor={`${id}-ar`}>
-          {t('dashboards.designer.titleAr')}
-        </label>
-        <input
-          id={`${id}-ar`}
-          className="field__input"
-          dir="rtl"
-          lang="ar"
-          maxLength={100}
-          value={visual.title.ar}
-          onChange={(event) => {
-            onChange({ ...visual, title: { ...visual.title, ar: event.target.value } });
-          }}
-        />
-      </div>
-      <div className="field">
-        <label className="field__label" htmlFor={`${id}-en`}>
-          {t('dashboards.designer.titleEn')}
-        </label>
-        <input
-          id={`${id}-en`}
-          className="field__input"
-          dir="ltr"
-          lang="en"
-          maxLength={100}
-          value={visual.title.en}
-          onChange={(event) => {
-            onChange({ ...visual, title: { ...visual.title, en: event.target.value } });
-          }}
-        />
-      </div>
-      <p className="designer__hint">{t('dashboards.designer.titleOptional')}</p>
+      {/* A text box has its words in Arabic and English and no title (the user, 9 Dec 2026): the dashboard draws none for it. */}
+      {!isText && (
+        <>
+          <div className="field">
+            <label className="field__label" htmlFor={`${id}-ar`}>
+              {t('dashboards.designer.titleAr')}
+            </label>
+            <input
+              id={`${id}-ar`}
+              className="field__input"
+              dir="rtl"
+              lang="ar"
+              maxLength={100}
+              value={visual.title.ar}
+              onChange={(event) => {
+                onChange({ ...visual, title: { ...visual.title, ar: event.target.value } });
+              }}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor={`${id}-en`}>
+              {t('dashboards.designer.titleEn')}
+            </label>
+            <input
+              id={`${id}-en`}
+              className="field__input"
+              dir="ltr"
+              lang="en"
+              maxLength={100}
+              value={visual.title.en}
+              onChange={(event) => {
+                onChange({ ...visual, title: { ...visual.title, en: event.target.value } });
+              }}
+            />
+          </div>
+          <p className="designer__hint">{t('dashboards.designer.titleOptional')}</p>
+        </>
+      )}
       {isContainer ? (
         <p className="designer__hint">{t('dashboards.designer.containerSettings')}</p>
       ) : isText ? (
