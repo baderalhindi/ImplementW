@@ -11,7 +11,7 @@ namespace PMPlatform.Api.Models.Project;
 /// <summary>
 /// The Portfolio dashboard's design as a whole, in reading order (the 17 Nov 2026 designer). Each field is required here; how they fit together — a grouping
 /// the type takes, a place on the grid no other visual holds — is checked by the service (422 <c>PROJECT_PORTFOLIO_DESIGN_INVALID</c>). A container's
-/// <c>children</c> (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 60. Its <c>pages</c> (the 1 Dec 2026 pages) are named
+/// <c>children</c> (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 120. Its <c>pages</c> (the 1 Dec 2026 pages) are named
 /// in order; absent or null is one unnamed page, and each top-level visual names its <c>page</c>.
 /// </summary>
 public sealed record PortfolioDesignRequest(IReadOnlyList<PortfolioVisualRequest?>? Visuals, IReadOnlyList<PortfolioPageRequest?>? Pages = null)

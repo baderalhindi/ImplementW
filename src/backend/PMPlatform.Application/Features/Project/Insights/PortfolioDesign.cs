@@ -194,8 +194,11 @@ public sealed record PortfolioDesignFields(IReadOnlyList<PortfolioFieldDescripto
 /// <summary>The whole design, in reading order, with its <paramref name="Pages"/> in order (the 1 Dec 2026 pages); null is one unnamed page.</summary>
 public sealed record PortfolioDesignInput(IReadOnlyList<PortfolioVisualInput> Visuals, IReadOnlyList<PortfolioDesignPage?>? Pages = null)
 {
-    /// <summary>The visuals of a design, the containers' children counted.</summary>
-    public const int MaxVisuals = 60;
+    /// <summary>
+    /// The visuals of a design, the containers' children counted: 120 since 9 Dec 2026 (was 60), as the fixed sections read as normal visuals bring their
+    /// cards (dashboard-designer-normal-visuals.md).
+    /// </summary>
+    public const int MaxVisuals = 120;
 
     /// <summary>The children of one container.</summary>
     public const int MaxChildren = 20;

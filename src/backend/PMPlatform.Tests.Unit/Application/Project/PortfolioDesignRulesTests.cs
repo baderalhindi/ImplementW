@@ -987,13 +987,15 @@ public sealed class PortfolioDesignRulesTests
     private static PortfolioVisualInput Full(short row, int children) =>
         Container(row: row, width: 12, height: 24, children: [.. Enumerable.Range(0, children).Select(i => SmallCard((short)(i % 12), (short)(i / 12), 1, 1))]);
 
-    /// <summary>Rule 5: at most 60 visuals, children counted, and at most 20 children in a container.</summary>
+    /// <summary>Rule 5: at most 120 visuals (60 before 9 Dec 2026), children counted, and at most 20 children in a container.</summary>
     [Fact]
-    public void AtMostSixtyVisualsChildrenCountedAndTwentyPerContainer()
+    public void AtMost120VisualsChildrenCountedAndTwentyPerContainer()
     {
-        PortfolioVisualInput[] cards = [.. Enumerable.Range(0, 18).Select(i => SmallCard((short)(i % 12), (short)(48 + (i / 12)), 1, 1))];
-        Assert.Null(Issue([Full(0, 20), Full(24, 20), .. cards]));
-        Assert.Equal(new FieldIssue("visuals", FieldIssue.OutsideRange), Issue([Full(0, 20), Full(24, 20), .. cards, SmallCard(0, 60, 1, 1)]));
+        // Five full containers are 105 visuals, and 15 cards make 120.
+        PortfolioVisualInput[] containers = [.. Enumerable.Range(0, 5).Select(i => Full((short)(i * 24), 20))];
+        PortfolioVisualInput[] cards = [.. Enumerable.Range(0, 15).Select(i => SmallCard((short)(i % 12), (short)(120 + (i / 12)), 1, 1))];
+        Assert.Null(Issue([.. containers, .. cards]));
+        Assert.Equal(new FieldIssue("visuals", FieldIssue.OutsideRange), Issue([.. containers, .. cards, SmallCard(0, 122, 1, 1)]));
         Assert.Equal(new FieldIssue("visuals[0].children", FieldIssue.OutsideRange), Issue(Full(0, 21)));
     }
 

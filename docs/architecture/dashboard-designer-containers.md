@@ -21,7 +21,7 @@ the dashboard that holds visuals; moving the container moves them, sizing it giv
 3. Each child fits inside its container's inner grid (`OUTSIDE_RANGE`) and no two children overlap (`OVERLAP`, as top-level visuals).
 4. Every child obeys every rule a top-level visual obeys (its type's measures/values, axes, widget code…); widget codes and sections stay
    unique across the **whole** design, children included.
-5. At most 60 visuals in the design, children counted; at most 20 children per container.
+5. At most 120 visuals in the design (60 before 9 Dec 2026), children counted; at most 20 children per container.
 6. Top-level visuals (containers included) still never overlap.
 
 ### Storage

@@ -165,7 +165,7 @@ export const DEFAULT_SIZE: Record<VisualType, { width: number; height: number }>
 
 export const COLUMNS = 12;
 export const MAX_HEIGHT = 24;
-export const MAX_VISUALS = 60;
+export const MAX_VISUALS = 120;
 
 /** The groupings by a project attribute a type takes; a line groups by a field only, a map by a place. */
 export function groupBysFor(type: VisualType): readonly GroupBy[] {

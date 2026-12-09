@@ -11,7 +11,7 @@ and name the pages, so for each page he designs some category; put the add page 
 - A top-level visual has **`page`**: 1 to `pages.length`. A child (in a container) carries no page of its own: it is on its container's page.
 - Each page has its own grid: layout rows start at 0 on every page, and visuals overlap-check only against visuals of the same page.
 - Sections and widget codes stay unique over the **whole** design (all pages), as today: a section is placed once, on one page.
-- At most 60 visuals over the whole design, as today. A page may be empty, but the design still holds at least one visual.
+- At most 60 visuals over the whole design, as today (120 since 9 Dec 2026, dashboard-designer-normal-visuals.md). A page may be empty, but the design still holds at least one visual.
 - The standard design (nothing saved) and any design saved before pages existed are one unnamed page holding every visual.
 
 ## API (camelCase, `/portfolio-insights/design`, preview and save)

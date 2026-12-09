@@ -22,6 +22,8 @@ The API reads every design (standard, shared and personal) through `PortfolioDes
 
 A container of cards whose cards need more rows than the section had grows. The visuals below it on its page move down by as much, so nothing overlaps.
 
+A design may now hold 120 visuals, containers' cards counted (60 before). The cards the sections become pushed the shared design from 57 visuals to 79, so at 60 the designer's preview and save were refused.
+
 The frontend no longer converts anything. "Make editable", the split of the widgets section and the gallery's Widgets group are removed.
 
 ## Not converted yet
