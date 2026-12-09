@@ -47,7 +47,6 @@ import {
 } from './fields.ts';
 import { sourceOf } from './recordSources.ts';
 import {
-  drawsSlices,
   drillPath,
   drillSetPath,
   fieldGroupText,
@@ -239,32 +238,6 @@ export function VisualBody({
       ? groupText(visual.groupBy, group, lookups, t, language)
       : fieldGroupText(groupField, visual.groupDateUnit ?? null, group, t, language, riskMatrix);
   };
-  /** A slice's name (drawsSlices): its field's name ("KPIs on target"), or its figure's. */
-  const sliceName = (index: number) => {
-    const value = fieldValues[index];
-    return value === undefined ? (series[index]?.text ?? '') : fieldName(value.field, language);
-  };
-  /** A slice's tone where its field counts one value of a status scale (FINANCIAL_KPI.KPI_CONDITION.RAG_GREEN: GREEN), else null. */
-  const sliceTone = (key: string) => {
-    const value = fieldValues.find(
-      (candidate) => `${candidate.field}:${candidate.aggregation}` === key,
-    );
-    if (value === undefined) {
-      return null;
-    }
-    const { projectionCode, fieldCode } = fieldParts(value.field);
-    if (!isStatusScale(projectionCode)) {
-      return null;
-    }
-    const tone = labelOfValue(
-      projectionCode,
-      fieldCode.replace(/^RAG_/, ''),
-      null,
-      language,
-      t,
-    ).tone;
-    return tone === 'neutral' ? null : tone;
-  };
   const rowDrill = (key: string | null) =>
     onFields || filters === undefined
       ? undefined
@@ -447,24 +420,8 @@ export function VisualBody({
     }
     case 'PIE':
     case 'DONUT': {
-      // A share of a whole: the five largest groups, then the rest together as "Other", so six fills tell them apart. Grouped by nothing,
-      // each value is a slice (drawsSlices), in the visual's order.
-      const slices = drawsSlices(visual);
-      const whole = groups[0];
-      const sliceShares =
-        slices && whole !== undefined
-          ? series.map((one, index) => ({
-              key: one.key,
-              group: null as string | null,
-              count: Math.max(0, whole.values[index] ?? 0),
-              projects: whole.projects,
-              text: sliceName(index),
-              href: one.drill(null),
-              hint: undefined as string | undefined,
-              members: undefined as readonly string[] | undefined,
-            }))
-          : null;
-      const grouped = groups
+      // A share of a whole: the five largest groups, then the rest together as "Other", so six fills tell them apart.
+      const shares = groups
         .map((group, index) => ({
           key: group.key ?? 'none',
           group: group.key,
@@ -477,8 +434,6 @@ export function VisualBody({
         }))
         .filter((share) => share.count > 0)
         .sort((a, b) => b.count - a.count);
-      const shares =
-        sliceShares === null ? grouped : sliceShares.filter((share) => share.count > 0);
       // "Others" names what it puts together in its tooltip and opens those groups together where the list can (4 Dec 2026).
       const rest = shares.slice(SHARES - 1);
       const restProjects = rest.reduce((sum, share) => sum + share.projects, 0);
@@ -512,39 +467,32 @@ export function VisualBody({
               },
             ]
           : shares;
-      // The on-plan indicator and a status field on a RAG-like scale keep their own colours, as do slices of a status scale's counts (a KPI
-      // condition's RAG_GREEN its green); any other grouping takes categorical fills.
-      const sliceTones = slices ? shown.map((share) => sliceTone(share.key)) : null;
+      // The on-plan indicator and a status field on a RAG-like scale keep their own colours; any other grouping takes categorical fills.
       const colors =
-        sliceTones !== null
+        visual.groupBy === 'ON_PLAN'
           ? bucketColors(
-              sliceTones.map((tone) => tone ?? 'neutral'),
-              sliceTones.some((tone) => tone !== null),
+              shown.map((share) => ON_PLAN_TONE[share.key] ?? 'neutral'),
+              true,
             )
-          : visual.groupBy === 'ON_PLAN'
+          : groupField !== null && isStatusScale(fieldParts(groupField).projectionCode)
             ? bucketColors(
-                shown.map((share) => ON_PLAN_TONE[share.key] ?? 'neutral'),
+                shown.map((share) =>
+                  share.key === 'none' || share.key === 'other'
+                    ? 'neutral'
+                    : labelOfValue(
+                        fieldParts(groupField).projectionCode,
+                        share.key,
+                        null,
+                        language,
+                        t,
+                      ).tone,
+                ),
                 true,
               )
-            : groupField !== null && isStatusScale(fieldParts(groupField).projectionCode)
-              ? bucketColors(
-                  shown.map((share) =>
-                    share.key === 'none' || share.key === 'other'
-                      ? 'neutral'
-                      : labelOfValue(
-                          fieldParts(groupField).projectionCode,
-                          share.key,
-                          null,
-                          language,
-                          t,
-                        ).tone,
-                  ),
-                  true,
-                )
-              : bucketColors(
-                  shown.map(() => 'neutral'),
-                  false,
-                );
+            : bucketColors(
+                shown.map(() => 'neutral'),
+                false,
+              );
       const buckets: ChartBucket[] = shown.map(
         ({ group: _group, projects: _projects, ...share }, index) => ({
           ...share,
@@ -556,7 +504,7 @@ export function VisualBody({
         <DonutWithLegend
           buckets={buckets}
           caption={visualName(visual, language)}
-          countHeading={slices ? t('dashboards.designer.wellValues') : first.text}
+          countHeading={first.text}
           totalLabel={t('dashboards.distribution.total')}
           active={active}
           onActive={setActive}

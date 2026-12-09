@@ -141,12 +141,7 @@ public sealed class PortfolioDesignRulesTests
         Assert.Equal("visuals[0].groupBy", Issue(Visual(PortfolioVisualType.Card, PortfolioGroupBy.Sector, width: 4, height: 2))?.Field);
 
     [Fact]
-    public void AChartIsGrouped()
-    {
-        // A pie or donut grouped by nothing draws its values as slices (9 Dec 2026, PortfolioDesignSectionsTests); a bar or column is grouped.
-        Assert.Equal("visuals[0].groupBy", Issue(Visual(PortfolioVisualType.Bar, PortfolioGroupBy.None))?.Field);
-        Assert.Equal("visuals[0].groupBy", Issue(Visual(PortfolioVisualType.Column, PortfolioGroupBy.None))?.Field);
-    }
+    public void AChartIsGrouped() => Assert.Equal("visuals[0].groupBy", Issue(Visual(PortfolioVisualType.Pie, PortfolioGroupBy.None))?.Field);
 
     [Fact]
     public void ATableIsGroupedOrNot()

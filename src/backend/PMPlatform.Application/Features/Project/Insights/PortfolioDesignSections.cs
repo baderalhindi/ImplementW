@@ -110,16 +110,13 @@ internal sealed partial class PortfolioDesignService
             GroupField = "RISK.RATING",
             Filters = [new PortfolioFieldFilter("RISK.STATUS", OpenRiskStatuses)],
         })),
-        // A donut of the KPIs by condition, each condition's count a slice, as the widget's ring drew them (the user, 9 Dec 2026).
-        ("KPI_CONDITION", new(new("حالة مؤشرات الأداء", "KPI condition"), 6, WidgetChartRows, at => at with
-        {
-            VisualType = PortfolioVisualType.Donut,
-            Values =
-            [
-                .. new[] { "RAG_GREEN", "RAG_AMBER", "RAG_RED", "RAG_UNKNOWN", "RAG_NOT_APPLICABLE", "NOT_PUBLISHED" }
-                    .Select(code => new PortfolioFieldValue($"FINANCIAL_KPI.KPI_CONDITION.{code}", PortfolioFieldAggregation.Sum)),
-            ],
-        })),
+        ("KPI_CONDITION", new(new("حالة مؤشرات الأداء", "KPI condition"), 6, WidgetChartRows, CardsOf(
+            SumCard("المؤشرات النشطة", "Active KPIs", "FINANCIAL_KPI.KPI_CONDITION.ACTIVE_ASSIGNMENTS"),
+            SumCard("محقق للمستهدف", "On target", "FINANCIAL_KPI.KPI_CONDITION.RAG_GREEN"),
+            SumCard("قريب من المستهدف", "Near target", "FINANCIAL_KPI.KPI_CONDITION.RAG_AMBER"),
+            SumCard("بعيد عن المستهدف", "Off target", "FINANCIAL_KPI.KPI_CONDITION.RAG_RED"),
+            SumCard("غير مُقيَّم", "Not rated", "FINANCIAL_KPI.KPI_CONDITION.RAG_UNKNOWN"),
+            SumCard("لم يُرفع بعد", "Not yet reported", "FINANCIAL_KPI.KPI_CONDITION.NOT_PUBLISHED")))),
         ("PUBLISHED_FINANCIALS", new(new("الوضع المالي المنشور", "Published financial position"), 6, WidgetCardRows,
             FinancialCards("FINANCIAL_KPI.PUBLISHED_FINANCIAL_SNAPSHOT"))),
         ("CURRENT_FINANCIALS", new(new("الوضع المالي الحالي", "Current financial position"), 6, WidgetCardRows,

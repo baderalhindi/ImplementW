@@ -67,7 +67,7 @@ public sealed class PortfolioDesignSectionsTests
 
         Assert.Null(Issue(normal));
         Assert.All(normal, v => Assert.Null(v.Section));
-        // Each keeps its place and width; one whose cards need more rows (three financial cards under a short title bar) moves those below it down.
+        // Each keeps its place and width; one whose cards need more rows (six KPI cards in two rows of three) moves those below it down.
         Assert.Equal(widgets.Select(w => (w.LayoutColumn, w.LayoutWidth)), normal.Select(v => (v.LayoutColumn, v.LayoutWidth)));
         Assert.All(normal.Zip(widgets), pair => Assert.True(pair.First.LayoutRow >= pair.Second.LayoutRow && pair.First.LayoutHeight >= pair.Second.LayoutHeight));
     }
@@ -81,7 +81,7 @@ public sealed class PortfolioDesignSectionsTests
         Assert.Equal(WidgetCodes.Length + 1, normal.Count);
         Assert.Equal(
             [PortfolioVisualType.Donut, PortfolioVisualType.Donut, PortfolioVisualType.Donut, PortfolioVisualType.Donut, PortfolioVisualType.Donut,
-                PortfolioVisualType.Column, PortfolioVisualType.Donut, PortfolioVisualType.Container, PortfolioVisualType.Container, PortfolioVisualType.Card],
+                PortfolioVisualType.Column, PortfolioVisualType.Container, PortfolioVisualType.Container, PortfolioVisualType.Container, PortfolioVisualType.Card],
             normal.Select(v => v.VisualType));
     }
 
@@ -112,39 +112,5 @@ public sealed class PortfolioDesignSectionsTests
             ["SECTOR", "PROJECTS", "MEASURED", "AVERAGE_PLANNED", "AVERAGE_ACTUAL", "ON_PLAN", "NEEDING_FOLLOW_UP"],
             table.Columns!.Select(c => c.Key));
         Assert.Null(Issue([table]));
-    }
-
-    [Fact]
-    public void KpiConditionIsADonutOfItsConditionsEachASlice()
-    {
-        PortfolioVisualInput kpi = Assert.Single(PortfolioDesignService.WithoutSections([Section(PortfolioSection.DashboardWidget, 0, 12, 3.2m, "KPI_CONDITION")]));
-
-        Assert.Equal(PortfolioVisualType.Donut, kpi.VisualType);
-        Assert.Equal(PortfolioGroupBy.None, kpi.GroupBy);
-        Assert.Null(kpi.GroupField);
-        Assert.Equal(
-            ["RAG_GREEN", "RAG_AMBER", "RAG_RED", "RAG_UNKNOWN", "RAG_NOT_APPLICABLE", "NOT_PUBLISHED"],
-            kpi.Values!.Select(v => v.Field["FINANCIAL_KPI.KPI_CONDITION.".Length..]));
-        Assert.Null(Issue([kpi]));
-    }
-
-    private static readonly string[] KpiCodes = ["RAG_GREEN", "RAG_AMBER", "RAG_RED", "RAG_UNKNOWN", "RAG_NOT_APPLICABLE", "NOT_PUBLISHED", "ACTIVE_ASSIGNMENTS"];
-
-    [Fact]
-    public void AnUngroupedPieOrDonutDrawsUpToSixValuesThatAddUpEachASlice()
-    {
-        PortfolioVisualInput Slices(PortfolioVisualType type, int count, PortfolioFieldAggregation aggregation = PortfolioFieldAggregation.Sum) =>
-            new(null, type, [], PortfolioGroupBy.None, 0, 0, 6, 5, Values: [.. KpiCodes.Take(count).Select(code => new PortfolioFieldValue($"FINANCIAL_KPI.KPI_CONDITION.{code}", aggregation))]);
-
-        Assert.Null(Issue([Slices(PortfolioVisualType.Donut, 6)]));
-        Assert.Null(Issue([Slices(PortfolioVisualType.Pie, 2)]));
-        Assert.Equal(new FieldIssue("visuals[0].values", FieldIssue.OutsideRange), Issue([Slices(PortfolioVisualType.Donut, 7)]));
-        Assert.Equal(new FieldIssue("visuals[0].values", FieldIssue.NotAllowed), Issue([Slices(PortfolioVisualType.Donut, 2, PortfolioFieldAggregation.Average)]));
-        // Grouped, a pie or donut still draws one value.
-        Assert.Equal(new FieldIssue("visuals[0].values", FieldIssue.OutsideRange), Issue([Slices(PortfolioVisualType.Donut, 2) with { GroupBy = PortfolioGroupBy.Sector }]));
-        // Measures as slices: totals that add up, never an average.
-        PortfolioVisualInput onPlan = new(null, PortfolioVisualType.Donut, [PortfolioMeasure.OnTrack, PortfolioMeasure.Late, PortfolioMeasure.Stalled], PortfolioGroupBy.None, 0, 0, 6, 5);
-        Assert.Null(Issue([onPlan]));
-        Assert.Equal(new FieldIssue("visuals[0].measures", FieldIssue.NotAllowed), Issue([onPlan with { Measures = [PortfolioMeasure.Projects, PortfolioMeasure.AveragePlanned] }]));
     }
 }
