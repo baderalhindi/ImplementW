@@ -477,8 +477,8 @@ export function VisualBody({
         }))
         .filter((share) => share.count > 0)
         .sort((a, b) => b.count - a.count);
-      // Every value a slice keeps its legend row, a 0 included, so no value seems missing; the ring draws only those above 0 (DonutChart).
-      const shares = sliceShares ?? grouped;
+      const shares =
+        sliceShares === null ? grouped : sliceShares.filter((share) => share.count > 0);
       // "Others" names what it puts together in its tooltip and opens those groups together where the list can (4 Dec 2026).
       const rest = shares.slice(SHARES - 1);
       const restProjects = rest.reduce((sum, share) => sum + share.projects, 0);

@@ -62,7 +62,7 @@ function api(view: DesignView) {
 }
 
 describe('a donut of slices', () => {
-  test('draws a slice per value, named by its field, in its order; an empty one keeps its legend row and draws no slice', async () => {
+  test('draws a slice per value, named by its field, in its order, leaving out the empty ones', async () => {
     api(kpiDonut([3, 0, 1, 2]));
     renderApp({ path: '/dashboards?dashboard=PORTFOLIO', session: sessionFor(['R02']) });
 
@@ -72,7 +72,6 @@ describe('a donut of slices', () => {
       .filter((row) => row.hasAttribute('data-bucket'));
     expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining('KPIs on target'),
-      expect.stringMatching(/KPIs near target\s*0$/),
       expect.stringContaining('KPIs off target'),
       expect.stringContaining('KPIs not yet reported'),
     ]);
