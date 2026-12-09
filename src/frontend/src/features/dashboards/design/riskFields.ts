@@ -1,4 +1,9 @@
-import { impactLabel, probabilityLabel, type RiskMatrix } from '@/features/risks/riskRules.ts';
+import {
+  impactLabel,
+  probabilityLabel,
+  type RiskMatrix,
+  severityStep,
+} from '@/features/risks/riskRules.ts';
 import { type Language, translate, type TranslationKey } from '@/shared/i18n/i18n.ts';
 
 import {
@@ -113,6 +118,15 @@ const ASSESSMENT_CODES: readonly string[] = ['RATING', 'PROBABILITY', 'IMPACT', 
 /** The words for a risk field with no value: "Not assessed" for the assessment's, else null (the designer's own "not set"). */
 export function riskMissingText(fieldCode: string, t: Translate): string | null {
   return ASSESSMENT_CODES.includes(fieldCode) ? t('risks.rating.none') : null;
+}
+
+/**
+ * A risk rating's fill (9 Dec 2026): its severity on the matrix in force, least severe green to most severe red (Low, Medium, High read green,
+ * orange, red), the same steps as the register's rating badges. Null for a code the matrix does not list, and without the matrix.
+ */
+export function riskRatingColor(matrix: RiskMatrix | null, code: string | null): string | null {
+  const step = matrix === null || code === null ? null : severityStep(matrix, code);
+  return step === null ? null : `var(--chart-risk-${String(step)})`;
 }
 
 /**

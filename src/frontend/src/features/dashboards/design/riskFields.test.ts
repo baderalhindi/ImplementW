@@ -17,6 +17,7 @@ import {
   riskCodeText,
   riskCountText,
   riskMissingText,
+  riskRatingColor,
 } from './riskFields.ts';
 
 // The Risks record source's pure parts (20 Nov 2026, docs/architecture/dashboard-designer-record-sources.md).
@@ -199,5 +200,16 @@ describe('whether a design counts risks', () => {
     };
     expect(countsRisks([{ children: [risks] }])).toBe(true);
     expect(countsRisks([{ children: [{ ...risks, source: null }] }])).toBe(false);
+  });
+});
+
+describe('a risk rating’s fill', () => {
+  test('least severe is step 1 (green), most severe step 5 (red), whatever the share; an unknown code or no matrix has none', () => {
+    const codes = MATRIX.ratings.map((rating) => rating.code);
+    expect(riskRatingColor(MATRIX, codes[0] ?? null)).toBe('var(--chart-risk-1)');
+    expect(riskRatingColor(MATRIX, codes.at(-1) ?? null)).toBe('var(--chart-risk-5)');
+    expect(riskRatingColor(MATRIX, 'NOT_A_RATING')).toBeNull();
+    expect(riskRatingColor(MATRIX, null)).toBeNull();
+    expect(riskRatingColor(null, codes[0] ?? null)).toBeNull();
   });
 });

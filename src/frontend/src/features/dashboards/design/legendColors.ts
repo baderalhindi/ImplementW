@@ -6,11 +6,12 @@ import { isStatusScale, labelOfValue } from '../presentation.ts';
 import { type LegendColor, type Visual, type VisualResult } from './designApi.ts';
 import { fieldParts } from './fields.ts';
 import { legendGroups, legendOf } from './legend.ts';
+import { RISK_GROUP_FIELD, riskRatingColor } from './riskFields.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { fieldGroupText } from './visuals.ts';
 
 // Legend colours (9 Dec 2026, as Power BI's legend colours): each value of a chart's Legend is drawn in its own colour. A status scale (health, RAG)
-// keeps its tones; any other field takes LEGEND_PALETTE in the Legend's order, so a status Legend of nine values no longer draws nine greens. The
+// keeps its tones, a risk rating its severity's (riskFields.ts riskRatingColor); any other field takes LEGEND_PALETTE in the Legend's order, so a status Legend of nine values no longer draws nine greens. The
 // designer may set a colour per value (`legendColors`); a value with none keeps its default.
 
 /** The default fills of a Legend's values, in order; past twelve they repeat. */
@@ -94,7 +95,11 @@ export function useLegendSeries(visual: VisualResult): LegendSeriesColor[] | nul
         language,
         riskMatrix,
       ),
-      color: chosen ?? defaults[index] ?? 'var(--chart-single)',
+      color:
+        chosen ??
+        (field === RISK_GROUP_FIELD ? riskRatingColor(riskMatrix, one.key) : null) ??
+        defaults[index] ??
+        'var(--chart-single)',
       chosen: chosen !== null,
     };
   });

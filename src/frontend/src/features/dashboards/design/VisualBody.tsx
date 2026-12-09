@@ -23,7 +23,7 @@ import { legendGroups } from './legend.ts';
 import { useLegendSeries } from './legendColors.ts';
 import { LineChart } from './LineChart.tsx';
 import { MapVisual } from './MapVisual.tsx';
-import { RISK_COUNT_FIELD } from './riskFields.ts';
+import { RISK_COUNT_FIELD, RISK_GROUP_FIELD, riskRatingColor } from './riskFields.ts';
 import { RiskMatrixVisual } from './RiskMatrixVisual.tsx';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { hasColumns } from './tableColumns.ts';
@@ -453,11 +453,15 @@ export function VisualBody({
                 shown.map(() => 'neutral'),
                 false,
               );
+      // A risk rating keeps its severity's fill whatever its share (green Low to red High); "Not assessed" and "Others" are grey.
       const buckets: ChartBucket[] = shown.map(
-        ({ group: _group, projects: _projects, ...share }, index) => ({
+        ({ group, projects: _projects, ...share }, index) => ({
           ...share,
           value: first.format(share.count),
-          color: colors[index] ?? 'var(--chart-single)',
+          color:
+            groupField === RISK_GROUP_FIELD
+              ? (riskRatingColor(riskMatrix, group) ?? 'var(--chart-neutral-1)')
+              : (colors[index] ?? 'var(--chart-single)'),
         }),
       );
       return (
