@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
 import {
-  DONUT_BESIDE_MIN_PX,
   DONUT_MAX_PX,
   DONUT_MIN_SCALE,
   DONUT_STACKED_MIN_PX,
@@ -44,17 +43,19 @@ describe('donut layout', () => {
     });
   });
 
-  test('a legend table taller than the room goes under the ring at Auto', () => {
+  test('a legend table taller than the room goes under the ring at Auto, both drawn smaller to keep the balanced ring', () => {
+    // Under the ring the balanced ring and the line need 144 + 12 + 56 = 212 of 180: 0.84 (beside, the table's 218: 0.82). At 0.84 the room is
+    // 214 tall: the ring takes 214 − 56 − 12 = 146.
     expect(donutLayout({ width: 700, height: 180 }, FOUR)).toEqual({
-      size: 112,
+      size: 146,
       place: 'bottom',
-      scale: 1,
+      scale: 0.84,
       overflows: false,
     });
   });
 
   test('a room too short for a ring over its whole legend draws them smaller together, never cutting the legend', () => {
-    // Under the ring the least ring and the line need 64 + 12 + 56 = 132 of 100: drawn at 0.75 (beside, the table needs 218: 0.45).
+    // The balanced ring needs 212 of 100, under the least scale: the smaller least ring is taken. Under the ring it and the line need 64 + 12 + 56 = 132 of 100: drawn at 0.75 (beside, the table needs 218: 0.45).
     // At 0.75 the room is 440 × 133: the ring takes 133 − 56 − 12 = 65.
     expect(donutLayout({ width: 330, height: 100 }, FOUR)).toEqual({
       size: 65,
@@ -76,7 +77,7 @@ describe('donut layout', () => {
 
   test('9 Dec 2026: drawn smaller, a wrapped legend has more width and fewer lines: the scale is found with it rewrapped', () => {
     // 140 tall in two lines under 250 wide, 40 in one at 250 or more. Measured at the room's 205 only, it would be drawn at 150 / 216 ≈ 0.69;
-    // at 0.82 or less it is 250 wide at its own scale, one line: 64 + 12 + 40 = 116 of 150 / 0.82 = 183 (taken down to the hundredth under).
+    // at 0.82 or less it is 250 wide at its own scale, one line: the balanced ring needs 144 + 12 + 40 = 196 of 150 / 0.76 = 197.
     const rewraps = {
       columnWidth: 200,
       columnHeight: 210,
@@ -84,7 +85,7 @@ describe('donut layout', () => {
     };
     expect(donutLayout({ width: 205, height: 150 }, rewraps)).toMatchObject({
       place: 'bottom',
-      scale: 0.81,
+      scale: 0.76,
       overflows: false,
     });
   });
@@ -136,14 +137,14 @@ describe('donut layout', () => {
   });
 
   test('a set side a little too narrow is kept, drawn smaller; one too narrow to read puts the legend under the ring', () => {
-    // Beside needs 200 + 24 + 96 = 320 of 311: 0.97.
+    // Beside, the balanced ring needs 200 + 24 + 144 = 368 of 311: 0.84. At 0.84 the room is 370 wide: the ring takes 370 − 224 = 146.
     expect(donutLayout({ width: 311, height: 346 }, FOUR, 'start')).toEqual({
-      size: DONUT_BESIDE_MIN_PX,
+      size: 146,
       place: 'start',
-      scale: 0.97,
+      scale: 0.84,
       overflows: false,
     });
-    // 160 of 320 is under the least scale: under the ring, 160 wide.
+    // 160 of 368, and of 320 with the smaller least ring, is under the least scale: under the ring, 160 wide.
     expect(donutLayout({ width: 160, height: 346 }, FOUR, 'start')).toEqual({
       size: 160,
       place: 'bottom',

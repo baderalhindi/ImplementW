@@ -6,9 +6,14 @@ import { type BoxSize } from '../design/useBoxSize.ts';
 /** The largest a ring grows to. */
 export const DONUT_MAX_PX = 420;
 
-/** The least ring beside its legend: a room that leaves less beside it puts the legend over or under the ring. */
+/**
+ * The least ring drawn beside, over or under its legend at full scale. A room that leaves the ring less draws ring and legend smaller as one
+ * (9 Dec 2026, the user: "the donut chart still small and the text big when I minimize"), so the ring keeps its proportion to the words.
+ */
+const DONUT_BALANCED_PX = 144;
+/** The least ring beside its legend in a room too small for the balanced ring even at the least scale: less puts the legend under the ring. */
 export const DONUT_BESIDE_MIN_PX = 96;
-/** The least ring drawn with its legend, however short its room: the legend is kept, and the visual's body scrolls. */
+/** The least ring over or under its legend in a room too small for the balanced ring even at the least scale: less, the visual's body scrolls. */
 export const DONUT_STACKED_MIN_PX = 64;
 /** The space between a ring and the legend over or under it. */
 const STACK_GAP_PX = 12;
@@ -82,35 +87,38 @@ export function donutLayout(
     const drawn = Math.max(DONUT_MIN_SCALE, Math.floor(scale * 100) / 100);
     return scale >= 1 ? ring(width, height) : Math.max(least, ring(width / drawn, height / drawn));
   };
-  const beside = (place: 'start' | 'end'): LayoutOption => {
+  // Each layout is weighed with the balanced ring first; a room that cannot hold it even at the least scale takes the layout's smaller least.
+  const balanced = (option: (least: number) => LayoutOption, least: number): LayoutOption => {
+    const first = option(DONUT_BALANCED_PX);
+    return first.scale >= DONUT_MIN_SCALE ? first : option(least);
+  };
+  const besideWith = (place: 'start' | 'end', least: number): LayoutOption => {
     const scale = fitScale(
-      legend.columnWidth + BESIDE_GAP_PX + DONUT_BESIDE_MIN_PX,
-      Math.max(DONUT_BESIDE_MIN_PX, legend.columnHeight),
+      legend.columnWidth + BESIDE_GAP_PX + least,
+      Math.max(least, legend.columnHeight),
     );
     return {
       place,
       // Drawn smaller, the ring takes what the scaled room leaves beside the legend: as tall as the legend when the height is what binds.
-      size: sizeAt(
-        scale,
-        (w, h) => largest(h, w - legend.columnWidth - BESIDE_GAP_PX),
-        DONUT_BESIDE_MIN_PX,
-      ),
+      size: sizeAt(scale, (w, h) => largest(h, w - legend.columnWidth - BESIDE_GAP_PX), least),
       scale,
     };
   };
+  const beside = (place: 'start' | 'end') =>
+    balanced((least) => besideWith(place, least), DONUT_BESIDE_MIN_PX);
   // The least ring and the wrapped line over or under it fit at `scale` when they are no taller than the room is at that scale.
-  const stackFits = (scale: number) =>
-    DONUT_STACKED_MIN_PX + STACK_GAP_PX + legend.flowHeight(width / scale) <= height / scale &&
-    DONUT_STACKED_MIN_PX <= width / scale;
-  const stacked = (place: 'top' | 'bottom'): LayoutOption => {
+  const stackFits = (scale: number, least: number) =>
+    least + STACK_GAP_PX + legend.flowHeight(width / scale) <= height / scale &&
+    least <= width / scale;
+  const stackedWith = (place: 'top' | 'bottom', least: number): LayoutOption => {
     // The largest scale, to a hundredth, at which they fit: the line rewraps at each scale, so it is searched, not solved.
     let scale = 1;
-    if (!stackFits(1)) {
+    if (!stackFits(1, least)) {
       let low = 0;
       let high = 1;
       while (high - low > 0.001) {
         const middle = (low + high) / 2;
-        if (stackFits(middle)) {
+        if (stackFits(middle, least)) {
           low = middle;
         } else {
           high = middle;
@@ -120,14 +128,12 @@ export function donutLayout(
     }
     return {
       place,
-      size: sizeAt(
-        scale,
-        (w, h) => largest(w, h - legend.flowHeight(w) - STACK_GAP_PX),
-        DONUT_STACKED_MIN_PX,
-      ),
+      size: sizeAt(scale, (w, h) => largest(w, h - legend.flowHeight(w) - STACK_GAP_PX), least),
       scale,
     };
   };
+  const stacked = (place: 'top' | 'bottom') =>
+    balanced((least) => stackedWith(place, least), DONUT_STACKED_MIN_PX);
   const chosen = ((): LayoutOption => {
     switch (side) {
       case 'top':
