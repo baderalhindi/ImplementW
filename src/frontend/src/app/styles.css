@@ -8406,11 +8406,15 @@ tr[data-flagged='true'] {
 }
 
 @media (min-width: 64rem) {
+  /* Folded, the strip holds only its chevron and name: nothing scrolls (9 Dec 2026: a 2px-wide scroll bar showed at its foot), and its chevron
+     fits its width. */
   .designer__pane--hidden {
     flex-direction: column;
     inline-size: 2.5rem;
     block-size: calc(100vh - var(--header-block-size) - 2 * var(--space-4));
     padding-block: var(--space-2);
+    padding-inline: 0;
+    overflow: hidden;
   }
 
   .designer__pane--hidden .designer__pane-name {
