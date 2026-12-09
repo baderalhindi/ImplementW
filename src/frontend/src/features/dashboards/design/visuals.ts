@@ -183,7 +183,48 @@ export function groupBysFor(type: VisualType): readonly GroupBy[] {
   ) {
     return ['NONE'];
   }
-  return type === 'TABLE' ? GROUP_BYS : GROUP_BYS.filter((groupBy) => groupBy !== 'NONE');
+  // A table may be ungrouped, and a pie or donut, whose values are then its slices (drawsSlices).
+  return type === 'TABLE' || isSliceType(type)
+    ? GROUP_BYS
+    : GROUP_BYS.filter((groupBy) => groupBy !== 'NONE');
+}
+
+/** The types that may draw each of their values as a slice of one whole. */
+export function isSliceType(type: VisualType): boolean {
+  return type === 'PIE' || type === 'DONUT';
+}
+
+/** The most slices a pie or donut draws from field values, and from figures (as many as any visual draws). */
+export const MAX_SLICE_VALUES = 6;
+export const MAX_SLICE_MEASURES = 3;
+
+/**
+ * Whether a pie or donut draws each of its values as a slice of one whole (9 Dec 2026, as Power BI's donut with several values and no Legend):
+ * it is grouped by nothing and has no Legend field. The API's PortfolioDesignService.DrawsSlices.
+ */
+export function drawsSlices(
+  visual: Pick<Visual, 'visualType' | 'groupBy' | 'groupField' | 'columnField'>,
+): boolean {
+  return (
+    isSliceType(visual.visualType) &&
+    visual.groupBy === 'NONE' &&
+    (visual.groupField ?? null) === null &&
+    (visual.columnField ?? null) === null
+  );
+}
+
+/**
+ * The grouping a visual changed to `type` keeps: its own where the type takes it, but a visual grouped by nothing turned into a pie or donut is
+ * grouped (it was not drawing slices), unless it was a pie or donut already.
+ */
+function keptGrouping(before: Visual, type: VisualType): GroupBy | null {
+  const groupings = groupBysFor(type);
+  if (!groupings.includes(before.groupBy)) {
+    return null;
+  }
+  return before.groupBy === 'NONE' && isSliceType(type) && !isSliceType(before.visualType)
+    ? null
+    : before.groupBy;
 }
 
 /** Measures that add up across groups: a share of their whole is meaningful, so a pie or donut may draw them. */
@@ -250,7 +291,7 @@ export function withValues(
       groupField !== null
         ? 'NONE'
         : groupings.includes(visual.groupBy) && current === null
-          ? visual.groupBy
+          ? (keptGrouping(visual, type) ?? firstGrouping(type))
           : firstGrouping(type),
     filters: filters.length === 0 ? null : filters,
   };
@@ -298,7 +339,6 @@ function withTypeOnProjects(
   if (type === 'LINE') {
     return asLine(visual, fields) ?? visual;
   }
-  const groupings = groupBysFor(type);
   if (drawsFields(visual)) {
     const values = valuesFor(visual.values ?? [], type, fields);
     const next =
@@ -323,7 +363,7 @@ function withTypeOnProjects(
     ...NO_FIELD_DATA,
     visualType: type,
     measures: measures.length > 0 ? measures : [allowed[0] ?? 'PROJECTS'],
-    groupBy: groupings.includes(visual.groupBy) ? visual.groupBy : firstGrouping(type),
+    groupBy: keptGrouping(visual, type) ?? firstGrouping(type),
   };
 }
 

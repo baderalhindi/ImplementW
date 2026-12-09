@@ -44,9 +44,13 @@ import { groupBysOf, sourceOf, takesSource } from './recordSources.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { SourceSelect } from './SourceSelect.tsx';
 import {
+  drawsSlices,
   firstGrouping,
   GROUP_BYS,
+  isSliceType,
   MAX_MEASURES,
+  MAX_SLICE_MEASURES,
+  MAX_SLICE_VALUES,
   measureHint,
   measuresFor,
   withValues,
@@ -99,8 +103,17 @@ export function DataPanel({
   const catalogue = fields.data ?? [];
   const onFields = drawsFields(visual);
   const values = visual.values ?? [];
-  // A chart with a Legend draws one figure, as Power BI's (legend.ts).
-  const max = legendOf(visual) !== null ? 1 : onFields ? MAX_VALUES[type] : MAX_MEASURES[type];
+  // A chart with a Legend draws one figure, as Power BI's (legend.ts); a pie or donut grouped by nothing a figure per slice.
+  const max =
+    legendOf(visual) !== null
+      ? 1
+      : drawsSlices(visual)
+        ? onFields
+          ? MAX_SLICE_VALUES
+          : MAX_SLICE_MEASURES
+        : onFields
+          ? MAX_VALUES[type]
+          : MAX_MEASURES[type];
   const chosen = onFields ? values.length : visual.measures.length;
   const descriptor = (key: string) => catalogue.find((field) => field.key === key);
 
@@ -667,6 +680,19 @@ function ValuePicker({
 
 const DATE_UNITS: readonly DateUnit[] = ['YEAR', 'MONTH'];
 
+/** A pie or donut given a Legend (a grouping) draws one figure again: its first value is kept, the other slices go. */
+function oneSliceWhenGrouped(visual: Visual): Visual {
+  return !isSliceType(visual.visualType) || drawsSlices(visual)
+    ? visual
+    : {
+        ...visual,
+        measures: visual.measures.slice(0, 1),
+        ...(visual.values === undefined || visual.values === null
+          ? {}
+          : { values: visual.values.slice(0, 1) }),
+      };
+}
+
 /**
  * Group by: the project attributes the type takes, then, for a visual drawing fields, the status, yes/no and date fields of its grain; a date
  * field with a Year/Month select beside it. A line, and a visual over time, groups by its fields only.
@@ -719,27 +745,29 @@ function GroupBySelect({
           onChange={(event) => {
             const chosen = event.target.value;
             onChange(
-              (GROUP_BYS as readonly string[]).includes(chosen)
-                ? {
-                    ...visual,
-                    groupBy: chosen as GroupBy,
-                    groupField: null,
-                    groupDateUnit: null,
-                  }
-                : {
-                    ...visual,
-                    groupBy: 'NONE',
-                    ...groupedBy(visual, chosen, catalogue),
-                    // A heatmap's rows taking its columns' field swap the two; its names, of the old fields' values, go.
-                    ...(visual.visualType === 'HEATMAP' && chosen === visual.columnField
-                      ? { columnField: visual.groupField ?? null }
-                      : {}),
-                    ...(visual.visualType === 'HEATMAP' ? { labels: null } : {}),
-                    // A chart grouped by its Legend's field loses the Legend (legend.ts).
-                    ...(takesLegend(visual.visualType) && chosen === visual.columnField
-                      ? { columnField: null }
-                      : {}),
-                  },
+              oneSliceWhenGrouped(
+                (GROUP_BYS as readonly string[]).includes(chosen)
+                  ? {
+                      ...visual,
+                      groupBy: chosen as GroupBy,
+                      groupField: null,
+                      groupDateUnit: null,
+                    }
+                  : {
+                      ...visual,
+                      groupBy: 'NONE',
+                      ...groupedBy(visual, chosen, catalogue),
+                      // A heatmap's rows taking its columns' field swap the two; its names, of the old fields' values, go.
+                      ...(visual.visualType === 'HEATMAP' && chosen === visual.columnField
+                        ? { columnField: visual.groupField ?? null }
+                        : {}),
+                      ...(visual.visualType === 'HEATMAP' ? { labels: null } : {}),
+                      // A chart grouped by its Legend's field loses the Legend (legend.ts).
+                      ...(takesLegend(visual.visualType) && chosen === visual.columnField
+                        ? { columnField: null }
+                        : {}),
+                    },
+              ),
             );
           }}
         >

@@ -900,7 +900,7 @@ internal sealed partial class PortfolioDesignService(
         }
 
         FieldIssue? drawn = v.Values is { Count: > 0 } values
-            ? (v.Measures?.Count ?? 0) != 0 ? new("values", FieldIssue.NotAllowed) : ValuesIssue(v.VisualType, values, catalogue)
+            ? (v.Measures?.Count ?? 0) != 0 ? new("values", FieldIssue.NotAllowed) : ValuesIssue(v.VisualType, values, catalogue, DrawsSlices(v))
             : v.VisualType == PortfolioVisualType.Line || risks
                 ? (v.Measures?.Count ?? 0) != 0 ? new("measures", FieldIssue.NotAllowed) : new("values", FieldIssue.Required)
             : MeasuresIssue(v);
@@ -986,10 +986,10 @@ internal sealed partial class PortfolioDesignService(
         v.Measures is not { Count: > 0 and <= 3 } measures || measures.Any(m => !Enum.IsDefined(m))
             ? new("measures", v.Measures is null || v.Measures.Count == 0 ? FieldIssue.Required : FieldIssue.OutsideRange)
         : measures.Distinct().Count() != measures.Count ? new("measures", FieldIssue.Duplicate)
-        : measures.Count > MaxDrawn(v.VisualType, fieldValues: false)
+        : measures.Count > (DrawsSlices(v) ? MaxMeasures : MaxDrawn(v.VisualType, fieldValues: false))
             || (v.VisualType == PortfolioVisualType.Gauge && measures[0] is not (PortfolioMeasure.AveragePlanned or PortfolioMeasure.AverageActual))
             || (v.VisualType is PortfolioVisualType.Pie or PortfolioVisualType.Donut
-                && measures[0] is PortfolioMeasure.AveragePlanned or PortfolioMeasure.AverageActual or PortfolioMeasure.GapPoints)
+                && measures.Any(m => m is PortfolioMeasure.AveragePlanned or PortfolioMeasure.AverageActual or PortfolioMeasure.GapPoints))
             ? new("measures", FieldIssue.NotAllowed)
         : null;
 
@@ -998,9 +998,10 @@ internal sealed partial class PortfolioDesignService(
     /// offers with an aggregation its type allows, no two alike; a gauge draws a percentage's average, least or greatest or a yes share, a pie and a donut a
     /// count, a sum or a count of yeses.
     /// </summary>
-    private static FieldIssue? ValuesIssue(PortfolioVisualType type, IReadOnlyList<PortfolioFieldValue> values, Dictionary<string, PortfolioFieldDescriptor> catalogue)
+    private static FieldIssue? ValuesIssue(
+        PortfolioVisualType type, IReadOnlyList<PortfolioFieldValue> values, Dictionary<string, PortfolioFieldDescriptor> catalogue, bool slices = false)
     {
-        if (values.Count > MaxDrawn(type, fieldValues: true))
+        if (values.Count > (slices ? MaxSlices : MaxDrawn(type, fieldValues: true)))
         {
             return new("values", FieldIssue.OutsideRange);
         }
@@ -1022,8 +1023,9 @@ internal sealed partial class PortfolioDesignService(
             PortfolioVisualType.Gauge =>
                 (firstType == PortfolioFieldType.Percent && first.Aggregation is PortfolioFieldAggregation.Average or PortfolioFieldAggregation.Min or PortfolioFieldAggregation.Max)
                 || (firstType == PortfolioFieldType.Boolean && first.Aggregation == PortfolioFieldAggregation.ShareTrue),
+            // Every slice adds up into the whole (9 Dec 2026: an ungrouped pie or donut draws each of its values as a slice).
             PortfolioVisualType.Pie or PortfolioVisualType.Donut =>
-                first.Aggregation is PortfolioFieldAggregation.Count or PortfolioFieldAggregation.Sum or PortfolioFieldAggregation.CountTrue,
+                values.All(value => value.Aggregation is PortfolioFieldAggregation.Count or PortfolioFieldAggregation.Sum or PortfolioFieldAggregation.CountTrue),
             PortfolioVisualType.Card or PortfolioVisualType.Bar or PortfolioVisualType.Column or PortfolioVisualType.Table or PortfolioVisualType.Line
                 or PortfolioVisualType.Section or PortfolioVisualType.Container or PortfolioVisualType.Text or PortfolioVisualType.Map
                 or PortfolioVisualType.Heatmap => true,
@@ -1036,6 +1038,17 @@ internal sealed partial class PortfolioDesignService(
     /// How many measures or field values a type draws: a bar, pie, donut and gauge one, a card two, columns three, a table three measures or six values, a line
     /// three values and no measure.
     /// </summary>
+    /// <summary>The slices of a pie or donut whose values are its slices (<see cref="DrawsSlices"/>), and the measures of any visual.</summary>
+    private const int MaxSlices = 6;
+    private const int MaxMeasures = 3;
+
+    /// <summary>
+    /// Whether a pie or donut draws each of its values (field values or measures) as a slice of one whole (9 Dec 2026, as Power BI's donut with several values
+    /// and no Legend): it is grouped by nothing, and has no Legend field.
+    /// </summary>
+    internal static bool DrawsSlices(PortfolioVisualInput v) =>
+        v.VisualType is PortfolioVisualType.Pie or PortfolioVisualType.Donut && v.GroupBy == PortfolioGroupBy.None && v.GroupField is null && v.ColumnField is null;
+
     private static int MaxDrawn(PortfolioVisualType type, bool fieldValues) => type switch
     {
         PortfolioVisualType.Bar or PortfolioVisualType.Pie or PortfolioVisualType.Donut or PortfolioVisualType.Gauge or PortfolioVisualType.Map
@@ -1081,7 +1094,8 @@ internal sealed partial class PortfolioDesignService(
         }
 
         bool grouped = v.GroupBy != PortfolioGroupBy.None || v.GroupField is not null;
-        return single == grouped && v.VisualType != PortfolioVisualType.Table ? new("groupBy", FieldIssue.NotAllowed) : null;
+        // A table, and a pie or donut whose values are its slices (DrawsSlices), may be ungrouped.
+        return single == grouped && v.VisualType != PortfolioVisualType.Table && !DrawsSlices(v) ? new("groupBy", FieldIssue.NotAllowed) : null;
     }
 
     /// <summary>
