@@ -9132,6 +9132,11 @@ tr[data-flagged='true'] {
   grid-template-rows: minmax(10rem, 1fr) auto auto;
   /* Room above the plot for a full column's figure and the top tick. */
   padding-block-start: 1.25rem;
+  /*
+   * The columns always fit the width, so the chart never scrolls sideways (11 Dec 2026): the last column's figure box, wider than its column,
+   * reached past the chart's end and gave the visual a sideways scroll bar. Only the sideways overflow is clipped; the figures above stay.
+   */
+  overflow-x: clip;
 }
 
 .axis-chart__title {
