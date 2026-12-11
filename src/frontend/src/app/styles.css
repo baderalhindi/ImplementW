@@ -9512,9 +9512,26 @@ tr[data-flagged='true'] {
   border-end-start-radius: 4px;
 }
 
-/* A bar split by its Legend (8 Dec 2026): its segments stacked edge to edge, square but for the last one's end. */
+/* A bar split by its Legend (8 Dec 2026): its segments stacked edge to edge, square but for the last one's end. One gradient runs along the
+   whole bar (11 Dec 2026): each segment blends from the mix it shares with the one before, through its own colour, to the mix it shares with the
+   one after, so neighbours meet without a line. */
 .axis-chart__bar.widget__bar.axis-chart__segment {
   border-radius: 0;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--segment-from) 50%, var(--chart-color)),
+    var(--chart-color),
+    color-mix(in srgb, var(--segment-to) 50%, var(--chart-color))
+  );
+}
+
+[dir='rtl'] .axis-chart__bar.widget__bar.axis-chart__segment {
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--segment-from) 50%, var(--chart-color)),
+    var(--chart-color),
+    color-mix(in srgb, var(--segment-to) 50%, var(--chart-color))
+  );
 }
 
 .axis-chart__bar.widget__bar.axis-chart__segment:last-child {

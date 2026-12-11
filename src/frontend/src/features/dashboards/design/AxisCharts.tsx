@@ -379,15 +379,20 @@ export function AxisBarChart({
               />
               <span className="axis-chart__bar-track">
                 {bucket.segments !== undefined &&
-                  stacked(scale, bucket.segments).map((segment) => (
+                  stacked(scale, bucket.segments).map((segment, at, drawn) => (
                     <span
                       key={segment.key}
                       className="widget__bar axis-chart__bar axis-chart__segment"
                       style={
                         {
                           insetInlineStart: segment.start,
-                          inlineSize: segment.size,
+                          // 1px under the next one, so rounding leaves no hairline between them.
+                          inlineSize:
+                            at === drawn.length - 1 ? segment.size : `calc(${segment.size} + 1px)`,
                           '--chart-color': segment.color,
+                          // One gradient along the whole bar (11 Dec 2026): each segment meets its neighbours at their shared mix, no edge between.
+                          '--segment-from': drawn[at - 1]?.color ?? segment.color,
+                          '--segment-to': drawn[at + 1]?.color ?? segment.color,
                         } as CSSProperties
                       }
                       {...hoverTip({
