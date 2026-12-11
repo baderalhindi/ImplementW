@@ -102,7 +102,10 @@ export function DonutWithLegend({
         <thead>
           <tr>
             <th scope="col">{t('dashboards.distribution.value')}</th>
-            <th scope="col">{countHeading}</th>
+            <th scope="col">
+              {/* Out of the column's width, so the counts sit close to their values (11 Dec 2026). */}
+              <span className="distribution__count-heading">{countHeading}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
