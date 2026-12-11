@@ -493,6 +493,7 @@
     "replacedFields": "The fields were replaced by the Portfolio figure you chose: a visual shows one kind or the other.",
     "aggregationLabel": "Calculation of {field}",
     "removeValue": "Remove {field}",
+    "replaceValue": "Remove {field} and choose another value",
     "projectAttributes": "Project attributes",
     "statusFields": "Status fields",
     "filtersLabel": "Filters",
@@ -511,7 +512,8 @@
       "MAX": "Maximum",
       "COUNT_TRUE": "Count of yes",
       "SHARE_TRUE": "Share of yes",
-      "COUNT_DISTINCT": "Count distinct"
+      "COUNT_DISTINCT": "Count (distinct)",
+      "MEDIAN": "Median"
     },
     "aggregationOf": {
       "COUNT": "Count of {field}",
@@ -521,7 +523,8 @@
       "MAX": "Maximum of {field}",
       "COUNT_TRUE": "{field}: yes (count)",
       "SHARE_TRUE": "{field}: yes (share)",
-      "COUNT_DISTINCT": "Count distinct of {field}"
+      "COUNT_DISTINCT": "Count (distinct) of {field}",
+      "MEDIAN": "Median of {field}"
     },
     "fieldType": {
       "CODE": "Status",

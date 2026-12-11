@@ -38329,7 +38329,9 @@
           "MIN",
           "MAX",
           "COUNT_TRUE",
-          "SHARE_TRUE"
+          "SHARE_TRUE",
+          "COUNT_DISTINCT",
+          "MEDIAN"
         ],
         "description": "How a visual calculates a field over the projects (or snapshots) of a group (the 18 Nov 2026 data fields), over the cells revealed to the caller only."
       },
@@ -39099,6 +39101,7 @@
           "MAX",
           "COUNT_TRUE",
           "SHARE_TRUE",
+          "MEDIAN",
           null
         ]
       },

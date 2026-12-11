@@ -375,16 +375,16 @@ function counted(projects: number): Figures {
 
 /** The calculations each field type allows, in the contract's order: the first is what a newly chosen field starts with. */
 export const AGGREGATIONS_OF: Record<FieldType, FieldAggregation[]> = {
-  CODE: ['COUNT'],
-  COUNT: ['COUNT', 'SUM', 'AVERAGE', 'MIN', 'MAX'],
-  DAYS: ['COUNT', 'SUM', 'AVERAGE', 'MIN', 'MAX'],
-  SAR: ['COUNT', 'SUM', 'AVERAGE', 'MIN', 'MAX'],
-  PERCENT: ['COUNT', 'AVERAGE', 'MIN', 'MAX'],
-  BOOLEAN: ['COUNT', 'COUNT_TRUE', 'SHARE_TRUE'],
-  DATE: ['COUNT', 'MIN', 'MAX'],
-  DATE_TIME: ['COUNT', 'MIN', 'MAX'],
-  TEXT: ['COUNT'],
-  ITEM: ['COUNT'],
+  CODE: ['COUNT', 'COUNT_DISTINCT'],
+  COUNT: ['COUNT', 'COUNT_DISTINCT', 'SUM', 'AVERAGE', 'MEDIAN', 'MIN', 'MAX'],
+  DAYS: ['COUNT', 'COUNT_DISTINCT', 'SUM', 'AVERAGE', 'MEDIAN', 'MIN', 'MAX'],
+  SAR: ['COUNT', 'COUNT_DISTINCT', 'SUM', 'AVERAGE', 'MEDIAN', 'MIN', 'MAX'],
+  PERCENT: ['COUNT', 'COUNT_DISTINCT', 'AVERAGE', 'MEDIAN', 'MIN', 'MAX'],
+  BOOLEAN: ['COUNT', 'COUNT_DISTINCT', 'COUNT_TRUE', 'SHARE_TRUE'],
+  DATE: ['COUNT', 'COUNT_DISTINCT', 'MIN', 'MAX'],
+  DATE_TIME: ['COUNT', 'COUNT_DISTINCT', 'MIN', 'MAX'],
+  TEXT: ['COUNT', 'COUNT_DISTINCT'],
+  ITEM: ['COUNT', 'COUNT_DISTINCT'],
 };
 
 /** The status codes of the RAG-like projections (the register's Values for their CODE fields). */

@@ -10,6 +10,7 @@ import { sessionFor } from '@/test/identityAccessFixtures.ts';
 import { type MockApi, mockApi, problem } from '@/test/mockApi.ts';
 import { AGGREGATIONS_OF, designFieldsFixture, FIELD } from '@/test/portfolioInsightFixtures.ts';
 import { withProjectLookups } from '@/test/projectFixtures.ts';
+import { calculationButtons, calculationsOf, chooseCalculation } from '@/test/calculationMenu.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
 import {
@@ -31,16 +32,6 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const DESIGNER = '/dashboards/design';
 const DASHBOARD = '/dashboards?dashboard=PORTFOLIO';
-const AGGREGATIONS: readonly string[] = [
-  'COUNT',
-  'SUM',
-  'AVERAGE',
-  'MIN',
-  'MAX',
-  'COUNT_TRUE',
-  'SHARE_TRUE',
-];
-
 const FIELDS = designFieldsFixture().fields;
 
 function present<T>(value: T | null | undefined, what = 'The element'): T {
@@ -162,11 +153,25 @@ function valuePicker(): HTMLSelectElement {
   );
 }
 
+/** A box of one value shows a chip (11 Dec 2026): its × brings the picker back to choose another in its place. */
+async function openValuePicker(user: ReturnType<typeof userEvent.setup>) {
+  const replace = within(settings()).queryAllByRole('button', {
+    name: new RegExp(
+      `^${escaped(en('dashboards.designer.replaceValue', { field: 'FIELD' })).replace('FIELD', '.+')}$`,
+    ),
+  });
+  if (replace[0] !== undefined) {
+    await user.click(replace[0]);
+  }
+  return valuePicker();
+}
+
 /** A field's option in the values picker, or null when it is not offered. */
 const fieldOption = (key: string) =>
   Array.from(valuePicker().options).find((option) => option.value === `field:${key}`) ?? null;
 
 async function chooseField(user: ReturnType<typeof userEvent.setup>, key: string) {
+  await openValuePicker(user);
   await waitFor(() => present(fieldOption(key), `An option for ${key}`));
   await user.selectOptions(valuePicker(), `field:${key}`);
 }
@@ -180,16 +185,8 @@ const chosenNames = () =>
 const optionValues = (select: HTMLSelectElement) =>
   Array.from(select.options).map((option) => option.value);
 
-/** The chosen values' calculation selects: the selects in the pane whose options are aggregations. */
-function aggregationSelects(): HTMLSelectElement[] {
-  return within(settings())
-    .getAllByRole('combobox')
-    .filter((element): element is HTMLSelectElement => element instanceof HTMLSelectElement)
-    .filter((select) => {
-      const values = optionValues(select);
-      return values.length > 0 && values.every((value) => AGGREGATIONS.includes(value));
-    });
-}
+/** The chosen values' calculation menus (11 Dec 2026): the ⌄ on each value's chip. */
+const calculationMenus = () => calculationButtons(settings());
 
 /** Picks a field in a select, by its key as the option's value or by its name as the option's words. */
 async function selectField(
@@ -297,18 +294,17 @@ describe('a value from a field', () => {
     await addVisual(user, 'BAR');
 
     await chooseField(user, FIELD.ACTUAL_PERCENT);
-    const percent = await waitFor(() => present(aggregationSelects()[0], 'A calculation select'));
-    expect(optionValues(percent)).toEqual(AGGREGATIONS_OF.PERCENT);
-    expect(optionValues(percent)).not.toContain('SUM');
-    await user.selectOptions(percent, 'AVERAGE');
+    const percent = await waitFor(() => present(calculationMenus()[0], 'A calculation menu'));
+    expect(await calculationsOf(user, percent)).toEqual(AGGREGATIONS_OF.PERCENT);
+    expect(await calculationsOf(user, percent)).not.toContain('SUM');
+    await chooseCalculation(user, percent, 'AVERAGE');
     await previewed(api, { values: [{ field: FIELD.ACTUAL_PERCENT, aggregation: 'AVERAGE' }] });
 
     // An amount may be summed.
     await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
-    await waitFor(() => {
-      expect(optionValues(present(aggregationSelects()[0]))).toEqual(AGGREGATIONS_OF.SAR);
-    });
-    await user.selectOptions(present(aggregationSelects()[0]), 'SUM');
+    await previewed(api, { values: [{ field: FIELD.ACTUAL_EXPENDITURE, aggregation: 'COUNT' }] });
+    expect(await calculationsOf(user, present(calculationMenus()[0]))).toEqual(AGGREGATIONS_OF.SAR);
+    await chooseCalculation(user, present(calculationMenus()[0]), 'SUM');
     await previewed(api, {
       values: [{ field: FIELD.ACTUAL_EXPENDITURE, aggregation: 'SUM' satisfies FieldAggregation }],
     });
@@ -403,8 +399,9 @@ describe('saving', () => {
     renderApp({ path: DESIGNER, session: session() });
     await addVisual(user, 'BAR');
     await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
-    await user.selectOptions(
-      await waitFor(() => present(aggregationSelects()[0], 'A calculation select')),
+    await chooseCalculation(
+      user,
+      await waitFor(() => present(calculationMenus()[0], 'A calculation menu')),
       'SUM',
     );
     await selectField(
@@ -566,13 +563,16 @@ describe('more fields: yes/no, dates and figures over time', () => {
     await chooseField(user, FIELD.IS_STRATEGIC);
     await previewed(api, { values: [{ field: FIELD.IS_STRATEGIC, aggregation: 'COUNT' }] });
 
-    const calculation = await waitFor(() =>
-      present(aggregationSelects()[0], 'A calculation select'),
-    );
-    expect(optionValues(calculation)).toEqual(['COUNT', 'COUNT_TRUE', 'SHARE_TRUE']);
-    await user.selectOptions(calculation, 'COUNT_TRUE');
+    const calculation = await waitFor(() => present(calculationMenus()[0], 'A calculation menu'));
+    expect(await calculationsOf(user, calculation)).toEqual([
+      'COUNT',
+      'COUNT_DISTINCT',
+      'COUNT_TRUE',
+      'SHARE_TRUE',
+    ]);
+    await chooseCalculation(user, calculation, 'COUNT_TRUE');
     await previewed(api, { values: [{ field: FIELD.IS_STRATEGIC, aggregation: 'COUNT_TRUE' }] });
-    await user.selectOptions(present(aggregationSelects()[0]), 'SHARE_TRUE');
+    await chooseCalculation(user, present(calculationMenus()[0]), 'SHARE_TRUE');
     await previewed(api, { values: [{ field: FIELD.IS_STRATEGIC, aggregation: 'SHARE_TRUE' }] });
 
     await addFilterTick(user, FIELD.IS_STRATEGIC, en('dashboards.designer.yes'));
@@ -629,7 +629,7 @@ describe('more fields: yes/no, dates and figures over time', () => {
       expect(chosenNames()).toContain(plain(fieldName(FIELD.HISTORY_ACTUAL_PERCENT)));
     });
     expect(
-      Array.from(valuePicker().querySelectorAll('optgroup')).some((group) =>
+      Array.from((await openValuePicker(user)).querySelectorAll('optgroup')).some((group) =>
         group.label.includes(en('dashboards.designer.overTime')),
       ),
     ).toBe(true);
@@ -887,14 +887,11 @@ describe('chart axes (19 Nov 2026, axes contract)', () => {
     ).toBeTruthy();
     expect(formatBox(X)).toBeTruthy();
 
-    // A bar takes one value: its box is one select showing it, no list (9 Dec 2026).
+    // A bar takes one value: its box is the value's chip, as Power BI's (11 Dec 2026); its × brings the picker back.
     await addVisual(user, 'BAR');
     expect(within(settings()).getByRole('combobox', { name: Y })).toBeTruthy();
-    expect(dataBox(X).contains(valuePicker())).toBe(true);
-    expect(valuePicker().value).toMatch(/^measure:/);
-    expect(
-      within(dataBox(X)).queryByRole('list', { name: en('dashboards.designer.measuresLabel') }),
-    ).toBeNull();
+    expect(within(dataBox(X)).getByRole('list', { name: X })).toBeTruthy();
+    expect(dataBox(X).contains(await openValuePicker(user))).toBe(true);
 
     // Any other type keeps its one Data box and has no Format part.
     await addVisual(user, 'TABLE');
@@ -1075,19 +1072,14 @@ describe('the data boxes (8 Dec 2026, Power BI field wells)', () => {
     const valuesBox = within(settings()).getByRole('group', {
       name: en('dashboards.designer.wellValues'),
     });
-    // One value: no list and no "Add data fields here", the select shows the figure (9 Dec 2026).
-    expect(
-      within(valuesBox).queryByRole('list', { name: en('dashboards.designer.measuresLabel') }),
-    ).toBeNull();
-    expect(valuesBox.contains(valuePicker())).toBe(true);
-    expect(valuePicker().value).toBe('measure:PROJECTS');
-    expect(
-      Array.from(valuePicker().options).some(
-        (option) => option.text === en('dashboards.designer.addDataFields'),
-      ),
-    ).toBe(false);
+    // One value: its chip, no "Add data fields here" (11 Dec 2026); a figure has no calculation to choose. Its × brings the picker.
+    expect(chosenNames()).toEqual([en('dashboards.designer.measure.PROJECTS')]);
+    expect(calculationButtons(valuesBox)).toEqual([]);
+    expect(valuesBox.contains(await openValuePicker(user))).toBe(true);
     await user.selectOptions(valuePicker(), 'measure:VALUE_SAR');
-    expect(valuePicker().value).toBe('measure:VALUE_SAR');
+    await waitFor(() => {
+      expect(chosenNames()).toEqual([en('dashboards.designer.measure.VALUE_SAR')]);
+    });
     expect(
       within(settings()).queryByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
     ).toBeNull();

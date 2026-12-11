@@ -493,6 +493,7 @@
     "replacedFields": "حلّ رقم المحفظة الذي اخترته محلّ الحقول: يعرض العنصر أحد النوعين فقط.",
     "aggregationLabel": "طريقة حساب {field}",
     "removeValue": "إزالة {field}",
+    "replaceValue": "إزالة {field} واختيار قيمة أخرى",
     "projectAttributes": "خصائص المشروع",
     "statusFields": "حقول الحالة",
     "filtersLabel": "عوامل التصفية",
@@ -511,7 +512,8 @@
       "MAX": "الحد الأقصى",
       "COUNT_TRUE": "عدد نعم",
       "SHARE_TRUE": "نسبة نعم",
-      "COUNT_DISTINCT": "عدد القيم المختلفة"
+      "COUNT_DISTINCT": "العدد (القيم المختلفة)",
+      "MEDIAN": "الوسيط"
     },
     "aggregationOf": {
       "COUNT": "عدد {field}",
@@ -521,7 +523,8 @@
       "MAX": "الحد الأقصى من {field}",
       "COUNT_TRUE": "{field}: نعم (العدد)",
       "SHARE_TRUE": "{field}: نعم (النسبة)",
-      "COUNT_DISTINCT": "عدد القيم المختلفة من {field}"
+      "COUNT_DISTINCT": "عدد القيم المختلفة من {field}",
+      "MEDIAN": "وسيط {field}"
     },
     "fieldType": {
       "CODE": "حالة",

@@ -93,8 +93,8 @@ public sealed class PortfolioDesignRiskTests
     public void TheNumberOfRisksIsOnlyCountedAndTextAndItemsAreCounted()
     {
         Assert.Equal([PortfolioFieldAggregation.Count], RiskCatalogue[PortfolioRiskFields.Risk].Aggregations);
-        Assert.Equal([PortfolioFieldAggregation.Count], RiskCatalogue[PortfolioRiskFields.Title].Aggregations);
-        Assert.Equal([PortfolioFieldAggregation.Count], RiskCatalogue[PortfolioRiskFields.Owner].Aggregations);
+        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct], RiskCatalogue[PortfolioRiskFields.Title].Aggregations);
+        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct], RiskCatalogue[PortfolioRiskFields.Owner].Aggregations);
         Assert.Equal(PortfolioFieldDescriptor.AggregationsOf(PortfolioFieldType.Count), RiskCatalogue[PortfolioRiskFields.Score].Aggregations);
     }
 

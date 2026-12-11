@@ -156,9 +156,20 @@ export type FieldType =
 /** What a visual counts (20 Nov 2026, record sources): one row per project (the default), or one per risk. */
 export type RecordSource = 'PROJECTS' | 'RISKS';
 
-/** A field value's calculation; COUNT_TRUE and SHARE_TRUE are a yes/no field's (the projects whose value is yes, and their share in %). */
+/**
+ * A field value's calculation; COUNT_TRUE and SHARE_TRUE are a yes/no field's (the projects whose value is yes, and their share in %); COUNT_DISTINCT
+ * counts the different values, MEDIAN is the middle number.
+ */
 export type FieldAggregation =
-  'COUNT' | 'SUM' | 'AVERAGE' | 'MIN' | 'MAX' | 'COUNT_TRUE' | 'SHARE_TRUE';
+  | 'COUNT'
+  | 'COUNT_DISTINCT'
+  | 'SUM'
+  | 'AVERAGE'
+  | 'MEDIAN'
+  | 'MIN'
+  | 'MAX'
+  | 'COUNT_TRUE'
+  | 'SHARE_TRUE';
 
 /** A field's rows: one per project, or one per published progress snapshot (figures over time). */
 export type FieldGrain = 'PROJECT' | 'SNAPSHOT';
@@ -195,7 +206,8 @@ export type TableAggregation =
   | 'MIN'
   | 'MAX'
   | 'COUNT_TRUE'
-  | 'SHARE_TRUE';
+  | 'SHARE_TRUE'
+  | 'MEDIAN';
 
 /** One column of a table visual: a dimension's, field's or figure's key and its calculation (null for a figure). */
 export interface TableColumn {

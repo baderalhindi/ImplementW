@@ -142,13 +142,15 @@ const FIELD_AGGREGATIONS: readonly string[] = [
   'AVERAGE',
   'MIN',
   'MAX',
+  'COUNT_DISTINCT',
+  'MEDIAN',
   'COUNT_TRUE',
   'SHARE_TRUE',
 ];
 
 /**
  * The calculations a column takes, in the select's order: a dimension's Don't summarize, Count and Count distinct; a field's Don't summarize, then
- * its type's own (Count distinct after Count); a figure none (`[null]`). A field not in the catalogue keeps the calculation it has.
+ * its type's own (Count distinct among them); a figure none (`[null]`). A field not in the catalogue keeps the calculation it has.
  */
 export function columnAggregations(
   column: TableColumn,
@@ -164,14 +166,7 @@ export function columnAggregations(
       if (field === undefined) {
         return [column.aggregation];
       }
-      const own: TableAggregation[] = field.aggregations.flatMap((aggregation) =>
-        aggregation === 'COUNT' ? ['COUNT', 'COUNT_DISTINCT'] : [aggregation],
-      );
-      return [
-        'NONE',
-        ...own,
-        ...(own.includes('COUNT_DISTINCT') ? [] : ['COUNT_DISTINCT' as const]),
-      ];
+      return ['NONE', ...field.aggregations];
     }
   }
 }

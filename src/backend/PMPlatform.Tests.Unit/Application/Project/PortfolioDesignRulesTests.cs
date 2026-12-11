@@ -389,7 +389,7 @@ public sealed class PortfolioDesignRulesTests
         Assert.Equal(Catalogue.OrderBy(f => f.Grain).Select(f => f.Key), Catalogue.Select(f => f.Key));
         PortfolioFieldDescriptor spend = Assert.Single(Catalogue, f => f.Key == Spend);
         Assert.Equal((PortfolioFieldType.Sar, true, "WF-14"), (spend.Type, spend.IsSensitive, spend.SourceDomain));
-        Assert.Equal([PortfolioFieldAggregation.Count], Assert.Single(Catalogue, f => f.Key == Health).Aggregations);
+        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct], Assert.Single(Catalogue, f => f.Key == Health).Aggregations);
         Assert.DoesNotContain(PortfolioFieldAggregation.Sum, Assert.Single(Catalogue, f => f.Key == ActualPercent).Aggregations);
     }
 
@@ -474,6 +474,8 @@ public sealed class PortfolioDesignRulesTests
     [InlineData(PortfolioFieldAggregation.Average, "116.83")]
     [InlineData(PortfolioFieldAggregation.Min, "0.25")]
     [InlineData(PortfolioFieldAggregation.Max, "250.00")]
+    [InlineData(PortfolioFieldAggregation.CountDistinct, "3")]
+    [InlineData(PortfolioFieldAggregation.Median, "100.25")]
     public void AnAggregationCountsTheRevealedCellsOnly(PortfolioFieldAggregation aggregation, string expected) =>
         Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture),
             PortfolioDesignService.Aggregate(aggregation, PortfolioFieldType.Sar, ["100.25", null, "250.00", "0.25", null]));
@@ -483,10 +485,23 @@ public sealed class PortfolioDesignRulesTests
     [InlineData(PortfolioFieldAggregation.Average)]
     [InlineData(PortfolioFieldAggregation.Min)]
     [InlineData(PortfolioFieldAggregation.Max)]
+    [InlineData(PortfolioFieldAggregation.Median)]
     public void NothingRevealedIsNotAvailable(PortfolioFieldAggregation aggregation)
     {
         Assert.Null(PortfolioDesignService.Aggregate(aggregation, PortfolioFieldType.Sar, [null, null]));
         Assert.Equal(0m, PortfolioDesignService.Aggregate(PortfolioFieldAggregation.Count, PortfolioFieldType.Sar, [null, null]));
+    }
+
+    [Fact]
+    public void AnEvenCountsMedianIsTheMeanOfTheTwoMiddleNumbers() =>
+        Assert.Equal(15m, PortfolioDesignService.Aggregate(PortfolioFieldAggregation.Median, PortfolioFieldType.Count, ["40", "10", "20", "5", null]));
+
+    [Fact]
+    public void DistinctValuesAreCountedOnceEach()
+    {
+        Assert.Equal(2m, PortfolioDesignService.Aggregate(PortfolioFieldAggregation.CountDistinct, PortfolioFieldType.Code, ["RED", "GREEN", "RED", null]));
+        Assert.Equal(2m, PortfolioDesignService.Aggregate(PortfolioFieldAggregation.CountDistinct, PortfolioFieldType.Boolean, ["true", "TRUE", "false"]));
+        Assert.Equal(0m, PortfolioDesignService.Aggregate(PortfolioFieldAggregation.CountDistinct, PortfolioFieldType.Code, [null]));
     }
 
     [Fact]
@@ -545,8 +560,8 @@ public sealed class PortfolioDesignRulesTests
             [PortfolioFieldType.Sar, .. Enumerable.Repeat(PortfolioFieldType.Percent, 5), .. Enumerable.Repeat(PortfolioFieldType.Code, 3), PortfolioFieldType.Boolean,
                 PortfolioFieldType.Boolean, PortfolioFieldType.Date, PortfolioFieldType.Date, PortfolioFieldType.Date, PortfolioFieldType.DateTime, PortfolioFieldType.DateTime],
             profile.Select(f => f.Type));
-        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountTrue, PortfolioFieldAggregation.ShareTrue], ByKey[Strategic].Aggregations);
-        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.Min, PortfolioFieldAggregation.Max], ByKey[ActivatedAt].Aggregations);
+        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct, PortfolioFieldAggregation.CountTrue, PortfolioFieldAggregation.ShareTrue], ByKey[Strategic].Aggregations);
+        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct, PortfolioFieldAggregation.Min, PortfolioFieldAggregation.Max], ByKey[ActivatedAt].Aggregations);
     }
 
     [Fact]

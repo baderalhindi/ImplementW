@@ -39,7 +39,7 @@ import {
 import { ColumnsWell } from './ColumnsWell.tsx';
 import { type DataWell, wellsOf } from './dataWells.ts';
 import { legendFieldsFor, legendOf, takesLegend, withLegend } from './legend.ts';
-import { FieldRow, RemoveButton } from './FieldList.tsx';
+import { CalculationMenu, FieldRow, RemoveButton } from './FieldList.tsx';
 import { groupBysOf, sourceOf, takesSource } from './recordSources.ts';
 import { withRatingLegend } from './riskFields.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
@@ -96,6 +96,8 @@ export function DataPanel({
   ) : null;
   const id = useId();
   const [replaced, setReplaced] = useState<Replaced | null>(null);
+  // A box of one value shows its picker in place of its chip while another is being chosen.
+  const [replacing, setReplacing] = useState(false);
   const type = visual.visualType;
   const catalogue = fields.data ?? [];
   const onFields = drawsFields(visual);
@@ -203,31 +205,65 @@ export function DataPanel({
       ),
     });
   };
-  // A field value's calculation select: Sum, Average, Count and the like, as the field takes them.
+  // A field value's calculation (11 Dec 2026): the ⌄ on its chip lists what its field and this visual take, as Power BI's.
   const calculation = (value: FieldValue, index: number) => {
     const field = descriptor(value.field);
     const allowed = field === undefined ? [value.aggregation] : aggregationsFor(field, type);
     return (
-      <select
-        className="field__input designer-data__aggregation"
-        aria-label={t('dashboards.designer.aggregationLabel', {
+      <CalculationMenu
+        label={t('dashboards.designer.aggregationLabel', {
           field: fieldName(value.field, language),
         })}
-        value={value.aggregation}
-        disabled={allowed.length === 1}
-        onChange={(event) => {
-          setAggregation(index, event.target.value as FieldAggregation);
+        chosen={value.aggregation}
+        options={allowed.map((aggregation) => ({
+          value: aggregation,
+          label: t(`dashboards.designer.aggregation.${aggregation}`),
+        }))}
+        onChoose={(aggregation) => {
+          setAggregation(index, aggregation);
         }}
-      >
-        {allowed.map((aggregation) => (
-          <option key={aggregation} value={aggregation}>
-            {t(`dashboards.designer.aggregation.${aggregation}`)}
-          </option>
-        ))}
-      </select>
+      />
     );
   };
-  const singleCalculation = values[0] === undefined ? null : calculation(values[0], 0);
+  // A chip's name and, for a field value, its calculation in force beside it.
+  const chipName = (name: string, aggregation: FieldAggregation | null) => (
+    <>
+      <span className="designer-data__value-name" dir="auto">
+        {name}
+      </span>
+      {aggregation !== null && (
+        <span className="designer-data__value-calculation">
+          {t(`dashboards.designer.aggregation.${aggregation}`)}
+        </span>
+      )}
+    </>
+  );
+  // A box of one value shows it as a chip; its × opens the picker to put another in its place (a visual always draws a value).
+  const singleChip = (label: string) => {
+    const value = onFields ? values[0] : undefined;
+    const measure = onFields ? undefined : visual.measures[0];
+    const name =
+      value !== undefined
+        ? fieldName(value.field, language)
+        : measure !== undefined
+          ? t(`dashboards.designer.measure.${measure}`)
+          : null;
+    return name === null ? null : (
+      <ul className="designer-data__chosen" aria-label={label}>
+        <li className="designer-data__value" data-menu-anchor="">
+          {chipName(name, value?.aggregation ?? null)}
+          {value !== undefined && calculation(value, 0)}
+          <RemoveButton
+            label={t('dashboards.designer.replaceValue', { field: name })}
+            disabled={false}
+            onClick={() => {
+              setReplacing(true);
+            }}
+          />
+        </li>
+      </ul>
+    );
+  };
   const valueChips = (secondary: boolean, label: string) => (
     <ul className="designer-data__chosen" aria-label={label}>
       {onFields
@@ -237,10 +273,8 @@ export function DataPanel({
             }
             const name = fieldName(value.field, language);
             return [
-              <li key={value.field} className="designer-data__value">
-                <span className="designer-data__value-name" dir="auto">
-                  {name}
-                </span>
+              <li key={value.field} className="designer-data__value" data-menu-anchor="">
+                {chipName(name, value.aggregation)}
                 {calculation(value, index)}
                 <RemoveButton
                   label={t('dashboards.designer.removeValue', { field: name })}
@@ -259,7 +293,7 @@ export function DataPanel({
               const name = t(`dashboards.designer.measure.${measure}`);
               return (
                 <li key={measure} className="designer-data__value">
-                  <span className="designer-data__value-name">{name}</span>
+                  {chipName(name, null)}
                   <RemoveButton
                     label={t('dashboards.designer.removeValue', { field: name })}
                     disabled={visual.measures.length === 1}
@@ -370,29 +404,28 @@ export function DataPanel({
           >
             <legend className="designer-field-well__label">{t(well.label)}</legend>
             <div className="designer-field-well__box">
-              {max === 1 ? (
-                // A box of one value is one select showing that value (9 Dec 2026); picking another swaps it. A field's calculation sits beside it.
-                <div className="designer-data__group-by">
-                  <ValuePicker
-                    label={t(well.label)}
-                    chosen={
-                      onFields
-                        ? `field:${values[0]?.field ?? ''}`
-                        : `measure:${visual.measures[0] ?? ''}`
-                    }
-                    figures={figures}
-                    sources={sources}
-                    taken={() => false}
-                    disabled={false}
-                    onMeasure={(measure) => {
-                      pickMeasure(measure, true);
-                    }}
-                    onField={(field) => {
-                      pickField(field, true);
-                    }}
-                  />
-                  {onFields && singleCalculation}
-                </div>
+              {max === 1 && !replacing && singleChip(t(well.label)) !== null ? (
+                // A box of one value is its chip, as Power BI's (11 Dec 2026): ⌄ chooses the calculation, × another value in its place.
+                singleChip(t(well.label))
+              ) : max === 1 ? (
+                <ValuePicker
+                  label={t(well.label)}
+                  chosen={null}
+                  figures={figures}
+                  sources={sources}
+                  taken={() => false}
+                  disabled={false}
+                  autoFocus={replacing}
+                  onDone={() => {
+                    setReplacing(false);
+                  }}
+                  onMeasure={(measure) => {
+                    pickMeasure(measure, true);
+                  }}
+                  onField={(field) => {
+                    pickField(field, true);
+                  }}
+                />
               ) : (
                 <>
                   {chosenValues}
@@ -579,6 +612,8 @@ function ValuePicker({
   sources,
   taken,
   disabled,
+  autoFocus = false,
+  onDone,
   onMeasure,
   onField,
 }: {
@@ -594,6 +629,10 @@ function ValuePicker({
   }[];
   taken: (key: string) => boolean;
   disabled: boolean;
+  /** Focused when drawn: a box of one's picker opened by its chip's ×. */
+  autoFocus?: boolean;
+  /** Called when the picker loses focus, whether or not a value was picked. */
+  onDone?: () => void;
   onMeasure: (measure: Measure) => void;
   onField: (field: FieldDescriptor) => void;
 }): ReactElement {
@@ -610,7 +649,11 @@ function ValuePicker({
       aria-label={label}
       value={chosen ?? ''}
       disabled={disabled}
+      // Focus moves to the picker its chip's × opened, in place of the chip.
+      autoFocus={autoFocus}
+      onBlur={onDone}
       onChange={(event) => {
+        onDone?.();
         const chosen = event.target.value;
         if (chosen.startsWith(MEASURE)) {
           onMeasure(chosen.slice(MEASURE.length) as Measure);

@@ -1020,7 +1020,7 @@ internal sealed partial class PortfolioDesignService(
         bool fits = type switch
         {
             PortfolioVisualType.Gauge =>
-                (firstType == PortfolioFieldType.Percent && first.Aggregation is PortfolioFieldAggregation.Average or PortfolioFieldAggregation.Min or PortfolioFieldAggregation.Max)
+                (firstType == PortfolioFieldType.Percent && first.Aggregation is PortfolioFieldAggregation.Average or PortfolioFieldAggregation.Median or PortfolioFieldAggregation.Min or PortfolioFieldAggregation.Max)
                 || (firstType == PortfolioFieldType.Boolean && first.Aggregation == PortfolioFieldAggregation.ShareTrue),
             PortfolioVisualType.Pie or PortfolioVisualType.Donut =>
                 first.Aggregation is PortfolioFieldAggregation.Count or PortfolioFieldAggregation.Sum or PortfolioFieldAggregation.CountTrue,
@@ -1530,8 +1530,8 @@ internal sealed partial class PortfolioDesignService(
         : value;
 
     /// <summary>
-    /// A field value over a group's cells, the revealed ones only (null for a cell not revealed): <c>COUNT</c> counts them and <c>COUNT_TRUE</c> their yeses, 0
-    /// when there is none; <c>SHARE_TRUE</c> is the yeses' share in percent; the others calculate over their numbers — a date's being its day number since
+    /// A field value over a group's cells, the revealed ones only (null for a cell not revealed): <c>COUNT</c> counts them, <c>COUNT_DISTINCT</c> their
+    /// different values and <c>COUNT_TRUE</c> their yeses, 0 when there is none; <c>SHARE_TRUE</c> is the yeses' share in percent; the others calculate over their numbers — a date's being its day number since
     /// 1970-01-01 — and are null, "not available" and never 0, when there is none. An average and a share keep two places, as the insights' averages do.
     /// </summary>
     internal static decimal? Aggregate(PortfolioFieldAggregation aggregation, PortfolioFieldType type, IEnumerable<string?> cells)
@@ -1548,8 +1548,19 @@ internal sealed partial class PortfolioDesignService(
             PortfolioFieldAggregation.Average => numbers.Count == 0 ? null : decimal.Round(numbers.Average(), 2, MidpointRounding.AwayFromZero),
             PortfolioFieldAggregation.Min => numbers.Count == 0 ? null : numbers.Min(),
             PortfolioFieldAggregation.Max => numbers.Count == 0 ? null : numbers.Max(),
+            PortfolioFieldAggregation.CountDistinct => revealed.Select(v => type == PortfolioFieldType.Boolean ? v.ToUpperInvariant() : v).Distinct(StringComparer.Ordinal).Count(),
+            PortfolioFieldAggregation.Median => numbers.Count == 0 ? null : Median(numbers),
             _ => throw new ArgumentOutOfRangeException(nameof(aggregation), aggregation, "Unknown aggregation."),
         };
+    }
+
+    /// <summary>The middle of the numbers, or the mean of the two middle ones for an even count, two places.</summary>
+    private static decimal Median(List<decimal> numbers)
+    {
+        numbers.Sort();
+        int middle = numbers.Count / 2;
+        decimal median = numbers.Count % 2 == 1 ? numbers[middle] : (numbers[middle - 1] + numbers[middle]) / 2m;
+        return decimal.Round(median, 2, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>A source's date (<c>yyyy-MM-dd</c>, or a UTC moment starting so) as its day number since 1970-01-01; null for one that is not.</summary>

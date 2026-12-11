@@ -32,6 +32,7 @@ public enum PortfolioTableAggregation
     Max = 7,
     CountTrue = 8,
     ShareTrue = 9,
+    Median = 10,
 }
 
 /// <summary>How a table column's cells are formatted.</summary>
@@ -173,7 +174,7 @@ internal sealed partial class PortfolioDesignService
                 ? [PortfolioTableAggregation.None, PortfolioTableAggregation.Count, PortfolioTableAggregation.CountDistinct]
                 : null,
             PortfolioTableColumnKind.Field => catalogue.GetValueOrDefault(column.Key) is { Grain: PortfolioFieldGrain.Project } field
-                ? [PortfolioTableAggregation.None, PortfolioTableAggregation.CountDistinct, .. field.Aggregations.Select(TableAggregationOf)]
+                ? [PortfolioTableAggregation.None, .. field.Aggregations.Select(TableAggregationOf)]
                 : null,
             PortfolioTableColumnKind.Measure => ColumnMeasures.ContainsKey(column.Key) ? [] : null,
             _ => null,
@@ -194,6 +195,8 @@ internal sealed partial class PortfolioDesignService
         PortfolioFieldAggregation.Max => PortfolioTableAggregation.Max,
         PortfolioFieldAggregation.CountTrue => PortfolioTableAggregation.CountTrue,
         PortfolioFieldAggregation.ShareTrue => PortfolioTableAggregation.ShareTrue,
+        PortfolioFieldAggregation.CountDistinct => PortfolioTableAggregation.CountDistinct,
+        PortfolioFieldAggregation.Median => PortfolioTableAggregation.Median,
         _ => throw new ArgumentOutOfRangeException(nameof(aggregation), aggregation, "Unknown aggregation."),
     };
 
@@ -206,6 +209,7 @@ internal sealed partial class PortfolioDesignService
         PortfolioTableAggregation.Max => PortfolioFieldAggregation.Max,
         PortfolioTableAggregation.CountTrue => PortfolioFieldAggregation.CountTrue,
         PortfolioTableAggregation.ShareTrue => PortfolioFieldAggregation.ShareTrue,
+        PortfolioTableAggregation.Median => PortfolioFieldAggregation.Median,
         PortfolioTableAggregation.None or PortfolioTableAggregation.CountDistinct =>
             throw new ArgumentOutOfRangeException(nameof(aggregation), aggregation, "Not a field aggregation."),
         _ => throw new ArgumentOutOfRangeException(nameof(aggregation), aggregation, "Unknown aggregation."),

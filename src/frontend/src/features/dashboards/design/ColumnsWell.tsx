@@ -5,13 +5,12 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import {
   type FieldDescriptor,
-  type TableAggregation,
   type TableColumn,
   type TableColumnKind,
   type Visual,
 } from './designApi.ts';
 import { fieldName, sourceName } from './fields.ts';
-import { FieldGroup, RemoveButton } from './FieldList.tsx';
+import { CalculationMenu, FieldGroup, RemoveButton } from './FieldList.tsx';
 import {
   addedColumn,
   asColumnTable,
@@ -174,6 +173,7 @@ export function ColumnsWell({
           return (
             <li
               key={columnId(column)}
+              data-menu-anchor=""
               className={`designer-data__value designer-columns-well__column${
                 dragged === index ? ' is-dragging' : ''
               }`}
@@ -203,28 +203,32 @@ export function ColumnsWell({
                 {name}
               </span>
               {column.aggregation !== null && (
-                <select
-                  className="field__input designer-data__aggregation"
-                  aria-label={t('dashboards.designer.columnAggregationLabel', { column: name })}
-                  value={column.aggregation}
-                  disabled={allowed.length <= 1}
-                  onChange={(event) => {
-                    const aggregation = event.target.value as TableAggregation;
+                <span className="designer-data__value-calculation">
+                  {t(`dashboards.designer.aggregation.${column.aggregation}`)}
+                </span>
+              )}
+              {column.aggregation !== null && (
+                <CalculationMenu
+                  label={t('dashboards.designer.columnAggregationLabel', { column: name })}
+                  chosen={column.aggregation}
+                  options={allowed.flatMap((aggregation) =>
+                    aggregation === null
+                      ? []
+                      : [
+                          {
+                            value: aggregation,
+                            label: t(`dashboards.designer.aggregation.${aggregation}`),
+                          },
+                        ],
+                  )}
+                  onChoose={(aggregation) => {
                     change(
                       columns.map((other, at) =>
                         at === index ? { ...other, aggregation } : other,
                       ),
                     );
                   }}
-                >
-                  {allowed.map((aggregation) =>
-                    aggregation === null ? null : (
-                      <option key={aggregation} value={aggregation}>
-                        {t(`dashboards.designer.aggregation.${aggregation}`)}
-                      </option>
-                    ),
-                  )}
-                </select>
+                />
               )}
               <span className="designer-columns-well__actions">
                 <MoveButton

@@ -21,7 +21,7 @@ import { designApi, type Measure, type VisualGroup, type VisualResult } from './
 import { VisualBodyBox } from './FitToBox.tsx';
 import { onPage, pageFromParam, pagesOf } from './pages.ts';
 import { PageTabs } from './PageTabs.tsx';
-import { drawsFields, formatFieldValue, valueTypeOf } from './fields.ts';
+import { drawsFields, formatFieldValue, isCounted, valueTypeOf } from './fields.ts';
 import { hiddenColumnsOf } from './sectionColumns.ts';
 import { SectionBody } from './SectionBody.tsx';
 import { drawsDonutWidget, sectionShown, type SectionSources } from './sections.ts';
@@ -96,7 +96,7 @@ function fullFieldFigure(
 ): string {
   const aggregation = visual.values?.[0]?.aggregation ?? 'COUNT';
   const type = valueTypeOf(visual, 0, []);
-  return aggregation !== 'COUNT' && type === 'SAR'
+  return !isCounted(aggregation) && type === 'SAR'
     ? sarExactLabel(String(value), t)
     : formatFieldValue(aggregation, type, value, t, language);
 }

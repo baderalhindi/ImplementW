@@ -41,6 +41,7 @@ import {
   fieldParts,
   fieldValueText,
   formatFieldValue,
+  isCounted,
   isDateType,
   isPercentValue,
   valueTypeOf,
@@ -159,7 +160,7 @@ export function VisualBody({
           percent: isPercentValue(value.aggregation, type),
           unit: fieldUnit(value.aggregation, type),
           exact: (figure: number) =>
-            value.aggregation !== 'COUNT' && type === 'SAR'
+            !isCounted(value.aggregation) && type === 'SAR'
               ? sarExactLabel(String(figure), t)
               : undefined,
           drill: () => undefined,
@@ -691,7 +692,7 @@ export function VisualBody({
 
 /** What a field value's figures are: a count, a share in %, a date, or the field's own type. */
 function fieldUnit(aggregation: FieldAggregation, type: FieldType): string {
-  if (aggregation === 'COUNT' || aggregation === 'COUNT_TRUE') {
+  if (isCounted(aggregation)) {
     return 'COUNT';
   }
   if (aggregation === 'SHARE_TRUE') {

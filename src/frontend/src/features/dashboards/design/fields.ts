@@ -98,7 +98,7 @@ export function valueTypeOf(
 
 /** Whether a value reads as a percentage (and a gauge, column or line chart scales it to 100): a percentage's or a yes/no share. */
 export function isPercentValue(aggregation: FieldAggregation, type: FieldType): boolean {
-  return aggregation === 'SHARE_TRUE' || (aggregation !== 'COUNT' && type === 'PERCENT');
+  return aggregation === 'SHARE_TRUE' || (!isCounted(aggregation) && type === 'PERCENT');
 }
 
 export function isDateType(type: FieldType): boolean {
@@ -119,6 +119,13 @@ export function formatDayNumber(day: number, language: Language): string {
  * A field value as a card, a chart and a table write it: a count as a count, a yes/no share as a percentage, a date's earliest or latest as a
  * date, else by the field's type; "not available" for null.
  */
+/** Whether a calculation counts (projects, different values or yeses), whatever the field's type. */
+export function isCounted(aggregation: FieldAggregation): boolean {
+  return (
+    aggregation === 'COUNT' || aggregation === 'COUNT_DISTINCT' || aggregation === 'COUNT_TRUE'
+  );
+}
+
 export function formatFieldValue(
   aggregation: FieldAggregation,
   type: FieldType,
@@ -129,7 +136,7 @@ export function formatFieldValue(
   if (figure === null) {
     return t('dashboards.insights.notAvailable');
   }
-  if (aggregation === 'COUNT' || aggregation === 'COUNT_TRUE') {
+  if (isCounted(aggregation)) {
     return String(figure);
   }
   if (aggregation === 'SHARE_TRUE') {
@@ -167,7 +174,7 @@ export const MAX_VALUES: Record<VisualType, number> = {
   HEATMAP: 1,
 };
 
-const GAUGE_AGGREGATIONS: readonly FieldAggregation[] = ['AVERAGE', 'MIN', 'MAX'];
+const GAUGE_AGGREGATIONS: readonly FieldAggregation[] = ['AVERAGE', 'MEDIAN', 'MIN', 'MAX'];
 const SHARE_AGGREGATIONS: readonly FieldAggregation[] = ['COUNT', 'SUM', 'COUNT_TRUE'];
 
 /** The types that draw figures over time (snapshot-grain fields): each groups by a period or the snapshot's status. */

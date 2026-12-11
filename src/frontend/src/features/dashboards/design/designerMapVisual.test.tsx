@@ -8,6 +8,7 @@ import { sessionFor } from '@/test/identityAccessFixtures.ts';
 import { type MockApi, mockApi } from '@/test/mockApi.ts';
 import { designFieldsFixture, FIELD } from '@/test/portfolioInsightFixtures.ts';
 import { withProjectLookups } from '@/test/projectFixtures.ts';
+import { calculationButtons, calculationsOf, replaceValueIn } from '@/test/calculationMenu.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
 import { type DashboardPlace } from '../api/types.ts';
@@ -438,7 +439,11 @@ describe("a map's settings", () => {
       pane().queryByRole('option', { name: en('dashboards.designer.measure.AVERAGE_ACTUAL') }),
     ).toBeNull();
 
-    // The Figure box: one select showing the figure (9 Dec 2026).
+    // The Figure box: the figure's chip, whose × brings its picker (11 Dec 2026).
+    await replaceValueIn(
+      user,
+      pane().getByRole('group', { name: en('dashboards.designer.mapFigure') }),
+    );
     await user.selectOptions(
       pane().getByRole('combobox', {
         name: en('dashboards.designer.mapFigure'),
@@ -498,6 +503,10 @@ describe("a map's settings", () => {
       await waitFor(() => pane().getByRole('checkbox', { name: en('projects.status.ACTIVE') })),
     );
 
+    await replaceValueIn(
+      user,
+      pane().getByRole('group', { name: en('dashboards.designer.mapFigure') }),
+    );
     await user.selectOptions(
       pane().getByRole('combobox', {
         name: en('dashboards.designer.mapFigure'),
@@ -513,12 +522,8 @@ describe("a map's settings", () => {
         filters: [{ field: 'PROJECT.STATUS', values: ['ACTIVE'] }],
       });
     });
-    const calculation = pane()
-      .getAllByRole('combobox')
-      .find((select) =>
-        Array.from((select as HTMLSelectElement).options).some((option) => option.value === 'SUM'),
-      ) as HTMLSelectElement;
-    expect(Array.from(calculation.options).map((option) => option.value)).toEqual(['COUNT', 'SUM']);
+    const [calculation] = calculationButtons(settings());
+    expect(await calculationsOf(user, present(calculation))).toEqual(['COUNT', 'SUM']);
   });
 });
 

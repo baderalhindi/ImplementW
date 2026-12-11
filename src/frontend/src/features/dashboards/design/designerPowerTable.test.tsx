@@ -16,6 +16,7 @@ import {
   standardDesignOf,
 } from '@/test/portfolioInsightFixtures.ts';
 import { withProjectLookups } from '@/test/projectFixtures.ts';
+import { calculationButtons, calculationsOf, chooseCalculation } from '@/test/calculationMenu.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
 import {
@@ -119,20 +120,13 @@ const listedColumns = () =>
     .getAllByRole('listitem')
     .map((item) => item);
 
-/** The calculation select of a column, labelled "Calculation for {column}". */
-function calculationFor(column: string): HTMLSelectElement {
-  const select = within(settings()).getByRole('combobox', {
+/** The ⌄ calculation menu of a column (11 Dec 2026), labelled "Calculation for {column}". */
+function calculationFor(column: string): HTMLButtonElement {
+  return within(settings()).getByRole<HTMLButtonElement>('button', {
     name: (name) =>
       plain(name) === plain(en('dashboards.designer.columnAggregationLabel', { column })),
   });
-  if (!(select instanceof HTMLSelectElement)) {
-    throw new Error(`The calculation of ${column} is not a select`);
-  }
-  return select;
 }
-
-const optionValues = (select: HTMLSelectElement) =>
-  Array.from(select.options).map((option) => option.value);
 
 async function addVisual(user: ReturnType<typeof userEvent.setup>, type: VisualType) {
   await screen.findByRole('heading', { level: 1, name: en('dashboards.designer.title') });
@@ -247,13 +241,13 @@ describe('a new table from the gallery', () => {
     expect(items).toHaveLength(2);
     expect(present(items[0])).toContain(en('dashboards.designer.groupBy.SECTOR'));
     expect(present(items[1])).toContain(en('dashboards.designer.measure.PROJECTS'));
-    expect(optionValues(calculationFor(en('dashboards.designer.groupBy.SECTOR')))).toContain(
-      'NONE',
-    );
     expect(
-      within(present(listedColumns()[1])).queryByRole('combobox'),
+      await calculationsOf(user, calculationFor(en('dashboards.designer.groupBy.SECTOR'))),
+    ).toContain('NONE');
+    expect(
+      calculationButtons(present(listedColumns()[1])),
       'a figure takes no calculation',
-    ).toBeNull();
+    ).toEqual([]);
   });
 });
 
@@ -265,25 +259,24 @@ describe('the Columns of a table', () => {
     await addVisual(user, 'TABLE');
     await previewedLast(mock, { columns: [dimension('SECTOR'), measure('PROJECTS')] });
 
-    expect(optionValues(calculationFor(en('dashboards.designer.groupBy.SECTOR')))).toEqual([
-      'NONE',
-      'COUNT',
-      'COUNT_DISTINCT',
-    ]);
+    expect(
+      await calculationsOf(user, calculationFor(en('dashboards.designer.groupBy.SECTOR'))),
+    ).toEqual(['NONE', 'COUNT', 'COUNT_DISTINCT']);
 
     const budget = fieldName(FIELD.REGISTRATION_BUDGET);
     await addColumn(user, budget);
     const calculation = await waitFor(() => calculationFor(budget));
-    expect(optionValues(calculation)).toEqual([
+    expect(await calculationsOf(user, calculation)).toEqual([
       'NONE',
       'COUNT',
       'COUNT_DISTINCT',
       'SUM',
       'AVERAGE',
+      'MEDIAN',
       'MIN',
       'MAX',
     ]);
-    await user.selectOptions(calculation, 'SUM');
+    await chooseCalculation(user, calculation, 'SUM');
     await previewedLast(mock, {
       columns: [
         dimension('SECTOR'),
@@ -293,7 +286,8 @@ describe('the Columns of a table', () => {
     });
 
     // The dimension's calculation is sent too.
-    await user.selectOptions(
+    await chooseCalculation(
+      user,
       calculationFor(en('dashboards.designer.groupBy.SECTOR')),
       'COUNT_DISTINCT',
     );

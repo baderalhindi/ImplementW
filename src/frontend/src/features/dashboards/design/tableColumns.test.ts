@@ -64,6 +64,7 @@ describe('a column’s calculations', () => {
       'COUNT_DISTINCT',
       'SUM',
       'AVERAGE',
+      'MEDIAN',
       'MIN',
       'MAX',
     ]);
@@ -73,6 +74,7 @@ describe('a column’s calculations', () => {
       'COUNT',
       'COUNT_DISTINCT',
       'AVERAGE',
+      'MEDIAN',
       'MIN',
       'MAX',
     ]);
@@ -101,6 +103,7 @@ describe('a column’s calculations', () => {
       'COUNT',
       'COUNT_DISTINCT',
       'SUM',
+      'MEDIAN',
       'MIN',
       'MAX',
     ]);
@@ -118,7 +121,7 @@ describe('a column’s words', () => {
     expect(columnHeading(dimension('SECTOR', 'COUNT'), 'en')).toBe('Count of Sector');
     expect(columnHeading(field(FIELD.REGISTRATION_BUDGET, 'SUM'), 'en')).toBe(`Sum of ${budget}`);
     expect(columnHeading(field(FIELD.REGISTRATION_BUDGET, 'COUNT_DISTINCT'), 'en')).toBe(
-      `Count distinct of ${budget}`,
+      `Count (distinct) of ${budget}`,
     );
     expect(columnHeading(measure('PROJECTS'), 'en')).toBe('Projects');
     // No bidi isolates in a heading.
