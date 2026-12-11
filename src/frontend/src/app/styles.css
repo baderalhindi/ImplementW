@@ -4391,7 +4391,8 @@ select.field__input {
 
 .widget__distribution.distribution__donut thead th:last-child,
 .widget__distribution.distribution__donut tbody td {
-  padding-inline-start: var(--space-6);
+  /* Close to the values they count (11 Dec 2026). */
+  padding-inline-start: var(--space-3);
   text-align: end;
 }
 
