@@ -98,13 +98,13 @@ const SERIES_COLORS = [
 
 /**
  * A visual's figures drawn as its type says. With `filters` (on the dashboard, not in the designer) each figure opens the records it counts, as
- * round 8 point 01 has every count do; a field's value opens nothing, as no list filters by it. A field value reads by the type the API
+ * round 8 point 01 has every count do, unless the visual has filters of its own; a field's value opens nothing, as no list filters by it. A field value reads by the type the API
  * returns with it (`valueTypes`); `fields`, the designer's catalogue, stands in where none came. A map places its groups by the dashboard's
  * `places`.
  */
 export function VisualBody({
   visual,
-  filters,
+  filters: dashboardFilters,
   fields = [],
   places = [],
 }: {
@@ -114,6 +114,9 @@ export function VisualBody({
   places?: DashboardPlace[] | undefined;
 }): ReactElement {
   const { t, language } = useI18n();
+  // A visual with filters of its own opens no records (11 Dec 2026): the lists filter by the dashboard's filters only, so they would hold more than
+  // the figure counts.
+  const filters = (visual.filters?.length ?? 0) > 0 ? undefined : dashboardFilters;
   const legendSide = useLegendSide();
   const lookups = useProjectLookups();
   const riskMatrix = useDesignRiskMatrix();

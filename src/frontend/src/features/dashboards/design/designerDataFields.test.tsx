@@ -390,6 +390,24 @@ describe('grouping and filters', () => {
     await addFilter(user, FIELD.FINANCIAL_CONDITION, 'RED');
     await previewed(api, { filters: [{ field: FIELD.FINANCIAL_CONDITION, values: ['RED'] }] });
   });
+
+  test('a visual of Portfolio figures takes filters too, and keeps them when it draws another figure (11 Dec 2026)', async () => {
+    const api = designerApi();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'BAR');
+    await previewed(api, { visualType: 'BAR', measures: ['PROJECTS'] });
+
+    await addFilter(user, FIELD.FINANCIAL_CONDITION, 'RED');
+    const filtered = [{ field: FIELD.FINANCIAL_CONDITION, values: ['RED'] }];
+    await previewed(api, { measures: ['PROJECTS'], filters: filtered });
+
+    await addVisual(user, 'COLUMN');
+    await previewed(api, { visualType: 'COLUMN' });
+    await addFilter(user, FIELD.FINANCIAL_CONDITION, 'RED');
+    await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
+    await previewed(api, { filters: filtered });
+  });
 });
 
 /** Adds a filter on a CODE field and ticks one of its values. */

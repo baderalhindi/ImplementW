@@ -294,6 +294,18 @@ export function filterFits(
   return field === undefined || field.grain === 'PROJECT' || grain === 'SNAPSHOT';
 }
 
+/**
+ * A visual's filters that still apply once it draws Portfolio figures (11 Dec 2026): those on projects; null when none is left. A figure counts
+ * projects, so a filter on a snapshot of their history no longer fits.
+ */
+export function figureFilters(
+  visual: Pick<Visual, 'filters'>,
+  fields: readonly FieldDescriptor[],
+): FieldFilter[] | null {
+  const kept = (visual.filters ?? []).filter((filter) => filterFits(filter, 'PROJECT', fields));
+  return kept.length === 0 ? null : kept;
+}
+
 /** The fields a visual's filter may test: the project fields of status, yes/no and date type, and over time the snapshot's statuses. */
 export function filterFieldsFor(
   grain: FieldGrain,

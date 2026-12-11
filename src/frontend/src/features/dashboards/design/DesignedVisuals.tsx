@@ -121,8 +121,9 @@ function VisualFrame({
   // projects it is worked out over (2 Dec 2026); any other field's value opens nothing: no list filters by it.
   const allRisks = whole !== undefined && countsEveryRisk(visual);
   const projectField = whole !== undefined && isWholeProjectField(visual);
+  // A visual with filters of its own opens nothing (11 Dec 2026): the lists filter by the dashboard's filters only.
   const href =
-    whole === undefined || visual.visualType === 'TABLE'
+    whole === undefined || visual.visualType === 'TABLE' || (visual.filters?.length ?? 0) > 0
       ? undefined
       : allRisks
         ? riskRegisterPath(filters)

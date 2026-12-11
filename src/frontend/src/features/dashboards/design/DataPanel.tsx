@@ -31,6 +31,7 @@ import {
   MAX_FILTER_VALUES,
   MAX_FILTERS,
   MAX_VALUES,
+  figureFilters,
   NO_FIELD_DATA,
   onAxes,
   sourceName,
@@ -134,8 +135,8 @@ export function DataPanel({
       onChange({
         ...visual,
         ...NO_FIELD_DATA,
-        // A map's filters apply to its figures too, so they stay.
-        ...(type === 'MAP' ? { filters: visual.filters ?? null } : {}),
+        // Filters apply to the Portfolio figures too (11 Dec 2026): those on projects stay.
+        filters: figureFilters(visual, catalogue),
         measures: [measure],
         groupBy:
           visual.groupField === undefined || visual.groupField === null
@@ -470,15 +471,8 @@ export function DataPanel({
     <>
       {sourceSelect}
       <div className="designer-field-wells">{wells.map(box)}</div>
-      {onFields || type === 'MAP' ? (
-        // A map filters its figures whatever they are (docs/architecture/dashboard-designer-map-visual.md).
-        <FiltersEditor visual={visual} catalogue={catalogue} onChange={onChange} />
-      ) : (
-        <div className="field">
-          <span className="field__label">{t('dashboards.designer.filtersLabel')}</span>
-          <p className="field__hint">{t('dashboards.designer.filtersFieldsOnly')}</p>
-        </div>
-      )}
+      {/* Every visual filters its projects, whether it draws fields or Portfolio figures (11 Dec 2026). */}
+      <FiltersEditor visual={visual} catalogue={catalogue} onChange={onChange} />
     </>
   );
 }

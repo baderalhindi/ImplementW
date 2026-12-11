@@ -498,7 +498,6 @@
     "statusFields": "Status fields",
     "filtersLabel": "Filters",
     "filtersHint": "Only projects with one of the ticked values are counted. Up to {count} filters.",
-    "filtersFieldsOnly": "Filters, and grouping by a status field, apply to values chosen from the data fields.",
     "addFilter": "+ Add filter",
     "removeFilter": "Remove the {field} filter",
     "filterNoValues": "There are no values to choose from.",

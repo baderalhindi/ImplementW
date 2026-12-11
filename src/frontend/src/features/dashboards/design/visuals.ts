@@ -28,6 +28,7 @@ import {
   fieldName,
   fieldParts,
   fieldValueText,
+  figureFilters,
   filterFits,
   firstGroupField,
   grainOf,
@@ -321,6 +322,7 @@ function withTypeOnProjects(
   return {
     ...visual,
     ...NO_FIELD_DATA,
+    filters: figureFilters(visual, fields),
     visualType: type,
     measures: measures.length > 0 ? measures : [allowed[0] ?? 'PROJECTS'],
     groupBy: groupings.includes(visual.groupBy) ? visual.groupBy : firstGrouping(type),
