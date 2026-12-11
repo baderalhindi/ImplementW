@@ -41,6 +41,7 @@ import { type DataWell, wellsOf } from './dataWells.ts';
 import { legendFieldsFor, legendOf, takesLegend, withLegend } from './legend.ts';
 import { FieldRow, RemoveButton } from './FieldList.tsx';
 import { groupBysOf, sourceOf, takesSource } from './recordSources.ts';
+import { withRatingLegend } from './riskFields.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { SourceSelect } from './SourceSelect.tsx';
 import {
@@ -726,7 +727,7 @@ function GroupBySelect({
                     groupField: null,
                     groupDateUnit: null,
                   }
-                : {
+                : withRatingLegend({
                     ...visual,
                     groupBy: 'NONE',
                     ...groupedBy(visual, chosen, catalogue),
@@ -737,9 +738,9 @@ function GroupBySelect({
                     ...(visual.visualType === 'HEATMAP' ? { labels: null } : {}),
                     // A chart grouped by its Legend's field loses the Legend (legend.ts).
                     ...(takesLegend(visual.visualType) && chosen === visual.columnField
-                      ? { columnField: null }
+                      ? { columnField: null, legendColors: null }
                       : {}),
-                  },
+                  }),
             );
           }}
         >

@@ -18,6 +18,7 @@ import {
   riskCountText,
   riskMissingText,
   riskRatingTone,
+  withRatingLegend,
 } from './riskFields.ts';
 
 // The Risks record source's pure parts (20 Nov 2026, docs/architecture/dashboard-designer-record-sources.md).
@@ -221,5 +222,41 @@ describe('a risk rating in colour (9 Dec 2026: high, medium and low are red, ora
     expect(riskRatingTone('MAJOR', matrix)).toBe('negative');
     expect(riskRatingTone('UNHEARD_OF', matrix)).toBe('neutral');
     expect(riskRatingTone('MINOR', null)).toBe('neutral');
+  });
+});
+
+describe('a risk chart split by rating (11 Dec 2026: any visual relating to risk is red, orange and green)', () => {
+  const byCategory: Visual = {
+    title: { ar: 'المخاطر حسب الفئة', en: 'Risks by category' },
+    visualType: 'BAR',
+    source: 'RISKS',
+    measures: [],
+    values: [RISK_COUNT],
+    groupBy: 'NONE',
+    groupField: 'RISK.CATEGORY',
+    columnField: null,
+    layoutColumn: 0,
+    layoutRow: 0,
+    layoutWidth: 6,
+    layoutHeight: 4,
+  };
+
+  test('a bar or column of the number of risks by another risk field takes the rating as its Legend', () => {
+    expect(withRatingLegend(byCategory).columnField).toBe('RISK.RATING');
+    expect(withRatingLegend({ ...byCategory, visualType: 'COLUMN' }).columnField).toBe(
+      'RISK.RATING',
+    );
+  });
+
+  test('a chart grouped by rating, with a Legend of its own, of another figure or of another type is left as it is', () => {
+    for (const visual of [
+      { ...byCategory, groupField: 'RISK.RATING' },
+      { ...byCategory, columnField: 'RISK.STATUS' },
+      { ...byCategory, values: [{ field: 'RISK.OPEN_ACTIONS', aggregation: 'SUM' as const }] },
+      { ...byCategory, visualType: 'DONUT' as const },
+      { ...byCategory, source: 'PROJECTS' as const },
+    ]) {
+      expect(withRatingLegend(visual)).toBe(visual);
+    }
   });
 });

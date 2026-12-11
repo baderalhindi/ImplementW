@@ -9,6 +9,7 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 import { TableContainer } from '@/shared/ui/Layout.tsx';
 import { SelectAllHeader, SelectRowCell } from '@/shared/ui/rowSelection.tsx';
 import { type SortDirection, SortHeader } from '@/shared/ui/SortHeader.tsx';
+import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { useRowSelection } from '@/shared/ui/useRowSelection.ts';
 
 import { type PortfolioFilters } from '../api/dashboardsApi.ts';
@@ -28,7 +29,7 @@ import {
   sortedRows,
   type TableSort,
 } from './tableColumns.ts';
-import { riskCellPath } from './riskFields.ts';
+import { riskCellPath, RISK_GROUP_FIELD, riskRatingTone } from './riskFields.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { drillPath, GROUP_BYS } from './visuals.ts';
 
@@ -143,8 +144,18 @@ export function ColumnTable({
       );
     }
     const href = row === null ? undefined : hrefOf(column, cell, row);
+    // A risk's rating as the Risk register shows it: High red, Medium orange, Low green (11 Dec 2026).
+    const rating =
+      column.kind === 'FIELD' &&
+      column.key === RISK_GROUP_FIELD &&
+      column.aggregation === 'NONE' &&
+      cell.key !== null
+        ? riskRatingTone(cell.key, riskMatrix)
+        : null;
     const content =
-      href === undefined ? (
+      rating !== null ? (
+        <StatusBadge label={words} tone={rating} />
+      ) : href === undefined ? (
         <span dir="auto">{words}</span>
       ) : (
         <Link

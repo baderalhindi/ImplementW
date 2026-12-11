@@ -11,6 +11,7 @@ import {
   type Visual,
   type VisualType,
 } from './designApi.ts';
+import { withLegend } from './legend.ts';
 
 // The Risks record source's fields (20 Nov 2026, docs/architecture/dashboard-designer-record-sources.md): their keys, the figures a visual
 // starts with on Risks, and how a risk's codes read, in the Risk feature's own words (its statuses) and the risk matrix in force (its ratings
@@ -134,6 +135,27 @@ export function riskRatingTone(code: string, matrix: RiskMatrix | null): StatusT
   }
   const share = ratings.length === 1 ? 1 : rank / (ratings.length - 1);
   return share < 1 / 3 ? 'positive' : share < 2 / 3 ? 'warning' : 'negative';
+}
+
+/**
+ * A bar or column chart of the number of risks grouped by another risk field (category, status, owner…) with no Legend of its own: split by
+ * rating, so each bar shows its High, Medium and Low risks in red, orange and green (the user, 11 Dec 2026: "any visual relating to risk").
+ * Any other visual unchanged; the designer can still change or clear the Legend.
+ */
+export function withRatingLegend(visual: Visual): Visual {
+  const [only, ...others] = visual.values ?? [];
+  const groupField = visual.groupField ?? null;
+  return visual.source === 'RISKS' &&
+    (visual.visualType === 'BAR' || visual.visualType === 'COLUMN') &&
+    groupField !== null &&
+    groupField !== RISK_GROUP_FIELD &&
+    isRiskField(groupField) &&
+    (visual.columnField ?? null) === null &&
+    only !== undefined &&
+    isRiskCount(only) &&
+    others.length === 0
+    ? withLegend(visual, RISK_GROUP_FIELD)
+    : visual;
 }
 
 /** The risk fields whose value is the current assessment's: none when the risk is not assessed. */
