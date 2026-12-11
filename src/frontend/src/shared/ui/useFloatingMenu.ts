@@ -7,7 +7,7 @@ import { type RefObject, useLayoutEffect } from 'react';
 export function useFloatingMenu(
   active: boolean,
   buttonRef: RefObject<HTMLButtonElement | null>,
-  menuRef: RefObject<HTMLElement | null>,
+  menuRef: RefObject<HTMLUListElement | null>,
   setOpen: (open: boolean) => void,
 ): void {
   useLayoutEffect(() => {
@@ -37,17 +37,11 @@ export function useFloatingMenu(
     const close = (): void => {
       setOpen(false);
     };
-    // A long menu scrolls within itself without closing.
-    const closeUnlessWithin = (event: Event): void => {
-      if (!(event.target instanceof Node && menu.contains(event.target))) {
-        setOpen(false);
-      }
-    };
     window.addEventListener('resize', close);
-    window.addEventListener('scroll', closeUnlessWithin, true);
+    window.addEventListener('scroll', close, true);
     return () => {
       window.removeEventListener('resize', close);
-      window.removeEventListener('scroll', closeUnlessWithin, true);
+      window.removeEventListener('scroll', close, true);
       menu.removeAttribute('style');
     };
   }, [active, buttonRef, menuRef, setOpen]);

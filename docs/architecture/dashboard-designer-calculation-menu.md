@@ -35,9 +35,7 @@ Each chosen value is a chip: its name, the calculation in force in muted text, a
   entries, the one in force ticked and focused; arrow keys move, Escape closes. The menu is fixed to the window under the chip
   (`[data-menu-anchor]`, `shared/ui/useFloatingMenu.ts`) so the side pane does not clip it. A Portfolio figure has no ⌄: it has no
   calculation.
-- A box of one value (a bar's, a donut's Values, a map's Figure) shows the chip too, and its ⌄ (named "Calculation or another value for
-  {field}", or "Choose another value for {figure}" for a Portfolio figure) lists the calculations under "Calculation", then the values that
-  may take its place, the Portfolio figures and each source's fields under their headings, the one in force ticked: another value is chosen
-  in one step (user, 11 Dec 2026). The menu scrolls within itself when long. The × also shows the box's picker in the chip's place: picking
-  a value replaces the old one, leaving the picker without picking brings the chip back unchanged.
+- A box of one value (a bar's, a donut's Values, a map's Figure) shows the chip too. A visual always draws a value, so its × ("Remove {field}
+  and choose another value") shows the box's picker in the chip's place, focused; picking a value replaces the old one, leaving the picker
+  without picking brings the chip back unchanged.
 - A table's Columns use the same chip menu for their calculation.

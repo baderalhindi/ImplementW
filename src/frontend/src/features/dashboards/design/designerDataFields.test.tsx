@@ -10,13 +10,7 @@ import { sessionFor } from '@/test/identityAccessFixtures.ts';
 import { type MockApi, mockApi, problem } from '@/test/mockApi.ts';
 import { AGGREGATIONS_OF, designFieldsFixture, FIELD } from '@/test/portfolioInsightFixtures.ts';
 import { withProjectLookups } from '@/test/projectFixtures.ts';
-import {
-  calculationButtons,
-  calculationsOf,
-  chooseCalculation,
-  chooseValue,
-  valuesOf,
-} from '@/test/calculationMenu.ts';
+import { calculationButtons, calculationsOf, chooseCalculation } from '@/test/calculationMenu.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
 import {
@@ -1066,8 +1060,8 @@ describe('chart axes (19 Nov 2026, axes contract)', () => {
 });
 
 describe('the data boxes (8 Dec 2026, Power BI field wells)', () => {
-  test('a donut names its grouping Legend and its figure Values, a chip whose ⌄ chooses the calculation or another value', async () => {
-    const api = designerApi();
+  test('a donut names its grouping Legend and its figure Values, one select showing the figure it draws', async () => {
+    designerApi();
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
     await addVisual(user, 'DONUT');
@@ -1078,34 +1072,14 @@ describe('the data boxes (8 Dec 2026, Power BI field wells)', () => {
     const valuesBox = within(settings()).getByRole('group', {
       name: en('dashboards.designer.wellValues'),
     });
-    // One value: its chip, no "Add data fields here" (11 Dec 2026). A figure has no calculation; its ⌄ offers the values to put in its place.
+    // One value: its chip, no "Add data fields here" (11 Dec 2026); a figure has no calculation to choose. Its × brings the picker.
     expect(chosenNames()).toEqual([en('dashboards.designer.measure.PROJECTS')]);
-    const [menu] = calculationButtons(valuesBox);
-    expect(await calculationsOf(user, present(menu))).toEqual([]);
-    expect(await valuesOf(user, present(menu))).toContain(`field:${FIELD.ACTUAL_EXPENDITURE}`);
-    await chooseValue(user, present(menu), 'measure:VALUE_SAR');
+    expect(calculationButtons(valuesBox)).toEqual([]);
+    expect(valuesBox.contains(await openValuePicker(user))).toBe(true);
+    await user.selectOptions(valuePicker(), 'measure:VALUE_SAR');
     await waitFor(() => {
       expect(chosenNames()).toEqual([en('dashboards.designer.measure.VALUE_SAR')]);
     });
-    // A field in its place: the same ⌄ lists its calculations above the values, and another field is chosen in one step.
-    await chooseValue(
-      user,
-      present(calculationButtons(valuesBox)[0]),
-      `field:${FIELD.ACTUAL_EXPENDITURE}`,
-    );
-    await previewed(api, { values: [{ field: FIELD.ACTUAL_EXPENDITURE, aggregation: 'COUNT' }] });
-    expect(await calculationsOf(user, present(calculationButtons(valuesBox)[0]))).toEqual([
-      'COUNT',
-      'SUM',
-    ]);
-    await chooseValue(
-      user,
-      present(calculationButtons(valuesBox)[0]),
-      `field:${FIELD.APPROVED_BUDGET}`,
-    );
-    await previewed(api, { values: [{ field: FIELD.APPROVED_BUDGET, aggregation: 'COUNT' }] });
-    // The × still brings the picker.
-    expect(valuesBox.contains(await openValuePicker(user))).toBe(true);
     expect(
       within(settings()).queryByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
     ).toBeNull();
