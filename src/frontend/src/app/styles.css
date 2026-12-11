@@ -10844,8 +10844,20 @@ tr[data-flagged='true'] {
   }
 }
 
-/* A card or gauge keeps its coverage line until it is too short for it beside its figure. */
-@container visual (max-block-size: 7.5rem) or (max-inline-size: 11rem) {
+/*
+ * A card or gauge keeps its coverage line ("1 of 177 projects have a value") at any width, as the dashboard and the designer's narrower canvas
+ * both show it (11 Dec 2026): a narrow one writes it smaller and wraps it; only one too short for it beside its figure gives it up.
+ */
+@container visual (max-inline-size: 11rem) {
+  .visual-card .insights__coverage,
+  .visual-gauge .insights__coverage {
+    font-size: 0.75rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+}
+
+@container visual (max-block-size: 7.5rem) {
   .visual-card .insights__coverage,
   .visual-gauge .insights__coverage {
     display: none;
