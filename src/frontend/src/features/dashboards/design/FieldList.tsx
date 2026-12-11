@@ -104,38 +104,44 @@ export function RemoveButton({
   );
 }
 
-/** One calculation a chip's menu offers. */
+/** One choice a chip's menu offers: a calculation, or a value to put in the chip's place. */
 export interface CalculationOption<T extends string> {
   value: T;
   label: string;
 }
 
+/** A part of a chip's menu under its own heading (or none): its choices, the one in force, and what picking one does. */
+export interface ChipMenuSection {
+  /** `calculation`, or a value part (`figures`, a source's code). */
+  key: string;
+  heading: string | null;
+  options: readonly CalculationOption<string>[];
+  chosen: string | null;
+  onChoose: (value: string) => void;
+}
+
 /**
- * A chosen value's calculation as Power BI's (11 Dec 2026): a ⌄ on the value's chip opens the calculations its field and the visual take (Sum, Average,
- * Count (distinct) and the like), the one in force ticked. The menu is fixed to the window under the chip (`[data-menu-anchor]`) so the pane does not
- * clip it; arrow keys move between the calculations, Escape closes it.
+ * The ⌄ on a value's chip, as Power BI's field wells (11 Dec 2026): a menu of the calculations the value's field and the visual take, the one in force
+ * ticked; in a box of one value, also the values to put in its place, each under its source. The menu is fixed to the window under the chip
+ * (`[data-menu-anchor]`) so the pane does not clip it, and scrolls when long; arrow keys move, Escape closes it.
  */
-export function CalculationMenu<T extends string>({
+export function ChipMenu({
   label,
-  chosen,
-  options,
-  onChoose,
+  sections,
 }: {
   /** The button's name, e.g. "Calculation of Budget". */
   label: string;
-  chosen: T;
-  options: readonly CalculationOption<T>[];
-  onChoose: (value: T) => void;
+  sections: readonly ChipMenuSection[];
 }): ReactElement {
   const { open, setOpen, containerRef, buttonRef, menuId } = usePopover();
-  const menuRef = useRef<HTMLUListElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   useFloatingMenu(open, buttonRef, menuRef, setOpen);
   useEffect(() => {
     if (open) {
       menuRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
     }
   }, [open]);
-  const moveFocus = (event: KeyboardEvent<HTMLUListElement>) => {
+  const moveFocus = (event: KeyboardEvent<HTMLDivElement>) => {
     const items = [
       ...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? []),
     ];
@@ -165,7 +171,7 @@ export function CalculationMenu<T extends string>({
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
-      <ul
+      <div
         ref={menuRef}
         className="popover__menu calculation-menu__list"
         id={menuId}
@@ -174,30 +180,74 @@ export function CalculationMenu<T extends string>({
         hidden={!open}
         onKeyDown={moveFocus}
       >
-        {options.map((option) => (
-          <li key={option.value} role="none">
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={option.value === chosen}
-              data-value={option.value}
-              className="popover__option calculation-menu__option"
-              onClick={() => {
-                setOpen(false);
-                buttonRef.current?.focus();
-                if (option.value !== chosen) {
-                  onChoose(option.value);
-                }
-              }}
-            >
-              <span className="calculation-menu__tick" aria-hidden="true">
-                {option.value === chosen ? '✓' : ''}
-              </span>
-              {option.label}
-            </button>
-          </li>
+        {sections.map((section) => (
+          <div
+            key={section.key}
+            role="group"
+            aria-label={section.heading ?? undefined}
+            className="calculation-menu__section"
+            data-section={section.key}
+          >
+            {section.heading !== null && (
+              <div className="calculation-menu__heading" aria-hidden="true">
+                {section.heading}
+              </div>
+            )}
+            {section.options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={option.value === section.chosen}
+                data-value={option.value}
+                className="popover__option calculation-menu__option"
+                onClick={() => {
+                  setOpen(false);
+                  buttonRef.current?.focus();
+                  if (option.value !== section.chosen) {
+                    section.onChoose(option.value);
+                  }
+                }}
+              >
+                <span className="calculation-menu__tick" aria-hidden="true">
+                  {option.value === section.chosen ? '✓' : ''}
+                </span>
+                {option.label}
+              </button>
+            ))}
+          </div>
         ))}
-      </ul>
+      </div>
     </div>
+  );
+}
+
+/** A chip's menu of its calculations only: a value in a box of several, or a table column. */
+export function CalculationMenu<T extends string>({
+  label,
+  chosen,
+  options,
+  onChoose,
+}: {
+  label: string;
+  chosen: T;
+  options: readonly CalculationOption<T>[];
+  onChoose: (value: T) => void;
+}): ReactElement {
+  return (
+    <ChipMenu
+      label={label}
+      sections={[
+        {
+          key: 'calculation',
+          heading: null,
+          options,
+          chosen,
+          onChoose: (value) => {
+            onChoose(value as T);
+          },
+        },
+      ]}
+    />
   );
 }

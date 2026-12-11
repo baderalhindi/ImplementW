@@ -39,7 +39,13 @@ import {
 import { ColumnsWell } from './ColumnsWell.tsx';
 import { type DataWell, wellsOf } from './dataWells.ts';
 import { legendFieldsFor, legendOf, takesLegend, withLegend } from './legend.ts';
-import { CalculationMenu, FieldRow, RemoveButton } from './FieldList.tsx';
+import {
+  CalculationMenu,
+  ChipMenu,
+  type ChipMenuSection,
+  FieldRow,
+  RemoveButton,
+} from './FieldList.tsx';
 import { groupBysOf, sourceOf, takesSource } from './recordSources.ts';
 import { withRatingLegend } from './riskFields.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
@@ -52,6 +58,10 @@ import {
   measuresFor,
   withValues,
 } from './visuals.ts';
+
+/** A values picker's option values: a Portfolio figure's or a field's, by its key. */
+const MEASURE = 'measure:';
+const FIELD = 'field:';
 
 /** What the one-line note says was replaced: the figures, the fields, or the values of the other grain (now, or over time). */
 type Replaced = 'figures' | 'fields' | 'byHistory' | 'byCurrent';
@@ -206,6 +216,22 @@ export function DataPanel({
     });
   };
   // A field value's calculation (11 Dec 2026): the ⌄ on its chip lists what its field and this visual take, as Power BI's.
+  const calculationSection = (value: FieldValue, index: number): ChipMenuSection => {
+    const field = descriptor(value.field);
+    const allowed = field === undefined ? [value.aggregation] : aggregationsFor(field, type);
+    return {
+      key: 'calculation',
+      heading: t('dashboards.designer.calculationHeading'),
+      options: allowed.map((aggregation) => ({
+        value: aggregation,
+        label: t(`dashboards.designer.aggregation.${aggregation}`),
+      })),
+      chosen: value.aggregation,
+      onChoose: (aggregation) => {
+        setAggregation(index, aggregation as FieldAggregation);
+      },
+    };
+  };
   const calculation = (value: FieldValue, index: number) => {
     const field = descriptor(value.field);
     const allowed = field === undefined ? [value.aggregation] : aggregationsFor(field, type);
@@ -238,7 +264,46 @@ export function DataPanel({
       )}
     </>
   );
-  // A box of one value shows it as a chip; its × opens the picker to put another in its place (a visual always draws a value).
+  // A box of one value's ⌄ (11 Dec 2026): its field's calculations, then the values to put in its place, each under its source, so another is
+  // chosen in one step.
+  const replacements = (chosen: string): ChipMenuSection[] => [
+    ...(figures.length === 0
+      ? []
+      : [
+          {
+            key: 'figures',
+            heading: t('dashboards.designer.portfolioFigures'),
+            options: figures.map((measure) => {
+              const hint = measureHint(measure, t);
+              const name = t(`dashboards.designer.measure.${measure}`);
+              return {
+                value: `${MEASURE}${measure}`,
+                label: hint === null ? name : `${name} · ${hint}`,
+              };
+            }),
+            chosen,
+            onChoose: (option: string) => {
+              pickMeasure(option.slice(MEASURE.length) as Measure, true);
+            },
+          },
+        ]),
+    ...sources.map((one) => ({
+      key: one.code,
+      heading: one.overTime ? `${one.name} · ${t('dashboards.designer.overTime')}` : one.name,
+      options: one.fields.map((field) => ({
+        value: `${FIELD}${field.key}`,
+        label: fieldName(field.key, language),
+      })),
+      chosen,
+      onChoose: (option: string) => {
+        const field = one.fields.find((candidate) => `${FIELD}${candidate.key}` === option);
+        if (field !== undefined) {
+          pickField(field, true);
+        }
+      },
+    })),
+  ];
+  // A box of one value shows it as a chip; its ⌄ chooses its calculation or another value, its × opens the picker (a visual always draws a value).
   const singleChip = (label: string) => {
     const value = onFields ? values[0] : undefined;
     const measure = onFields ? undefined : visual.measures[0];
@@ -252,7 +317,20 @@ export function DataPanel({
       <ul className="designer-data__chosen" aria-label={label}>
         <li className="designer-data__value" data-menu-anchor="">
           {chipName(name, value?.aggregation ?? null)}
-          {value !== undefined && calculation(value, 0)}
+          <ChipMenu
+            label={t(
+              value === undefined
+                ? 'dashboards.designer.anotherValueMenu'
+                : 'dashboards.designer.valueMenu',
+              { field: name },
+            )}
+            sections={[
+              ...(value === undefined ? [] : [calculationSection(value, 0)]),
+              ...replacements(
+                value !== undefined ? `${FIELD}${value.field}` : `${MEASURE}${measure ?? ''}`,
+              ),
+            ]}
+          />
           <RemoveButton
             label={t('dashboards.designer.replaceValue', { field: name })}
             disabled={false}
@@ -637,8 +715,6 @@ function ValuePicker({
   onField: (field: FieldDescriptor) => void;
 }): ReactElement {
   const { t, language } = useI18n();
-  const MEASURE = 'measure:';
-  const FIELD = 'field:';
   const offeredValues = [
     ...figures.map((measure) => `${MEASURE}${measure}`),
     ...sources.flatMap((one) => one.fields.map((field) => `${FIELD}${field.key}`)),
