@@ -40020,6 +40020,12 @@
                 "$ref": "#/components/schemas/PortfolioLegendPosition"
               }
             ]
+          },
+          "showCoverage": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -40281,6 +40287,12 @@
               {
                 "$ref": "#/components/schemas/PortfolioLegendPosition"
               }
+            ]
+          },
+          "showCoverage": {
+            "type": [
+              "null",
+              "boolean"
             ]
           }
         },

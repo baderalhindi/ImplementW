@@ -172,7 +172,8 @@ public sealed record PortfolioHeatmapLabels(IReadOnlyList<PortfolioHeatmapLabel>
 /// names none: it is on its container's page. A <see cref="PortfolioVisualType.Pie"/> or <see cref="PortfolioVisualType.Donut"/>, and a
 /// <see cref="PortfolioSection.DashboardWidget"/> section whose widget draws a donut, draws its legend unless <paramref name="ShowLegend"/> is false
 /// (1 Dec 2026); it is kept on no other visual. Those, and a column, bar or line chart, put their legend at <paramref name="LegendPosition"/> (9 Dec 2026);
-/// null is Auto.
+/// null is Auto. A <see cref="PortfolioVisualType.Card"/> or <see cref="PortfolioVisualType.Gauge"/> writes its coverage note under its figure ("1 of 177 projects
+/// have a value") unless <paramref name="ShowCoverage"/> is false (11 Dec 2026); it is kept on no other visual.
 /// </summary>
 public sealed record PortfolioVisualInput(
     BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
@@ -180,7 +181,8 @@ public sealed record PortfolioVisualInput(
     IReadOnlyList<PortfolioFieldFilter>? Filters = null, PortfolioDateUnit? GroupDateUnit = null, PortfolioAxes? Axes = null, string? WidgetCode = null,
     IReadOnlyList<PortfolioVisualInput>? Children = null, IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null,
     bool? ShowTotals = null, PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
-    PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null);
+    PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null,
+    bool? ShowCoverage = null);
 
 /// <summary>
 /// One page of a design (the 1 Dec 2026 pages): the names its designer gave it in Arabic and English (2 Dec 2026), trimmed, or null for an unnamed page,
@@ -229,6 +231,7 @@ public sealed record PortfolioVisualGroup(
 /// other visual. A visual of risks echoes its <c>Source</c> (null for a visual of projects, however it was sent). A top-level visual carries its
 /// <c>Page</c>, from 1 (the 1 Dec 2026 pages); a child carries null, being on its container's page. A pie or donut whose legend is off echoes
 /// <c>ShowLegend</c> false; null otherwise, and on any other visual. A visual that keeps a legend position echoes its <c>LegendPosition</c> (null for Auto).
+/// A card or gauge whose coverage note is off echoes <c>ShowCoverage</c> false; null otherwise, and on any other visual.
 public sealed record PortfolioVisualResult(
     BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
     decimal LayoutHeight, IReadOnlyList<PortfolioVisualGroup>? Groups, PortfolioSection? Section = null, IReadOnlyList<PortfolioFieldValue>? Values = null,
@@ -236,7 +239,8 @@ public sealed record PortfolioVisualResult(
     PortfolioDateUnit? GroupDateUnit = null, PortfolioAxes? Axes = null, string? WidgetCode = null, IReadOnlyList<PortfolioVisualResult>? Children = null,
     IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null, bool? ShowTotals = null, PortfolioTableResult? Table = null,
     PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
-    PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null);
+    PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null,
+    bool? ShowCoverage = null);
 
 /// <summary>
 /// The Portfolio dashboard's design with its figures. <see cref="IsStandard"/> is true while nobody has saved a design. <see cref="Pages"/> lists the design's
@@ -1280,7 +1284,8 @@ internal sealed partial class PortfolioDesignService(
         : new PortfolioVisualResult(
             v.Title, v.VisualType, v.Measures, v.GroupBy, Shortest(v.LayoutColumn), Shortest(v.LayoutRow), Shortest(v.LayoutWidth), Shortest(v.LayoutHeight),
             groupsOf(v), null, v.Values, v.GroupField, v.Filters, ValueTypesOf(v, types), v.GroupDateUnit, v.Axes, Map: MapOptionsOf(v), Source: SourceOf(v),
-            ColumnField: v.ColumnField, Labels: HeatmapLabelsOf(v), ShowLegend: ShowLegendOf(v), LegendPosition: LegendPositionOf(v));
+            ColumnField: v.ColumnField, Labels: HeatmapLabelsOf(v), ShowLegend: ShowLegendOf(v), LegendPosition: LegendPositionOf(v),
+            ShowCoverage: ShowCoverageOf(v));
 
     /// <summary>A heatmap's names as stored and echoed: trimmed, null when it names none; null on any other visual.</summary>
     internal static PortfolioHeatmapLabels? HeatmapLabelsOf(PortfolioVisualInput v) =>
@@ -1299,6 +1304,10 @@ internal sealed partial class PortfolioDesignService(
         (v.VisualType is PortfolioVisualType.Pie or PortfolioVisualType.Donut || v.Section == PortfolioSection.DashboardWidget) && v.ShowLegend == false
             ? false
             : null;
+
+    /// <summary>A coverage switch as stored and echoed: false when it is off on a card or gauge; null when it is on (the default), and on any other visual.</summary>
+    internal static bool? ShowCoverageOf(PortfolioVisualInput v) =>
+        v.Section is null && v.VisualType is PortfolioVisualType.Card or PortfolioVisualType.Gauge && v.ShowCoverage == false ? false : null;
 
     /// <summary>
     /// A legend position as stored and echoed: as sent on a visual that draws a legend (a pie, a donut or a widget section whose legend is on, and a column,
@@ -1631,7 +1640,8 @@ internal sealed partial class PortfolioDesignService(
             v.Axes is { } axes ? JsonSerializer.Deserialize<PortfolioAxes>(axes, StoredJson) : null, v.WidgetCode, HiddenColumns: v.HiddenColumns,
             Columns: data?.Columns, ShowTotals: data?.ShowTotals,
             Text: v.TextBox is { } text ? JsonSerializer.Deserialize<PortfolioTextBox>(text, StoredJson) : null, Map: data?.Map, Source: data?.Source,
-            ColumnField: data?.ColumnField, Labels: data?.Labels, ShowLegend: data?.ShowLegend, LegendPosition: data?.LegendPosition);
+            ColumnField: data?.ColumnField, Labels: data?.Labels, ShowLegend: data?.ShowLegend, LegendPosition: data?.LegendPosition,
+            ShowCoverage: data?.ShowCoverage);
     }
 
     /// <summary>A table section's hidden columns as saved and echoed: null when it hides none (an empty list or null), so a design reads back as it was drawn.</summary>
@@ -1639,7 +1649,7 @@ internal sealed partial class PortfolioDesignService(
 
     /// <summary>
     /// What <c>data_fields</c> holds for a visual that names any data field, for every map (its options), for a pie or donut whose legend is off and for a
-    /// visual whose legend has a set position; null for
+    /// visual whose legend has a set position or whose coverage note is off; null for
     /// one that names none (fixed measures, a section, a container).
     /// </summary>
     internal static string? DataFieldsOf(PortfolioVisualInput v) =>
@@ -1648,11 +1658,12 @@ internal sealed partial class PortfolioDesignService(
             || v.VisualType == PortfolioVisualType.Map
             || ShowLegendOf(v) is not null
             || LegendPositionOf(v) is not null
+            || ShowCoverageOf(v) is not null
             ? JsonSerializer.Serialize(
                 new PortfolioVisualDataFields(
                     v.Values, v.GroupField, v.Filters, v.GroupDateUnit, IsColumnTable(v) ? v.Columns : null, IsColumnTable(v) ? v.ShowTotals : null, MapOptionsOf(v),
                     SourceOf(v), v.VisualType == PortfolioVisualType.Heatmap || LegendTypes.Contains(v.VisualType) ? v.ColumnField : null, HeatmapLabelsOf(v),
-                    ShowLegendOf(v), LegendPositionOf(v)),
+                    ShowLegendOf(v), LegendPositionOf(v), ShowCoverageOf(v)),
                 StoredJson)
             : null;
 
@@ -1741,7 +1752,8 @@ internal sealed partial class PortfolioDesignService(
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ColumnField = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioHeatmapLabels? Labels = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowLegend = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioLegendPosition? LegendPosition = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioLegendPosition? LegendPosition = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowCoverage = null);
 
     /// <summary>A row a visual of fields calculates over: a project, or one published snapshot of it; <see cref="Cell"/> reads a field key's revealed value.</summary>
     private sealed record FieldRow(PortfolioProjectRow Project, Func<string, string?> Cell);

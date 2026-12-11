@@ -412,6 +412,7 @@ export function normalized<T extends Visual>(visual: T): T {
     showTotals: _showTotals,
     showLegend: _showLegend,
     legendPosition: _legendPosition,
+    showCoverage: _showCoverage,
     text,
     map,
     ...rest
@@ -472,7 +473,17 @@ export function normalized<T extends Visual>(visual: T): T {
       : {}),
     // Only where a legend is drawn, and only when it is not Auto (keptLegendPosition): a design saved before reads back equal.
     ...(keptLegendPosition(visual) === null ? {} : { legendPosition: keptLegendPosition(visual) }),
+    // Only on a card or gauge, and only when its coverage note is off: a design saved before reads back equal.
+    ...(takesCoverage(visual) && visual.showCoverage === false ? { showCoverage: false } : {}),
   } as T;
+}
+
+/** Whether a visual writes a coverage note under its figure that its settings can turn off: a card or a gauge (11 Dec 2026). */
+export function takesCoverage(visual: Pick<Visual, 'visualType' | 'section'>): boolean {
+  return (
+    (visual.visualType === 'CARD' || visual.visualType === 'GAUGE') &&
+    (visual.section === undefined || visual.section === null)
+  );
 }
 
 /** The most filters a visual takes, and the most values one filter tests (contract rule 5). */

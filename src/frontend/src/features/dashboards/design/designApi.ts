@@ -347,6 +347,11 @@ export interface Visual {
    * absent or null for Auto (legendPosition.ts).
    */
   legendPosition?: LegendPosition | null | undefined;
+  /**
+   * Whether a CARD or GAUGE writes its coverage note under its figure, such as "1 of 177 projects have a value" (11 Dec 2026): false when it is
+   * off; absent or null when it is on, and on any other visual.
+   */
+  showCoverage?: boolean | null | undefined;
   /** A TEXT visual's words; absent or null on any other visual. */
   text?: TextBox | null | undefined;
   /** A MAP visual's options; absent or null on any other visual, and on a map that shows both. */

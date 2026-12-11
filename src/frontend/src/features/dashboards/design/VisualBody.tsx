@@ -148,6 +148,8 @@ export function VisualBody({
 
   const fieldValues = visual.values ?? [];
   const onFields = fieldValues.length > 0;
+  // A card's or gauge's notes under its figure, such as "1 of 177 projects have a value", unless its settings turn them off (11 Dec 2026).
+  const noted = visual.showCoverage !== false;
   const groupField = visual.groupField ?? null;
   const figureSeries: Series[] = onFields
     ? fieldValues.map((value, index) => {
@@ -316,10 +318,10 @@ export function VisualBody({
               href={second.drill(null)}
             />
           )}
-          {first.percent && (
+          {noted && first.percent && (
             <span className="insights__coverage">{t('dashboards.insights.simpleAverage')}</span>
           )}
-          {onFields ? (
+          {!noted ? null : onFields ? (
             <FieldCoverage
               count={whole.measured}
               of={whole.projects}
@@ -345,7 +347,7 @@ export function VisualBody({
             rings={[{ key: first.key, value, color: 'var(--chart-category-1)' }]}
             lead={first.format(value)}
           />
-          {onFields ? (
+          {!noted ? null : onFields ? (
             <FieldCoverage count={groups[0]?.measured ?? 0} of={groups[0]?.projects ?? 0} />
           ) : (
             <Coverage

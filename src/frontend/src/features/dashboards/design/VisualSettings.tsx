@@ -27,7 +27,7 @@ import {
   heatmapLabel,
   withHeatmapLabel,
 } from './heatmap.ts';
-import { fieldName } from './fields.ts';
+import { fieldName, takesCoverage } from './fields.ts';
 import { legendOf } from './legend.ts';
 import { LEGEND_POSITIONS } from './legendPosition.ts';
 import { mapOptionsOf } from './mapVisual.ts';
@@ -514,6 +514,24 @@ export function VisualSettings({
             <HeatmapNames visual={visual} fields={fields.data ?? []} onChange={onChange} />
           )}
           {takesAxes(visual.visualType) && <AxesFormat visual={visual} onChange={onChange} />}
+          {takesCoverage(visual) && (
+            <div className="field">
+              <label className="field__checkbox">
+                <input
+                  type="checkbox"
+                  checked={visual.showCoverage !== false}
+                  aria-describedby={`${id}-coverage`}
+                  onChange={(event) => {
+                    onChange({ ...visual, showCoverage: event.target.checked ? null : false });
+                  }}
+                />
+                {t('dashboards.designer.showCoverage')}
+              </label>
+              <p id={`${id}-coverage`} className="field__hint">
+                {t('dashboards.designer.showCoverageHint')}
+              </p>
+            </div>
+          )}
         </>
       )}
       <div className="designer__size">

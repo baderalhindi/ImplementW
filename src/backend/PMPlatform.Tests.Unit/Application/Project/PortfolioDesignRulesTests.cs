@@ -2073,6 +2073,23 @@ public sealed class PortfolioDesignRulesTests
         Assert.Null(PortfolioDesignService.ResultOf(table, _ => [], types).ShowLegend);
     }
 
+    /// <summary>A card's or gauge's coverage note (11 Dec 2026): off is stored and echoed as false; on (the default) stores nothing; no other visual keeps it.</summary>
+    [Fact]
+    public void ACoverageNoteSwitchIsKeptOnlyOffOnACardOrGauge()
+    {
+        IReadOnlyDictionary<string, PortfolioFieldType> types = new Dictionary<string, PortfolioFieldType>(StringComparer.Ordinal);
+        PortfolioVisualInput card = Visual(PortfolioVisualType.Card, PortfolioGroupBy.None) with { ShowCoverage = false };
+
+        Assert.False(JsonNode.Parse(PortfolioDesignService.DataFieldsOf(card)!)!["showCoverage"]!.GetValue<bool>());
+        Assert.False(PortfolioDesignService.ResultOf(card, _ => [], types).ShowCoverage);
+        Assert.False(PortfolioDesignService.ResultOf(Visual(PortfolioVisualType.Gauge, PortfolioGroupBy.None) with { ShowCoverage = false }, _ => [], types).ShowCoverage);
+
+        Assert.Null(PortfolioDesignService.DataFieldsOf(card with { ShowCoverage = true }));
+        Assert.Null(PortfolioDesignService.ResultOf(card with { ShowCoverage = true }, _ => [], types).ShowCoverage);
+        Assert.Null(PortfolioDesignService.ResultOf(Visual(PortfolioVisualType.Column) with { ShowCoverage = false }, _ => [], types).ShowCoverage);
+        Assert.Null(PortfolioDesignService.DataFieldsOf(Visual(PortfolioVisualType.Column) with { ShowCoverage = false }));
+    }
+
     /// <summary>
     /// A legend's position (9 Dec 2026): stored and echoed on a visual that draws a legend (a donut whose legend is on, a widget section, a column, bar or
     /// line chart); dropped on a donut whose legend is off and on any other visual; Auto (null) stores nothing.

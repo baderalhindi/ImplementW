@@ -751,6 +751,8 @@
     "showTotals": "إظهار الإجمالي",
     "legend": "وسيلة الإيضاح",
     "showLegend": "إظهار وسيلة الإيضاح",
+    "showCoverage": "إظهار الملاحظة أسفل الرقم",
+    "showCoverageHint": "مثل «1 من 177 مشروعًا لها قيمة». تبقى القيمة الثانية أسفل الرقم إن وُجدت.",
     "legendPosition": "الموضع",
     "legendPositionAuto": "تلقائي",
     "legendPositionTOP": "أعلى",

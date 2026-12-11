@@ -751,6 +751,8 @@
     "showTotals": "Show totals",
     "legend": "Legend",
     "showLegend": "Show the legend",
+    "showCoverage": "Show the note under the figure",
+    "showCoverageHint": "Such as “1 of 177 projects have a value”. A second value under the figure stays.",
     "legendPosition": "Position",
     "legendPositionAuto": "Auto",
     "legendPositionTOP": "Top",
