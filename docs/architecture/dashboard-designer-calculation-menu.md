@@ -33,7 +33,7 @@ Each chosen value is a chip: its name, the calculation in force in muted text, a
 
 - The ⌄ (`CalculationMenu`, `design/FieldList.tsx`) is named "Calculation of {field}" and opens a menu (`role="menu"`) of `menuitemradio`
   entries, the one in force ticked and focused; arrow keys move, Escape closes. The menu is fixed to the window under the chip
-  (`[data-menu-anchor]`, `shared/ui/useFloatingMenu.ts`) so the side pane does not clip it. A Portfolio figure has no ⌄: it has no
+  (`[data-menu-anchor]`, `shared/ui/useFloatingMenu.ts`) so the side pane does not clip it. A Portfolio figure in a box of several has no ⌄: it has no
   calculation.
 - A box of one value (a bar's, a donut's Values, a map's Figure) shows the chip too, and its ⌄ (named "Calculation or another value for
   {field}", or "Choose another value for {figure}" for a Portfolio figure) lists the calculations under "Calculation", then the values that
