@@ -1,8 +1,9 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 
 import { translate } from '@/shared/i18n/i18n.ts';
-import { dashboardView, withDashboards } from '@/test/dashboardFixtures.ts';
+import { catalogueFor, dashboardView, withDashboards } from '@/test/dashboardFixtures.ts';
 import { sessionFor } from '@/test/identityAccessFixtures.ts';
 import { mockApi } from '@/test/mockApi.ts';
 import { designFieldsFixture } from '@/test/portfolioInsightFixtures.ts';
@@ -45,14 +46,21 @@ const withProjects = (projects: number): VisualResult => ({
 });
 
 /** The designer over a design read with `read`, its preview answered by `preview`. */
-function openDesigner(read: VisualResult, preview: { status: number; body?: unknown } | 'figures') {
+function openDesigner(
+  read: VisualResult | VisualResult[],
+  preview: { status: number; body?: unknown } | 'figures',
+  role = 'R02',
+) {
   const mock = mockApi();
   withProjectLookups(mock);
-  withDashboards(mock, { views: { PORTFOLIO: dashboardView('PORTFOLIO') } });
+  withDashboards(mock, {
+    catalogue: catalogueFor([role]),
+    views: { PORTFOLIO: dashboardView('PORTFOLIO') },
+  });
   const design: DesignView = {
     isStandard: false,
     updatedAt: '2026-12-12T09:00:00Z',
-    visuals: [read],
+    visuals: Array.isArray(read) ? read : [read],
   };
   mock
     .on('GET', /^\/portfolio-insights\/design$/, { body: design })
@@ -67,7 +75,8 @@ function openDesigner(read: VisualResult, preview: { status: number; body?: unkn
           }
         : preview,
     );
-  renderApp({ path: '/dashboards/design', session: sessionFor(['R02']) });
+  renderApp({ path: '/dashboards/design', session: sessionFor([role]) });
+  return mock;
 }
 
 const region = () => screen.findByRole('region', { name: 'Registered' });
@@ -109,5 +118,27 @@ describe('a visual’s figures in the designer', () => {
       await within(await region()).findByText(en('dashboards.designer.withheld')),
     ).toBeTruthy();
     expect(within(await region()).queryByText(en('dashboards.noData'))).toBeNull();
+  });
+
+  test('one’s own design leaves out what the role does not show, the card beside it taking its room, and saving keeps it out', async () => {
+    const hidden = { ...CARD, title: { ar: 'Hidden', en: 'Hidden' }, children: null, groups: null };
+    const shown = { ...withProjects(4), layoutColumn: 4 };
+    const mock = openDesigner([hidden, shown], 'figures', 'R06');
+
+    await region();
+    expect(screen.queryByRole('region', { name: 'Hidden' })).toBeNull();
+
+    // Save is offered once something changed: a card added from the gallery.
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Card/ }));
+    await user.click(screen.getByRole('button', { name: en('dashboards.designer.saveOwn') }));
+    const saved = mock.requestsTo('PUT', /^\/portfolio-insights\/design\/mine$/).at(-1)
+      ?.body as DesignInput;
+    const titles = saved.visuals.map((visual) => visual.title.en);
+    expect(titles).not.toContain('Hidden');
+    expect(saved.visuals.find((visual) => visual.title.en === 'Registered')).toMatchObject({
+      layoutColumn: 0,
+      layoutWidth: 8,
+    });
   });
 });

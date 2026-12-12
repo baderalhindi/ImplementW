@@ -74,7 +74,7 @@ import {
   type TextIssue,
   withoutRefusedText,
 } from './textBox.ts';
-import { isWithheld } from './withheld.ts';
+import { isWithheld, shownOnPage } from './withheld.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
 import { VisualBody } from './VisualBody.tsx';
 import { edgeScroller } from './edgeScroll.ts';
@@ -236,6 +236,16 @@ function figuresBasis(visual: Visual): string {
   });
 }
 
+/** A design's visuals the caller's role shows, page by page, laid out as their dashboard lays them out (`shownOnPage`). */
+function shownToCaller(visuals: VisualResult[]): VisualResult[] {
+  const shown = (visual: VisualResult) =>
+    isTextBox(visual) ||
+    (visual.section !== undefined && visual.section !== null) ||
+    !isWithheld(visual);
+  const pages = [...new Set(visuals.map(pageOf))];
+  return pages.flatMap((page) => shownOnPage(onPage(visuals, page), shown));
+}
+
 /** Each visual's figures by its key, a container's children's too: the API answers a design in the order it was sent. */
 function figuresByKey(drafts: Draft[], results: VisualResult[]): ReadonlyMap<string, VisualResult> {
   return new Map(
@@ -301,7 +311,8 @@ export function DashboardDesignerPage(): ReactElement {
   };
   const [isStandard, setIsStandard] = useState(true);
   // A design per user (2 Dec 2026): who may only design for themselves saves their own, and may go back to the shared one.
-  const own = useDesignMode() === 'own';
+  const designMode = useDesignMode();
+  const own = designMode === 'own';
   const [isPersonal, setIsPersonal] = useState(false);
   /** The "Use the shared design" confirmation, while it is asked. */
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -372,20 +383,26 @@ export function DashboardDesignerPage(): ReactElement {
   };
 
   /** Puts a loaded design in the designer, each visual where it was placed, on its page. */
-  const adopt = useCallback((loaded: DesignView) => {
-    // Keyed in the order read, so each key takes its own figures, then in reading order, page by page.
-    const read = loaded.visuals.map((visual) => keyed(withoutFigures(visual)));
-    const drafts = nestedReadingOrder(read)
-      .map((draft) => ({ ...draft, page: pageOf(draft) }))
-      .sort((a, b) => pageOf(a) - pageOf(b));
-    const readPages = pagesOf(loaded);
-    setDesign(drafts);
-    setSaved(plain(drafts));
-    setPages(readPages);
-    setSavedPages(readPages);
-    setPage((shown) => Math.min(shown, readPages.length));
-    setFigures(figuresByKey(read, loaded.visuals));
-  }, []);
+  const adopt = useCallback(
+    (design: DesignView) => {
+      // One's own design leaves out what the caller's role does not show (12 Dec 2026, "remove anything that is hidden for your role"), laid
+      // out as their dashboard lays it out; the shared design keeps every visual, as everyone else sees it.
+      const loaded = own ? { ...design, visuals: shownToCaller(design.visuals) } : design;
+      // Keyed in the order read, so each key takes its own figures, then in reading order, page by page.
+      const read = loaded.visuals.map((visual) => keyed(withoutFigures(visual)));
+      const drafts = nestedReadingOrder(read)
+        .map((draft) => ({ ...draft, page: pageOf(draft) }))
+        .sort((a, b) => pageOf(a) - pageOf(b));
+      const readPages = pagesOf(loaded);
+      setDesign(drafts);
+      setSaved(plain(drafts));
+      setPages(readPages);
+      setSavedPages(readPages);
+      setPage((shown) => Math.min(shown, readPages.length));
+      setFigures(figuresByKey(read, loaded.visuals));
+    },
+    [own],
+  );
 
   const load = useCallback(() => {
     designApi.get({}).then(
@@ -402,7 +419,12 @@ export function DashboardDesignerPage(): ReactElement {
     );
   }, [adopt, setSelectedKey]);
 
-  useEffect(load, [load]);
+  // Read once the design mode is known: one's own design is read without what the caller's role does not show.
+  useEffect(() => {
+    if (designMode !== undefined) {
+      load();
+    }
+  }, [designMode, load]);
 
   // The figures follow the design: a short while after the last change, the API calculates the design as it stands, unsaved.
   // A text box whose words would be refused is left out (it has no figures), so the rest is still calculated.
