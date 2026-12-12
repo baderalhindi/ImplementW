@@ -960,6 +960,19 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
             Assert.Contains("CLOSED", Field(fields, "RISK.STATUS")["values"]!.AsArray().Select(v => v!.GetValue<string>()));
         }
 
+        // The sources whose codes have an underscore are read too (12 Dec 2026: the enum binding refused them); an unknown one is a 400.
+        foreach ((string source, string dateField) in new[] { ("UPDATE_REQUESTS", "UPDATE_REQUEST.ISSUED_DATE"), ("FOLLOW_UP", "FOLLOW_UP.NEXT_ACTION_DUE_DATE") })
+        {
+            using HttpResponseMessage sourceResponse = await client.GetAsync($"{Design}/fields?source={source}", manager);
+            Assert.Equal(HttpStatusCode.OK, sourceResponse.StatusCode);
+            Assert.Equal("DATE", Field((await sourceResponse.ReadObjectAsync())["fields"]!.AsArray(), dateField)["type"]!.GetValue<string>());
+        }
+
+        using (HttpResponseMessage unknown = await client.GetAsync($"{Design}/fields?source=UpdateRequests", manager))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        }
+
         object[] count = [new { field = "RISK.RISK", aggregation = "COUNT" }];
         object design = DesignOf(
             Visual("Number of risks", "CARD", 0, 0, 3, 2, values: count, source: "RISKS"),

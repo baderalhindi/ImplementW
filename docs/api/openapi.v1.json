@@ -12235,14 +12235,14 @@
         "tags": [
           "Project"
         ],
-        "summary": "The data catalogue a visual may draw, group by and filter on (the 18 Nov 2026 data fields): every project-grain field of the projection register of\na type a visual calculates with, and the aggregations its type allows. A value is still read under its own projection's permission. With\n`source=RISKS` (the 20 Nov 2026 record sources), the risk fields instead, each read under `RISK_VIEW`. The designer's: the Portfolio Manager's\n(`DASHBOARD_DESIGN`) or anyone's the Portfolio dashboard is offered to, for their own design (2 Dec 2026).",
+        "summary": "The data catalogue a visual may draw, group by and filter on (the 18 Nov 2026 data fields): every project-grain field of the projection register of\na type a visual calculates with, and the aggregations its type allows. A value is still read under its own projection's permission. With\n`source=RISKS` (the 20 Nov 2026 record sources), the risk fields instead, each read under `RISK_VIEW`. The designer's: the Portfolio Manager's\n(`DASHBOARD_DESIGN`) or anyone's the Portfolio dashboard is offered to, for their own design (2 Dec 2026). `source` is read as R-19 writes\nit (`UPDATE_REQUESTS`, `FOLLOW_UP`): the framework's enum binding takes only the C# names, so it refused those two (12 Dec 2026).",
         "operationId": "Project_GetPortfolioDesignFields",
         "parameters": [
           {
             "name": "source",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/PortfolioRecordSource"
+              "type": "string"
             }
           }
         ],
