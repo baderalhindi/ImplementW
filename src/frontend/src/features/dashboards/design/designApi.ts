@@ -436,13 +436,18 @@ interface ApiView extends Omit<DesignView, 'visuals'> {
   visuals: ApiVisual[];
 }
 
-/** A visual as the API takes it: no title when both languages are empty. */
-function withoutBlankTitle(visual: Visual): unknown {
+/**
+ * A visual as the API takes it: no title when both languages are empty, and no filter with nothing ticked, which the designer keeps on screen
+ * (12 Dec 2026) but which filters nothing, while the API would let no row through it.
+ */
+function asApiVisual(visual: Visual): unknown {
   const blank = visual.title.ar.trim() === '' && visual.title.en.trim() === '';
+  const filters = visual.filters?.filter((filter) => filter.values.length > 0);
   return {
     ...visual,
     title: blank ? null : visual.title,
-    ...(visual.children == null ? {} : { children: visual.children.map(withoutBlankTitle) }),
+    ...(filters === undefined ? {} : { filters: filters.length === 0 ? null : filters }),
+    ...(visual.children == null ? {} : { children: visual.children.map(asApiVisual) }),
   };
 }
 
@@ -473,7 +478,7 @@ export const designApi = {
       (
         await apiRequest<ApiView>('/portfolio-insights/design/preview', {
           method: 'POST',
-          body: { ...design, visuals: design.visuals.map(withoutBlankTitle) },
+          body: { ...design, visuals: design.visuals.map(asApiVisual) },
           signal,
         })
       ).data,
@@ -484,7 +489,7 @@ export const designApi = {
       (
         await apiRequest<ApiView>('/portfolio-insights/design', {
           method: 'PUT',
-          body: { ...design, visuals: design.visuals.map(withoutBlankTitle) },
+          body: { ...design, visuals: design.visuals.map(asApiVisual) },
         })
       ).data,
     ),
@@ -494,7 +499,7 @@ export const designApi = {
       (
         await apiRequest<ApiView>('/portfolio-insights/design/mine', {
           method: 'PUT',
-          body: { ...design, visuals: design.visuals.map(withoutBlankTitle) },
+          body: { ...design, visuals: design.visuals.map(asApiVisual) },
         })
       ).data,
     ),

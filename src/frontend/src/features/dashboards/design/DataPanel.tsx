@@ -863,9 +863,7 @@ function FiltersEditor({
           chosen={filter.values}
           options={filterOptions(filter.field, catalogue, lookups, language, t, riskMatrix)}
           onChange={(chosen) => {
-            change(
-              withFilter(filters, at, chosen.length === 0 ? null : { ...filter, values: chosen }),
-            );
+            change(withFilter(filters, at, { ...filter, values: chosen }));
           }}
           onRemove={() => {
             change(withFilter(filters, at, null));
@@ -930,7 +928,7 @@ function FiltersEditor({
   );
 }
 
-/** One filter: its subject, the values to tick (up to twenty), and its removal; unticking the last value removes it too. */
+/** One filter: its subject, the values to tick (up to twenty), and its removal by its ×; with nothing ticked it stays and filters nothing (12 Dec 2026). */
 function FilterValues({
   field,
   chosen,

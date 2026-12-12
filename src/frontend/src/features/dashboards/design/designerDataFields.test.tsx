@@ -391,6 +391,33 @@ describe('grouping and filters', () => {
     await previewed(api, { filters: [{ field: FIELD.FINANCIAL_CONDITION, values: ['RED'] }] });
   });
 
+  test('unticking a filter’s last value keeps the filter, which then filters nothing (12 Dec 2026)', async () => {
+    const api = designerApi();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'BAR');
+    await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
+    await addFilter(user, FIELD.FINANCIAL_CONDITION, 'RED');
+    await previewed(api, { filters: [{ field: FIELD.FINANCIAL_CONDITION, values: ['RED'] }] });
+
+    const word = labelOfValue(
+      descriptor(FIELD.FINANCIAL_CONDITION).projectionCode,
+      'RED',
+      null,
+      'en',
+      en,
+    ).text;
+    const red = within(settings()).getByRole<HTMLInputElement>('checkbox', {
+      name: new RegExp(`^${escaped(word)}$`),
+    });
+    await user.click(red);
+    await previewed(api, { filters: null });
+    expect(red.isConnected && !red.checked).toBe(true);
+
+    await user.click(red);
+    await previewed(api, { filters: [{ field: FIELD.FINANCIAL_CONDITION, values: ['RED'] }] });
+  });
+
   test('a visual of Portfolio figures takes filters too, and keeps them when it draws another figure (11 Dec 2026)', async () => {
     const api = designerApi();
     const user = userEvent.setup();
