@@ -545,7 +545,12 @@ export function VisualSettings({
       )}
       <div className="form__actions">
         {!isSection && !isContainer && (
-          <button type="button" className="button" onClick={onDuplicate}>
+          <button
+            type="button"
+            className="button"
+            aria-keyshortcuts="Control+D Meta+D"
+            onClick={onDuplicate}
+          >
             {t('dashboards.designer.duplicate')}
           </button>
         )}

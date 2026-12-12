@@ -473,9 +473,59 @@ export function DashboardDesignerPage(): ReactElement {
     event.preventDefault();
     removeVisuals(selectedKeys);
   });
+  /** A copy of each visual on the dashboard, at the first place free after the copies before it; the copies become the selection. */
+  const duplicate = (sources: readonly Draft[]) => {
+    const copies: Draft[] = [];
+    for (const { key: _key, children: _children, ...copy } of sources) {
+      const free = freePlace([...visuals, ...copies], copy.layoutWidth, copy.layoutHeight);
+      if (free === null || visualCount(design) + copies.length >= MAX_VISUALS) {
+        setPlaceProblem(t('dashboards.designer.noRoom'));
+        return;
+      }
+      copies.push(
+        keyed({ ...copy, section: null, layoutColumn: free.column, layoutRow: free.row }),
+      );
+    }
+    setNotice(null);
+    setPlaceProblem(null);
+    setVisuals((all) => [...all, ...copies]);
+    setSelectedKeys(copies.map((copy) => copy.key));
+  };
+
+  // Ctrl+D (⌘D on a Mac) duplicates the visuals selected, by the key's place so an Arabic layout works the same (12 Dec 2026).
+  const duplicateSelection = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (
+      event.code !== 'KeyD' ||
+      !(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      event.shiftKey ||
+      event.defaultPrevented ||
+      selectedKeys.length === 0 ||
+      (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable ||
+          event.target.closest('input, textarea, select, dialog, [role="dialog"]') !== null))
+    ) {
+      return;
+    }
+    event.preventDefault();
+    const sources = selectedKeys.flatMap((key) => {
+      const path = pathWhere(visuals, (visual) => visual.key === key);
+      const visual = path === null ? undefined : visualAt(visuals, path);
+      // As the Duplicate button: a section or a container is not copied.
+      return visual === undefined ||
+        visual.visualType === 'SECTION' ||
+        visual.visualType === 'CONTAINER'
+        ? []
+        : [visual];
+    });
+    if (sources.length > 0) {
+      duplicate(sources);
+    }
+  });
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       deleteSelection(event);
+      duplicateSelection(event);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
@@ -633,17 +683,6 @@ export function DashboardDesignerPage(): ReactElement {
     relayout((all) => withoutVisuals(all, keys, keepVisuals));
     setRemovingKeys([]);
     setSelectedKey(null);
-  };
-
-  /** A copy of the visual on the dashboard at the first free place. */
-  const duplicate = (source: Draft) => {
-    const { key: _key, children: _children, ...copy } = source;
-    const free = freePlace(visuals, source.layoutWidth, source.layoutHeight);
-    append(
-      free === null
-        ? null
-        : { ...copy, section: null, layoutColumn: free.column, layoutRow: free.row },
-    );
   };
 
   /** The size of one grid step, read from the drawn canvas (styles.css sets its gap and row height): a column's width and a row's height, each with its gap. */
@@ -1608,7 +1647,7 @@ export function DashboardDesignerPage(): ReactElement {
                         : undefined
                     }
                     onDuplicate={() => {
-                      duplicate(current);
+                      duplicate([current]);
                     }}
                     onRemove={() => {
                       removeVisuals([current.key]);
