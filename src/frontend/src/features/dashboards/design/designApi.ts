@@ -153,8 +153,11 @@ export type FieldType =
   | 'TEXT'
   | 'ITEM';
 
-/** What a visual counts (20 Nov 2026, record sources): one row per project (the default), or one per risk. */
-export type RecordSource = 'PROJECTS' | 'RISKS';
+/**
+ * What a visual counts (20 Nov 2026, record sources): one row per project (the default), one per risk, one per update request issued to an
+ * external entity, or one per project to follow up (12 Dec 2026).
+ */
+export type RecordSource = 'PROJECTS' | 'RISKS' | 'UPDATE_REQUESTS' | 'FOLLOW_UP';
 
 /**
  * A field value's calculation; COUNT_TRUE and SHARE_TRUE are a yes/no field's (the projects whose value is yes, and their share in %); COUNT_DISTINCT
@@ -352,6 +355,8 @@ export interface Visual {
    * off; absent or null when it is on, and on any other visual.
    */
   showCoverage?: boolean | null | undefined;
+  /** How many rows a column table shows, its first ones (12 Dec 2026, as Power BI's Top N): 1 to 500; absent or null shows them all. */
+  rowLimit?: number | null | undefined;
   /** A TEXT visual's words; absent or null on any other visual. */
   text?: TextBox | null | undefined;
   /** A MAP visual's options; absent or null on any other visual, and on a map that shows both. */

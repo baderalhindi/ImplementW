@@ -41,6 +41,7 @@ import { ColumnsWell } from './ColumnsWell.tsx';
 import { type DataWell, wellsOf } from './dataWells.ts';
 import { legendFieldsFor, legendOf, takesLegend, withLegend } from './legend.ts';
 import { CalculationMenu, FieldRow, RemoveButton } from './FieldList.tsx';
+import { isRecordsSource } from './recordFields.ts';
 import { groupBysOf, sourceOf, takesSource } from './recordSources.ts';
 import { withRatingLegend } from './riskFields.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
@@ -843,13 +844,14 @@ function FiltersEditor({
     onChange({ ...visual, filters: next.length === 0 ? null : next });
   };
 
+  const records = sourceOf(visual);
   return (
     <fieldset className="field field--group designer-data" aria-describedby={`${id}-hint`}>
       <legend className="field__label">{t('dashboards.designer.filtersLabel')}</legend>
       <p id={`${id}-hint`} className="field__hint">
         {t(
-          sourceOf(visual) === 'RISKS'
-            ? 'dashboards.designer.filtersHintRisks'
+          isRecordsSource(records)
+            ? `dashboards.designer.filtersHintRecords.${records}`
             : 'dashboards.designer.filtersHint',
           { count: MAX_FILTERS },
         )}

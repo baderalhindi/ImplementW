@@ -555,7 +555,9 @@
       "SUSPENSION_OPEN_REQUESTS": "طلبات التعليق",
       "PROJECT_PROJECT_PROFILE": "سجل المشروع",
       "PROGRESS_PUBLISHED_PROGRESS_HISTORY": "سجل التقدم المنشور",
-      "RISK": "المخاطر"
+      "RISK": "المخاطر",
+      "UPDATE_REQUEST": "طلبات التحديث",
+      "FOLLOW_UP": "المشاريع التي تحتاج متابعة"
     },
     "field": {
       "CHANGE_REQUEST_CHANGE_POSITION": {
@@ -670,6 +672,27 @@
         "MATERIALISED": "تحقق الخطر",
         "OPEN_ACTIONS": "إجراءات المعالجة المفتوحة",
         "REOPENED": "مرات إعادة الفتح"
+      },
+      "UPDATE_REQUEST": {
+        "REQUEST": "عدد الطلبات",
+        "ENTITY": "الجهة",
+        "PROJECT": "المشروع",
+        "STATUS": "حالة الطلب",
+        "ISSUED_DATE": "تاريخ الإصدار",
+        "DUE_DATE": "تاريخ الاستحقاق",
+        "SUBMITTED": "مقدَّم",
+        "ACCEPTED": "مقبول (مُنجز)",
+        "OVERDUE": "متأخر"
+      },
+      "FOLLOW_UP": {
+        "FOLLOW_UP": "عدد المشاريع التي تحتاج متابعة",
+        "PROJECT": "المشروع",
+        "PORTFOLIO": "المحفظة",
+        "REASON": "السبب",
+        "CURRENT_OBSTACLE": "المعوق",
+        "NEXT_ACTION": "الإجراء التالي",
+        "NEXT_ACTION_OWNER": "مسؤول الإجراء",
+        "NEXT_ACTION_DUE_DATE": "موعد الإجراء التالي"
       }
     },
     "filterField": "التصفية حسب",
@@ -699,6 +722,23 @@
           "HIGH": "مرتفع",
           "VERY_HIGH": "مرتفع جدًا",
           "CRITICAL": "حرج"
+        }
+      },
+      "UPDATE_REQUEST": {
+        "STATUS": {
+          "ISSUED": "صادر",
+          "IN_PROGRESS": "الرد قيد الإعداد",
+          "RESPONDED": "الرد لدى الهيئة",
+          "CLOSED": "مغلق"
+        }
+      },
+      "FOLLOW_UP": {
+        "REASON": {
+          "STALLED": "متعثر",
+          "SUSPENDED": "موقوف",
+          "LATE": "متأخر",
+          "ACTION_OVERDUE": "إجراء متأخر عن موعده",
+          "OPEN_OBSTACLE": "معوق قائم"
         }
       }
     },
@@ -839,9 +879,11 @@
     "textInvalidCharacter": "احذف علامة الجدولة أو أي حرف تحكم آخر: لا يُحتفظ إلا بفواصل الأسطر.",
     "source": {
       "label": "المصدر",
-      "hint": "ما يعدّه العنصر المرئي: صف لكل مشروع، أو صف لكل خطر.",
+      "hint": "ما يعدّه العنصر: صف لكل مشروع، أو خطر، أو طلب تحديث، أو مشروع يحتاج متابعة.",
       "PROJECTS": "المشاريع",
-      "RISKS": "المخاطر"
+      "RISKS": "المخاطر",
+      "UPDATE_REQUESTS": "طلبات التحديث",
+      "FOLLOW_UP": "المشاريع التي تحتاج متابعة"
     },
     "replacedBySource": "استُبدلت الأرقام بالأرقام الأولى للمصدر الجديد: يعدّ العنصر المرئي سجلات مصدر واحد.",
     "itemFields": "العناصر والأشخاص",
@@ -858,6 +900,34 @@
     "heatmapColumnNames": "أسماء الأعمدة: {field}",
     "heatmapNamesNone": "لا يسرد هذا الحقل قيمًا لتسميتها.",
     "heatmapNameAr": "الاسم العربي لـ {field} {value}",
-    "heatmapNameEn": "الاسم الإنجليزي لـ {field} {value}"
+    "heatmapNameEn": "الاسم الإنجليزي لـ {field} {value}",
+    "recordCount": {
+      "RISKS": "عدد المخاطر",
+      "UPDATE_REQUESTS": "عدد الطلبات",
+      "FOLLOW_UP": "عدد المشاريع التي تحتاج متابعة"
+    },
+    "recordGroupHint": {
+      "RISKS": "{count} من المخاطر",
+      "UPDATE_REQUESTS": "{count} من الطلبات",
+      "FOLLOW_UP": "{count} من المشاريع"
+    },
+    "recordFieldCoverage": {
+      "RISKS": "{count} من {total} من المخاطر لها قيمة",
+      "UPDATE_REQUESTS": "{count} من {total} من الطلبات لها قيمة",
+      "FOLLOW_UP": "{count} من {total} من المشاريع لها قيمة"
+    },
+    "filtersHintRecords": {
+      "RISKS": "تُحتسب المخاطر التي تحمل إحدى القيم المحددة فقط (قيمها أو قيم مشروعها). حتى {count} عوامل تصفية.",
+      "UPDATE_REQUESTS": "تُعدّ فقط الطلبات التي لها إحدى القيم المحددة (قيمتها أو قيمة مشروعها). حتى {count} من عوامل التصفية.",
+      "FOLLOW_UP": "تُعدّ فقط المشاريع التي تحتاج متابعة ولها إحدى القيم المحددة. حتى {count} من عوامل التصفية."
+    },
+    "datePeriod": {
+      "THIS_MONTH": "هذا الشهر",
+      "LAST_THREE_MONTHS": "آخر 3 أشهر",
+      "THIS_YEAR": "هذا العام"
+    },
+    "rowLimit": "عرض الصفوف الأولى فقط",
+    "rowLimitCount": "عدد الصفوف",
+    "rowLimitHint": "من 1 إلى {count}. ترتيب الصفوف حسب أول عمود يجمعها، ثم الذي يليه."
   }
 }

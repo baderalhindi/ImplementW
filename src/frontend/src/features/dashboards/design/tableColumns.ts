@@ -28,13 +28,12 @@ import {
   NO_FIELD_DATA,
 } from './fields.ts';
 import {
-  isRiskCount,
-  isRiskField,
-  RISK_PROJECT_DIMENSIONS,
-  RISK_TABLE_COLUMNS,
-  riskCountText,
-  riskMissingText,
-} from './riskFields.ts';
+  isRecordCount,
+  isRecordsSource,
+  recordCountText,
+  recordTableColumns,
+} from './recordFields.ts';
+import { isRiskField, RISK_PROJECT_DIMENSIONS, riskMissingText } from './riskFields.ts';
 
 // A Power BI-style table (20 Nov 2026, docs/architecture/dashboard-designer-power-table.md): columns, each a project attribute, a data field or a
 // portfolio figure; the columns left as "Don't summarize" group the rows, the others are calculated within each row. The API calculates every
@@ -91,19 +90,19 @@ export const NEW_TABLE_COLUMNS: readonly TableColumn[] = [
   { kind: 'MEASURE', key: 'PROJECTS', aggregation: null },
 ];
 
-/** The Project details a table on `source` offers: a risk's project attributes (its project's title is the Project risk field). */
+/** The Project details a table on `source` offers: a record's project attributes (its project's title is the source's Project field). */
 export function tableDimensionsFor(source: RecordSource): readonly TableDimension[] {
-  return source === 'RISKS' ? RISK_PROJECT_DIMENSIONS : TABLE_DIMENSIONS;
+  return isRecordsSource(source) ? RISK_PROJECT_DIMENSIONS : TABLE_DIMENSIONS;
 }
 
-/** The Portfolio figures a table on `source` offers: none on Risks, whose figures are the risk fields' calculations. */
+/** The Portfolio figures a table on `source` offers: none on a record source, whose figures are its fields' calculations. */
 export function tableMeasuresFor(source: RecordSource): readonly TableMeasure[] {
-  return source === 'RISKS' ? [] : TABLE_MEASURES;
+  return isRecordsSource(source) ? [] : TABLE_MEASURES;
 }
 
 /** The columns a table on `source` starts with. */
 export function firstColumnsFor(source: RecordSource): readonly TableColumn[] {
-  return source === 'RISKS' ? RISK_TABLE_COLUMNS : NEW_TABLE_COLUMNS;
+  return isRecordsSource(source) ? recordTableColumns(source) : NEW_TABLE_COLUMNS;
 }
 
 const DIMENSION_AGGREGATIONS: readonly TableAggregation[] = ['NONE', 'COUNT', 'COUNT_DISTINCT'];
@@ -201,9 +200,9 @@ export function columnName(column: Pick<TableColumn, 'kind' | 'key'>, language: 
 export function columnHeading(column: TableColumn, language: Language): string {
   if (
     column.kind === 'FIELD' &&
-    isRiskCount({ field: column.key, aggregation: column.aggregation })
+    isRecordCount({ field: column.key, aggregation: column.aggregation })
   ) {
-    return riskCountText(language);
+    return recordCountText(column.key, language);
   }
   const name = columnName(column, language);
   return column.aggregation === null || column.aggregation === 'NONE'
@@ -330,7 +329,7 @@ export function withoutColumns(visual: Visual): Visual {
   if (visual.columns === undefined || visual.columns === null) {
     return visual;
   }
-  const { columns, showTotals: _showTotals, ...rest } = visual;
+  const { columns, showTotals: _showTotals, rowLimit: _rowLimit, ...rest } = visual;
   const grouping = columns.find(
     (column) =>
       column.aggregation === 'NONE' && (column.kind === 'FIELD' || GROUPINGS.includes(column.key)),

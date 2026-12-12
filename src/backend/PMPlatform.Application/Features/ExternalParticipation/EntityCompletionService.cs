@@ -77,8 +77,11 @@ internal static class EntityCompletionRule
         return rows.Count == 0 ? null : Math.Round(rows.Average(r => r.CompletionPercent), Places, MidpointRounding.AwayFromZero);
     }
 
-    private static bool IsAccepted(RequestCompletionFacts r) =>
-        r.LatestContribution is ExternalContributionStatus.AcceptedPendingApplication or ExternalContributionStatus.Applied or ExternalContributionStatus.ApplicationFailed;
+    private static bool IsAccepted(RequestCompletionFacts r) => IsAccepted(r.LatestContribution);
+
+    /// <summary>A request is completed when AHDA accepted its latest contribution: accepted and waiting to be applied, applied, or failed to apply.</summary>
+    internal static bool IsAccepted(ExternalContributionStatus? latestContribution) =>
+        latestContribution is ExternalContributionStatus.AcceptedPendingApplication or ExternalContributionStatus.Applied or ExternalContributionStatus.ApplicationFailed;
 
     private static decimal Percent(int part, int whole) => Math.Round(part * 100m / whole, Places, MidpointRounding.AwayFromZero);
 }

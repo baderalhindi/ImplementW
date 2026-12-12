@@ -7,8 +7,8 @@ namespace PMPlatform.Application.Features.Project.Insights;
 /// <summary>
 /// Every visual is a normal visual (9 Dec 2026, docs/architecture/dashboard-designer-normal-visuals.md): a design's fixed sections and governed widgets are
 /// read as the normal visuals that draw the same figures from the designer's own catalogue — a donut, a column chart, a column table, a map, a container of
-/// cards — at the same place, size, page and titles, so the designer edits them as any other. A section with no equivalent in the catalogue (the top projects
-/// to follow up, update completion by entity) is kept as it is.
+/// cards — at the same place, size, page and titles, so the designer edits them as any other. Since 12 Dec 2026 every section has one: the top projects to
+/// follow up read the projects-to-follow-up source, update completion by entity the update requests source (dashboard-designer-update-requests.md).
 /// </summary>
 internal sealed partial class PortfolioDesignService
 {
@@ -229,14 +229,96 @@ internal sealed partial class PortfolioDesignService
             PortfolioSection.ProjectLocations => [at with { VisualType = PortfolioVisualType.Map, Measures = [PortfolioMeasure.Projects], GroupBy = PortfolioGroupBy.City }],
             PortfolioSection.DashboardWidget => Widgets.FirstOrDefault(w => w.Code == visual.WidgetCode).Visual is { } widget ? [Legend(widget.Draw(at), visual)] : null,
             PortfolioSection.DashboardWidgets => WidgetGrid(at),
-            // No field of the catalogue holds a project's follow-up reason and next action, or the update requests an entity answered.
-            PortfolioSection.TopFollowUp or PortfolioSection.EntityCompletion or PortfolioSection.EntityCompletionTable => null,
+            PortfolioSection.TopFollowUp => [TopFollowUp(at, visual.HiddenColumns)],
+            PortfolioSection.EntityCompletion => [EntityCompletionGauge(at)],
+            PortfolioSection.EntityCompletionTable => [EntityCompletionTable(at, visual.HiddenColumns)],
             // Drawn above: the box and table sections.
             PortfolioSection.PortfolioTable or PortfolioSection.InitiativeTable or PortfolioSection.SectorTable or PortfolioSection.StatusTable
                 or PortfolioSection.CurrentStageTable or PortfolioSection.OnPlanCounts or PortfolioSection.FollowUpReasons => null,
             _ => null,
         };
     }
+
+    /// <summary>The period the entity completion section opened on (it chose This month first), as a date filter on the request's issue date.</summary>
+    private static readonly PortfolioFieldFilter IssuedThisMonth = new(PortfolioUpdateRequestFields.IssuedDate, ["THIS_MONTH"]);
+
+    /// <summary>
+    /// The entity completion donut as a gauge of the share of this month's update requests that AHDA accepted. The section showed the simple average of each
+    /// entity's rate; the gauge shows the share of all requests, which weighs an entity by its requests.
+    /// </summary>
+    private static PortfolioVisualInput EntityCompletionGauge(PortfolioVisualInput at) => at with
+    {
+        VisualType = PortfolioVisualType.Gauge,
+        Source = PortfolioRecordSource.UpdateRequests,
+        Values = [new PortfolioFieldValue(PortfolioUpdateRequestFields.Accepted, PortfolioFieldAggregation.ShareTrue)],
+        Filters = [IssuedThisMonth],
+    };
+
+    /// <summary>
+    /// The entity completion table as a column table of this month's update requests by entity: issued, submitted, accepted, overdue and the accepted share
+    /// (the completion rate), less the columns it hid.
+    /// </summary>
+    private static PortfolioVisualInput EntityCompletionTable(PortfolioVisualInput at, IReadOnlyList<string>? hiddenColumns)
+    {
+        HashSet<string> hidden = new(hiddenColumns ?? [], StringComparer.Ordinal);
+        (string Code, PortfolioTableColumn Column)[] figures =
+        [
+            ("ISSUED", Field(PortfolioUpdateRequestFields.Request, PortfolioTableAggregation.Count)),
+            ("SUBMITTED", Field(PortfolioUpdateRequestFields.Submitted, PortfolioTableAggregation.CountTrue)),
+            ("ACCEPTED", Field(PortfolioUpdateRequestFields.Accepted, PortfolioTableAggregation.CountTrue)),
+            ("OVERDUE", Field(PortfolioUpdateRequestFields.Overdue, PortfolioTableAggregation.CountTrue)),
+            ("PERCENT", Field(PortfolioUpdateRequestFields.Accepted, PortfolioTableAggregation.ShareTrue)),
+        ];
+        List<PortfolioTableColumn> shown = [.. figures.Where(f => !hidden.Contains(f.Code)).Select(f => f.Column)];
+        return at with
+        {
+            VisualType = PortfolioVisualType.Table,
+            Source = PortfolioRecordSource.UpdateRequests,
+            Columns =
+            [
+                Field(PortfolioUpdateRequestFields.Entity, PortfolioTableAggregation.None),
+                .. shown.Count == 0 ? [figures[0].Column] : shown,
+            ],
+            ShowTotals = true,
+            Filters = [IssuedThisMonth],
+        };
+    }
+
+    /// <summary>The top 10 projects to follow up's rows, as the section listed them.</summary>
+    private const int TopFollowUpRows = 10;
+
+    /// <summary>
+    /// The top 10 projects to follow up as a column table of the projects-to-follow-up source, limited to 10 rows: the reason first and the next action's due
+    /// date second, as the rows run (the most urgent reason first, the soonest due first, none last), then the project, its portfolio, the obstacle and the next
+    /// action, less the columns it hid (the project is always kept: a row is one project).
+    /// </summary>
+    private static PortfolioVisualInput TopFollowUp(PortfolioVisualInput at, IReadOnlyList<string>? hiddenColumns)
+    {
+        HashSet<string> hidden = new(hiddenColumns ?? [], StringComparer.Ordinal);
+        (string Code, string Field)[] shown =
+        [
+            ("REASON", PortfolioFollowUpFields.Reason),
+            ("DUE", PortfolioFollowUpFields.NextActionDueDate),
+            ("TITLE", PortfolioFollowUpFields.Project),
+            ("PORTFOLIO", PortfolioFollowUpFields.Portfolio),
+            ("OBSTACLE", PortfolioFollowUpFields.CurrentObstacle),
+            ("NEXT_ACTION", PortfolioFollowUpFields.NextAction),
+        ];
+        return at with
+        {
+            VisualType = PortfolioVisualType.Table,
+            Source = PortfolioRecordSource.FollowUp,
+            Columns =
+            [
+                .. shown.Where(c => c.Code is "TITLE" or "DUE" || !hidden.Contains(c.Code))
+                    .Select(c => Field(c.Field, PortfolioTableAggregation.None)),
+            ],
+            ShowTotals = false,
+            RowLimit = TopFollowUpRows,
+        };
+    }
+
+    private static PortfolioTableColumn Field(string key, PortfolioTableAggregation aggregation) => new(PortfolioTableColumnKind.Field, key, aggregation);
 
     /// <summary>A donut keeps its section's legend settings; no other visual takes them.</summary>
     private static PortfolioVisualInput Legend(PortfolioVisualInput normal, PortfolioVisualInput section) =>

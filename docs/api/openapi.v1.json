@@ -38401,7 +38401,7 @@
             }
           }
         },
-        "description": "A visual's filter: a CODE field key or a dimension key (`PROJECT.&lt;GROUP_BY&gt;`) and the values that pass. A project passes when its value is\none of them; a value not revealed, and a dimension's null key, never passes."
+        "description": "A visual's filter: a CODE field key or a dimension key (`PROJECT.&lt;GROUP_BY&gt;`) and the values that pass. A project passes when its value is\none of them; a value not revealed, and a dimension's null key, never passes. A date field's values are years (`2026`), months (`2026-03`) or a\nperiod counted back from today (12 Dec 2026): `THIS_MONTH`, `LAST_THREE_MONTHS` (this month and the two before it) or `THIS_YEAR`."
       },
       "PortfolioFieldFilterRequest": {
         "required": [
@@ -39016,6 +39016,8 @@
         "enum": [
           "PROJECTS",
           "RISKS",
+          "UPDATE_REQUESTS",
+          "FOLLOW_UP",
           null
         ]
       },
@@ -40026,6 +40028,15 @@
               "null",
               "boolean"
             ]
+          },
+          "rowLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -40294,6 +40305,15 @@
               "null",
               "boolean"
             ]
+          },
+          "rowLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         },
         "description": "A visual with its figures; IReadOnlyList&lt;PortfolioVisualGroup&gt;? PortfolioVisualResult.Groups is null when the caller holds no permission for its grouping, and the dashboard leaves it out."

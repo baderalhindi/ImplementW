@@ -125,11 +125,18 @@ public sealed class PortfolioDesignRiskTests
         Assert.Null(Issue(Risks(PortfolioVisualType.Table, groupField: null)));
     }
 
-    [Theory]
-    [InlineData(PortfolioVisualType.Gauge)]
-    [InlineData(PortfolioVisualType.Map)]
-    public void AGaugeAndAMapDoNotCountRisks(PortfolioVisualType type) =>
-        Assert.Equal(new FieldIssue("visuals[0].source", FieldIssue.NotAllowed), Issue(Risks(type, groupField: null, groupBy: PortfolioGroupBy.City)));
+    /// <summary>A gauge counts records too (12 Dec 2026): the yes share of a yes/no field.</summary>
+    [Fact]
+    public void AGaugeTakesTheYesShareOfARiskField()
+    {
+        Assert.Null(Issue(Risks(PortfolioVisualType.Gauge, groupField: null, values: [new(PortfolioRiskFields.ReviewOverdue, PortfolioFieldAggregation.ShareTrue)])));
+        Assert.Equal(new FieldIssue("visuals[0].values", FieldIssue.NotAllowed), Issue(Risks(PortfolioVisualType.Gauge, groupField: null)));
+    }
+
+    [Fact]
+    public void AMapDoesNotCountRisks() =>
+        Assert.Equal(
+            new FieldIssue("visuals[0].source", FieldIssue.NotAllowed), Issue(Risks(PortfolioVisualType.Map, groupField: null, groupBy: PortfolioGroupBy.City)));
 
     [Fact]
     public void ASectionATextBoxAndAContainerDoNotCountRisks()
@@ -411,6 +418,35 @@ public sealed class PortfolioDesignRiskTests
         Assert.False(table.Truncated);
     }
 
+    /// <summary>A column table shows its first rows only when it has a row limit (12 Dec 2026); the totals still count every row, and it is not cut short.</summary>
+    [Fact]
+    public void AColumnTableShowsOnlyItsRowLimit()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(null, Risk(a, rating: "HIGH"), Risk(a, rating: "LOW"), Risk(a, rating: "MEDIUM"));
+        PortfolioVisualInput table = RiskTable(Field(PortfolioRiskFields.Rating), Field(PortfolioRiskFields.Risk, PortfolioTableAggregation.Count));
+
+        PortfolioTableResult limited = Table(table with { RowLimit = 2 }, [a], records);
+
+        Assert.Equal(["LOW", "MEDIUM"], limited.Rows.Select(r => r.Cells[0].Key));
+        Assert.Equal(3m, limited.Totals![1].Value);
+        Assert.False(limited.Truncated);
+        Assert.Null(Issue(table with { RowLimit = 500 }));
+        Assert.Equal(new FieldIssue("visuals[0].rowLimit", FieldIssue.OutsideRange), Issue(table with { RowLimit = 0 }));
+        Assert.Equal(new FieldIssue("visuals[0].rowLimit", FieldIssue.NotAllowed), Issue(RiskCard() with { RowLimit = 5 }));
+    }
+
+    /// <summary>A date filter keeps the records of its years and months (12 Dec 2026).</summary>
+    [Fact]
+    public void ADateFilterKeepsTheRecordsOfItsMonths()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(null, Risk(a, identified: "2026-03-01"), Risk(a, identified: "2026-03-31"), Risk(a, identified: "2026-04-01"));
+
+        Assert.Equal(2m, Groups(RiskCard() with { Filters = [new(PortfolioRiskFields.IdentifiedDate, ["2026-03"])] }, [a], records)[0].Values[0]);
+        Assert.Equal(3m, Groups(RiskCard() with { Filters = [new(PortfolioRiskFields.IdentifiedDate, ["2026"])] }, [a], records)[0].Values[0]);
+    }
+
     [Fact]
     public void ARiskTableGroupedByRatingCountsItsRisksAndTheirProjects()
     {
@@ -420,7 +456,8 @@ public sealed class PortfolioDesignRiskTests
                 Field(PortfolioRiskFields.Project, PortfolioTableAggregation.CountDistinct)),
             [a, b], Records(null, Risk(a, rating: "HIGH"), Risk(a, rating: "HIGH"), Risk(b, rating: "HIGH"), Risk(b, rating: "LOW")));
 
-        Assert.Equal([("HIGH", 3m, 2m, 2), ("LOW", 1m, 1m, 1)], table.Rows.Select(r => (r.Cells[0].Key, r.Cells[1].Value, r.Cells[2].Value, r.Projects)));
+        // A code runs in its field's order (12 Dec 2026): the matrix's, low first.
+        Assert.Equal([("LOW", 1m, 1m, 1), ("HIGH", 3m, 2m, 2)], table.Rows.Select(r => (r.Cells[0].Key, r.Cells[1].Value, r.Cells[2].Value, r.Projects)));
         Assert.All(table.Rows, r => Assert.Null(r.ProjectId));
     }
 

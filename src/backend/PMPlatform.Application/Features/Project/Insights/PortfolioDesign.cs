@@ -23,7 +23,8 @@ public sealed record PortfolioFieldValue(
 
 /// <summary>
 /// A visual's filter: a CODE field key or a dimension key (<c>PROJECT.&lt;GROUP_BY&gt;</c>) and the values that pass. A project passes when its value is
-/// one of them; a value not revealed, and a dimension's null key, never passes.
+/// one of them; a value not revealed, and a dimension's null key, never passes. A date field's values are years (<c>2026</c>), months (<c>2026-03</c>) or a
+/// period counted back from today (12 Dec 2026): <c>THIS_MONTH</c>, <c>LAST_THREE_MONTHS</c> (this month and the two before it) or <c>THIS_YEAR</c>.
 /// </summary>
 public sealed record PortfolioFieldFilter(string Field, IReadOnlyList<string> Values);
 
@@ -35,13 +36,17 @@ public enum PortfolioDateUnit
 }
 
 /// <summary>
-/// What a visual's rows are (the 20 Nov 2026 record sources, dashboard-designer-record-sources.md): one per project (the default; null means it), or one per
-/// risk the caller may see of the same projects, read through the Risk module (<see cref="IPortfolioRiskReader"/>).
+/// What a visual's rows are (the 20 Nov 2026 record sources, dashboard-designer-record-sources.md): one per project (the default; null means it), one per
+/// risk the caller may see of the same projects, read through the Risk module (<see cref="IPortfolioRiskReader"/>), or one per update request issued to an
+/// external entity for them (12 Dec 2026), read through the ExternalParticipation module (<see cref="IPortfolioUpdateRequestReader"/>), or one per project
+/// of them that needs follow-up (12 Dec 2026), with its reason and next action (<see cref="PortfolioFollowUpReader"/>).
 /// </summary>
 public enum PortfolioRecordSource
 {
     Projects = 1,
     Risks = 2,
+    UpdateRequests = 3,
+    FollowUp = 4,
 }
 
 /// <summary>
@@ -173,7 +178,8 @@ public sealed record PortfolioHeatmapLabels(IReadOnlyList<PortfolioHeatmapLabel>
 /// <see cref="PortfolioSection.DashboardWidget"/> section whose widget draws a donut, draws its legend unless <paramref name="ShowLegend"/> is false
 /// (1 Dec 2026); it is kept on no other visual. Those, and a column, bar or line chart, put their legend at <paramref name="LegendPosition"/> (9 Dec 2026);
 /// null is Auto. A <see cref="PortfolioVisualType.Card"/> or <see cref="PortfolioVisualType.Gauge"/> writes its coverage note under its figure ("1 of 177 projects
-/// have a value") unless <paramref name="ShowCoverage"/> is false (11 Dec 2026); it is kept on no other visual.
+/// have a value") unless <paramref name="ShowCoverage"/> is false (11 Dec 2026); it is kept on no other visual. A column table shows only its first
+/// <paramref name="RowLimit"/> rows (12 Dec 2026, 1 to 500, as Power BI's Top N); null shows them all; it is kept on no other visual.
 /// </summary>
 public sealed record PortfolioVisualInput(
     BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
@@ -182,7 +188,7 @@ public sealed record PortfolioVisualInput(
     IReadOnlyList<PortfolioVisualInput>? Children = null, IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null,
     bool? ShowTotals = null, PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
     PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null,
-    bool? ShowCoverage = null);
+    bool? ShowCoverage = null, int? RowLimit = null);
 
 /// <summary>
 /// One page of a design (the 1 Dec 2026 pages): the names its designer gave it in Arabic and English (2 Dec 2026), trimmed, or null for an unnamed page,
@@ -231,7 +237,8 @@ public sealed record PortfolioVisualGroup(
 /// other visual. A visual of risks echoes its <c>Source</c> (null for a visual of projects, however it was sent). A top-level visual carries its
 /// <c>Page</c>, from 1 (the 1 Dec 2026 pages); a child carries null, being on its container's page. A pie or donut whose legend is off echoes
 /// <c>ShowLegend</c> false; null otherwise, and on any other visual. A visual that keeps a legend position echoes its <c>LegendPosition</c> (null for Auto).
-/// A card or gauge whose coverage note is off echoes <c>ShowCoverage</c> false; null otherwise, and on any other visual.
+/// A card or gauge whose coverage note is off echoes <c>ShowCoverage</c> false; null otherwise, and on any other visual. A column table echoes its
+/// <c>RowLimit</c>, null when it shows every row.
 public sealed record PortfolioVisualResult(
     BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
     decimal LayoutHeight, IReadOnlyList<PortfolioVisualGroup>? Groups, PortfolioSection? Section = null, IReadOnlyList<PortfolioFieldValue>? Values = null,
@@ -240,7 +247,7 @@ public sealed record PortfolioVisualResult(
     IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null, bool? ShowTotals = null, PortfolioTableResult? Table = null,
     PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
     PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null,
-    bool? ShowCoverage = null);
+    bool? ShowCoverage = null, int? RowLimit = null);
 
 /// <summary>
 /// The Portfolio dashboard's design with its figures. <see cref="IsStandard"/> is true while nobody has saved a design. <see cref="Pages"/> lists the design's
@@ -299,7 +306,7 @@ public interface IPortfolioVisualRepository
 /// <inheritdoc cref="IPortfolioDesignService"/>
 internal sealed partial class PortfolioDesignService(
     IPortfolioVisualRepository repository, PortfolioProjectRows projectRows, IAuthorizationEngine engine, OnPlanPolicy onPlanPolicy, IConfigurationResolver resolver,
-    IPortfolioFieldReader fieldReader, IPortfolioRiskReader riskReader, IMasterDataResolver masterData, IOrganizationDirectory organizations, TimeProvider timeProvider)
+    IPortfolioFieldReader fieldReader, IPortfolioRiskReader riskReader, IPortfolioUpdateRequestReader updateRequestReader, PortfolioFollowUpReader followUpReader, IMasterDataResolver masterData, IOrganizationDirectory organizations, TimeProvider timeProvider)
     : IPortfolioDesignService
 {
     public const int MaxTitleLength = 100;
@@ -428,7 +435,7 @@ internal sealed partial class PortfolioDesignService(
         Guid callerId, PortfolioDesignInput design, PortfolioInsightFilters filters, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(design);
-        return Issue(design, fieldReader.Fields, await RiskFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue
+        return Issue(design, fieldReader.Fields, await RecordFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue
             ? AdministrationError.Rule(ProjectErrorCodes.PortfolioDesignInvalid, issue)
             : await ViewAsync(callerId, design.Visuals, PagesOf(design), filters, isStandard: false, updatedAt: null, cancellationToken).ConfigureAwait(false);
     }
@@ -437,7 +444,7 @@ internal sealed partial class PortfolioDesignService(
     {
         ArgumentNullException.ThrowIfNull(design);
         design = design.Visuals is null ? design : design with { Visuals = WithoutSections(design.Visuals) };
-        if (Issue(design, fieldReader.Fields, await RiskFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue)
+        if (Issue(design, fieldReader.Fields, await RecordFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue)
         {
             return AdministrationError.Rule(ProjectErrorCodes.PortfolioDesignInvalid, issue);
         }
@@ -510,21 +517,41 @@ internal sealed partial class PortfolioDesignService(
     public Task DeleteOwnAsync(Guid callerId, CancellationToken cancellationToken) => repository.ReplaceAsync(callerId, [], [], cancellationToken);
 
     public async Task<PortfolioDesignFields> GetFieldsAsync(PortfolioRecordSource? source, CancellationToken cancellationToken) =>
-        source == PortfolioRecordSource.Risks
-            ? new(await riskReader.FieldsAsync(timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false))
+        ReaderOf(source) is { } reader
+            ? new(await reader.FieldsAsync(timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false))
             : new(fieldReader.Fields);
 
-    /// <summary>The risk fields when any visual of <paramref name="visuals"/> (a container's children counted) names a source; none otherwise, without a read.</summary>
-    private async Task<IReadOnlyList<PortfolioFieldDescriptor>> RiskFieldsAsync(IReadOnlyList<PortfolioVisualInput>? visuals, CancellationToken cancellationToken) =>
-        (visuals ?? []).SelectMany(v => (IEnumerable<PortfolioVisualInput?>)[v, .. v?.Children ?? []]).Any(v => v?.Source == PortfolioRecordSource.Risks)
-            ? await riskReader.FieldsAsync(timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false)
-            : [];
+    /// <summary>The reader of a record source's records; null for projects, which the data catalogue reads.</summary>
+    private IPortfolioRecordReader? ReaderOf(PortfolioRecordSource? source) => source switch
+    {
+        PortfolioRecordSource.Risks => riskReader,
+        PortfolioRecordSource.UpdateRequests => updateRequestReader,
+        PortfolioRecordSource.FollowUp => followUpReader,
+        PortfolioRecordSource.Projects or null => null,
+        _ => null,
+    };
 
-    /// <summary>Whether a visual counts risks (the 20 Nov 2026 record sources).</summary>
-    internal static bool IsRisks(PortfolioVisualInput v) => v.Source == PortfolioRecordSource.Risks;
+    /// <summary>
+    /// The fields of each record source any visual of <paramref name="visuals"/> (a container's children counted) names, read once each; none of a source no
+    /// visual names, without a read.
+    /// </summary>
+    private async Task<RecordCatalogues> RecordFieldsAsync(IReadOnlyList<PortfolioVisualInput>? visuals, CancellationToken cancellationToken)
+    {
+        HashSet<PortfolioRecordSource> named = [.. (visuals ?? []).SelectMany(v => (IEnumerable<PortfolioVisualInput?>)[v, .. v?.Children ?? []])
+            .Select(v => v?.Source).OfType<PortfolioRecordSource>()];
+        DateTimeOffset now = timeProvider.GetUtcNow();
+        return new(
+            named.Contains(PortfolioRecordSource.Risks) ? await riskReader.FieldsAsync(now, cancellationToken).ConfigureAwait(false) : [],
+            named.Contains(PortfolioRecordSource.UpdateRequests) ? await updateRequestReader.FieldsAsync(now, cancellationToken).ConfigureAwait(false) : [],
+            named.Contains(PortfolioRecordSource.FollowUp) ? await followUpReader.FieldsAsync(now, cancellationToken).ConfigureAwait(false) : []);
+    }
 
-    /// <summary>A visual's source as stored and echoed: <see cref="PortfolioRecordSource.Risks"/>, or null for projects however it was sent.</summary>
-    private static PortfolioRecordSource? SourceOf(PortfolioVisualInput v) => IsRisks(v) ? PortfolioRecordSource.Risks : null;
+    /// <summary>Whether a visual counts the records of a record source (risks, update requests, projects to follow up) rather than projects (the 20 Nov 2026 record sources).</summary>
+    internal static bool IsRecords(PortfolioVisualInput v) =>
+        v.Source is PortfolioRecordSource.Risks or PortfolioRecordSource.UpdateRequests or PortfolioRecordSource.FollowUp;
+
+    /// <summary>A visual's source as stored and echoed: its record source, or null for projects however it was sent.</summary>
+    private static PortfolioRecordSource? SourceOf(PortfolioVisualInput v) => IsRecords(v) ? v.Source : null;
 
     /// <summary>The permission that shows a grouping on the dashboard today: the headline and portfolios, the breakdowns, or stages and the on-plan indicator.</summary>
     internal static string PermissionOf(PortfolioGroupBy groupBy) => groupBy switch
@@ -558,7 +585,11 @@ internal sealed partial class PortfolioDesignService(
     /// <paramref name="fields"/>. A top-level visual is on one of the design's pages and overlaps only the visuals of its page; a child names no page (the
     /// 1 Dec 2026 pages).
     /// </summary>
-    internal static FieldIssue? Issue(PortfolioDesignInput design, IReadOnlyList<PortfolioFieldDescriptor> fields, IReadOnlyList<PortfolioFieldDescriptor>? riskFields = null)
+    internal static FieldIssue? Issue(PortfolioDesignInput design, IReadOnlyList<PortfolioFieldDescriptor> fields, IReadOnlyList<PortfolioFieldDescriptor>? riskFields = null) =>
+        Issue(design, fields, new RecordCatalogues(riskFields ?? [], [], []));
+
+    /// <inheritdoc cref="Issue(PortfolioDesignInput, IReadOnlyList{PortfolioFieldDescriptor}, IReadOnlyList{PortfolioFieldDescriptor}?)"/>
+    internal static FieldIssue? Issue(PortfolioDesignInput design, IReadOnlyList<PortfolioFieldDescriptor> fields, RecordCatalogues records)
     {
         if (design.Visuals is not { Count: > 0 } visuals || visuals.Sum(v => 1 + (v.Children?.Count ?? 0)) > PortfolioDesignInput.MaxVisuals)
         {
@@ -571,7 +602,7 @@ internal sealed partial class PortfolioDesignService(
         }
 
         int pageCount = design.Pages?.Count ?? 1;
-        Catalogues catalogue = new(fields.ToDictionary(f => f.Key, StringComparer.Ordinal), (riskFields ?? []).ToDictionary(f => f.Key, StringComparer.Ordinal));
+        Catalogues catalogue = Catalogues.Of(fields, records);
         // Each page has its own grid (1 Dec 2026): visuals overlap only on the same page.
         Dictionary<int, List<PlaceRectangle>> takenByPage = [];
         HashSet<PortfolioSection> sections = [];
@@ -694,7 +725,7 @@ internal sealed partial class PortfolioDesignService(
         return v.Title is not null && (v.Title.Ar.Trim().Length > MaxTitleLength || v.Title.En.Trim().Length > MaxTitleLength)
             ? new FieldIssue("title", FieldIssue.OutsideRange)
         : !Enum.IsDefined(v.VisualType) || !Enum.IsDefined(v.GroupBy) ? new FieldIssue("visualType", FieldIssue.NotAllowed)
-        : v.Source is { } source && (!Enum.IsDefined(source) || (source == PortfolioRecordSource.Risks && (!RiskVisualTypes.Contains(v.VisualType) || v.Section is not null)))
+        : v.Source is { } source && (!Enum.IsDefined(source) || (source != PortfolioRecordSource.Projects && (!RecordVisualTypes.Contains(v.VisualType) || v.Section is not null)))
             ? new FieldIssue("source", FieldIssue.NotAllowed)
         : v.Columns is { Count: > 0 } && v.VisualType != PortfolioVisualType.Table ? new FieldIssue("columns", FieldIssue.NotAllowed)
         : v.Text is not null && v.VisualType != PortfolioVisualType.Text ? new FieldIssue("text", FieldIssue.NotAllowed)
@@ -712,13 +743,17 @@ internal sealed partial class PortfolioDesignService(
                 ?? LegendIssue(v, catalogue)
                 ?? SecondaryAxisIssue(v)
                 ?? WidgetCodeIssue(v, widgetCodes))
-            ?? HiddenColumnsIssue(v);
+            ?? HiddenColumnsIssue(v)
+            ?? (v.RowLimit is not null && !IsColumnTable(v) ? new FieldIssue("rowLimit", FieldIssue.NotAllowed) : null);
     }
 
-    /// <summary>The visuals that may count risks (the 20 Nov 2026 record sources): a card, the charts, a line and a table; not a gauge, map, text box, container or section.</summary>
-    private static readonly HashSet<PortfolioVisualType> RiskVisualTypes =
+    /// <summary>
+    /// The visuals that may count records (the 20 Nov 2026 record sources): a card, a gauge (12 Dec 2026, a yes/no field's yes share), the charts, a line and
+    /// a table; not a map, text box, container or section.
+    /// </summary>
+    private static readonly HashSet<PortfolioVisualType> RecordVisualTypes =
     [
-        PortfolioVisualType.Card, PortfolioVisualType.Bar, PortfolioVisualType.Column, PortfolioVisualType.Pie, PortfolioVisualType.Donut, PortfolioVisualType.Line,
+        PortfolioVisualType.Card, PortfolioVisualType.Gauge, PortfolioVisualType.Bar, PortfolioVisualType.Column, PortfolioVisualType.Pie, PortfolioVisualType.Donut, PortfolioVisualType.Line,
         PortfolioVisualType.Table, PortfolioVisualType.Heatmap,
     ];
 
@@ -892,20 +927,20 @@ internal sealed partial class PortfolioDesignService(
     /// </summary>
     private static FieldIssue? DrawingIssue(PortfolioVisualInput v, Dictionary<string, PortfolioFieldDescriptor> catalogue)
     {
-        bool risks = IsRisks(v);
-        if (risks && (v.Measures?.Count ?? 0) != 0)
+        bool records = IsRecords(v);
+        if (records && (v.Measures?.Count ?? 0) != 0)
         {
             return new("measures", FieldIssue.NotAllowed);
         }
 
         if (v.Columns is { Count: > 0 } columns)
         {
-            return ColumnsIssue(v, columns, catalogue) ?? FiltersIssue(v, catalogue);
+            return ColumnsIssue(v, columns, catalogue) ?? RowLimitIssue(v) ?? FiltersIssue(v, catalogue);
         }
 
         FieldIssue? drawn = v.Values is { Count: > 0 } values
             ? (v.Measures?.Count ?? 0) != 0 ? new("values", FieldIssue.NotAllowed) : ValuesIssue(v.VisualType, values, catalogue)
-            : v.VisualType == PortfolioVisualType.Line || risks
+            : v.VisualType == PortfolioVisualType.Line || records
                 ? (v.Measures?.Count ?? 0) != 0 ? new("measures", FieldIssue.NotAllowed) : new("values", FieldIssue.Required)
             : MeasuresIssue(v);
         return drawn ?? GroupingIssue(v, catalogue) ?? GrainIssue(v, catalogue) ?? FiltersIssue(v, catalogue);
@@ -939,7 +974,7 @@ internal sealed partial class PortfolioDesignService(
             ? (v.Measures?.Count ?? 0) != 0 || values.Count != 1 ? new FieldIssue("values", FieldIssue.NotAllowed)
                 : ValuesIssue(PortfolioVisualType.Heatmap, values, catalogue)
                     ?? (catalogue[values[0].Field].Grain == PortfolioFieldGrain.Snapshot ? new FieldIssue("values", FieldIssue.NotAllowed) : null)
-            : IsRisks(v) ? new FieldIssue("values", FieldIssue.Required)
+            : IsRecords(v) ? new FieldIssue("values", FieldIssue.Required)
             : v.Measures is not { Count: > 0 } ? new FieldIssue("measures", FieldIssue.Required)
             : v.Measures.Count != 1 ? new FieldIssue("measures", FieldIssue.NotAllowed)
             : MeasuresIssue(v))
@@ -1169,7 +1204,7 @@ internal sealed partial class PortfolioDesignService(
             {
                 PortfolioFieldType.Code => FilterShape.Code,
                 PortfolioFieldType.Boolean => FilterShape.Boolean,
-                PortfolioFieldType.Date or PortfolioFieldType.DateTime => FilterShape.Year,
+                PortfolioFieldType.Date or PortfolioFieldType.DateTime => FilterShape.Date,
                 PortfolioFieldType.Item => FilterShape.Id,
                 PortfolioFieldType.Count or PortfolioFieldType.Percent or PortfolioFieldType.Days or PortfolioFieldType.Sar or PortfolioFieldType.Text => null,
                 _ => null,
@@ -1180,7 +1215,7 @@ internal sealed partial class PortfolioDesignService(
         FilterShape.Code => CodeShape().IsMatch(value),
         FilterShape.Id => Guid.TryParseExact(value, "D", out _),
         FilterShape.Boolean => value is True or False,
-        FilterShape.Year => YearShape().IsMatch(value),
+        FilterShape.Date => DateFilterShape().IsMatch(value) || DatePeriods.Contains(value),
         _ => false,
     };
 
@@ -1210,39 +1245,54 @@ internal sealed partial class PortfolioDesignService(
         }
 
         // The data fields: one read for every field any visual of projects names, over every project of the population, each cell authorised as a report cell.
-        List<string> keys = [.. drawn.Where(v => !IsRisks(v)).SelectMany(FieldKeysOf).Distinct(StringComparer.Ordinal)];
+        List<string> keys = [.. drawn.Where(v => !IsRecords(v)).SelectMany(FieldKeysOf).Distinct(StringComparer.Ordinal)];
         List<Guid> projectIds = [.. rowsByPermission.Values.OfType<IReadOnlyList<PortfolioProjectRow>>().SelectMany(rows => rows).Select(r => r.Project.Id).Distinct()];
         IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<PortfolioFieldCell>>> cells = keys.Count == 0 || projectIds.Count == 0
             ? new Dictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<PortfolioFieldCell>>>()
             : await fieldReader.ReadAsync(callerId, projectIds, keys, now, cancellationToken).ConfigureAwait(false);
 
-        // The risks (the 20 Nov 2026 record sources): one read of the population's risks the caller may see under RISK_VIEW, for every visual of risks.
-        bool anyRisks = drawn.Exists(IsRisks);
-        IReadOnlyList<PortfolioFieldDescriptor> riskFields = anyRisks ? await riskReader.FieldsAsync(now, cancellationToken).ConfigureAwait(false) : [];
-        PortfolioRecords risks = anyRisks && projectIds.Count > 0
-            ? await riskReader.ReadAsync(callerId, projectIds, now, cancellationToken).ConfigureAwait(false)
-            : PortfolioRecords.Empty;
+        // The record sources (the 20 Nov 2026 record sources): one read of each named source's records of the population the caller may see, for every
+        // visual of that source (risks under RISK_VIEW, update requests under EXTERNAL_REQUEST_VIEW).
+        RecordCatalogues recordFields = await RecordFieldsAsync(drawn, cancellationToken).ConfigureAwait(false);
+        Dictionary<PortfolioRecordSource, PortfolioRecords> records = [];
+        foreach (PortfolioRecordSource source in drawn.Where(IsRecords).Select(v => v.Source!.Value).Distinct())
+        {
+            records[source] = projectIds.Count > 0
+                ? await ReaderOf(source)!.ReadAsync(callerId, projectIds, now, cancellationToken).ConfigureAwait(false)
+                : PortfolioRecords.Empty;
+        }
 
-        Catalogues catalogues = new(fieldReader.Fields.ToDictionary(f => f.Key, StringComparer.Ordinal), riskFields.ToDictionary(f => f.Key, StringComparer.Ordinal));
-        Dictionary<string, PortfolioFieldType> types = catalogues.Projects.Concat(catalogues.Risks).ToDictionary(f => f.Key, f => f.Value.Type, StringComparer.Ordinal);
+        Catalogues catalogues = Catalogues.Of(fieldReader.Fields, recordFields);
+        Dictionary<string, PortfolioFieldType> types = catalogues.Projects.Concat(catalogues.Risks).Concat(catalogues.UpdateRequests).Concat(catalogues.FollowUp)
+            .ToDictionary(f => f.Key, f => f.Value.Type, StringComparer.Ordinal);
         IReadOnlyDictionary<string, BilingualLabel> labels = await TableLabelsAsync(
             drawn, rowsByPermission.Values.OfType<IReadOnlyList<PortfolioProjectRow>>().SelectMany(rows => rows), cancellationToken).ConfigureAwait(false);
-        Dictionary<string, BilingualLabel> riskLabels = new(labels, StringComparer.Ordinal);
-        foreach ((string key, BilingualLabel label) in risks.Labels)
+        Dictionary<PortfolioRecordSource, Dictionary<string, BilingualLabel>> recordLabels = records.ToDictionary(r => r.Key, r =>
         {
-            riskLabels[key] = label;
-        }
+            Dictionary<string, BilingualLabel> merged = new(labels, StringComparer.Ordinal);
+            foreach ((string key, BilingualLabel label) in r.Value.Labels)
+            {
+                merged[key] = label;
+            }
+
+            return merged;
+        });
+
+        // A date filter's periods are resolved on today's date for the figures only (12 Dec 2026).
+        DateOnly today = DateOnly.FromDateTime(now.UtcDateTime);
 
         // A top-level visual names its page (1 Dec 2026); a child is on its container's.
         return new PortfolioDesignView(isStandard, updatedAt, [.. visuals.Select(v => ResultOf(v, GroupsOf, types, TableOf) with { Page = v.Page ?? 1 })], pages, isPersonal);
 
         IReadOnlyList<PortfolioVisualGroup>? GroupsOf(PortfolioVisualInput v) =>
-            PopulationOf(v) is { } rows ? Groups(v, rows, stages, amounts, thresholds, cells, catalogues.Of(v), IsRisks(v) ? risks : null) : null;
+            PopulationOf(v) is { } rows ? Groups(WithPeriods(v, today), rows, stages, amounts, thresholds, cells, catalogues.Of(v), RecordsOf(v)) : null;
 
         PortfolioTableResult? TableOf(PortfolioVisualInput v) =>
             PopulationOf(v) is { } rows
-                ? Table(v, rows, stages, amounts, thresholds, cells, catalogues.Of(v), IsRisks(v) ? riskLabels : labels, IsRisks(v) ? risks : null)
+                ? Table(WithPeriods(v, today), rows, stages, amounts, thresholds, cells, catalogues.Of(v), IsRecords(v) ? recordLabels[v.Source!.Value] : labels, RecordsOf(v))
                 : null;
+
+        PortfolioRecords? RecordsOf(PortfolioVisualInput v) => IsRecords(v) ? records[v.Source!.Value] : null;
 
         // A visual's projects are those every permission it needs reaches; none without one of them.
         List<PortfolioProjectRow>? PopulationOf(PortfolioVisualInput v)
@@ -1325,7 +1375,7 @@ internal sealed partial class PortfolioDesignService(
 
     private static PortfolioVisualResult ColumnTableResultOf(PortfolioVisualInput v, PortfolioTableResult? table) =>
         new(v.Title, v.VisualType, [], PortfolioGroupBy.None, Shortest(v.LayoutColumn), Shortest(v.LayoutRow), Shortest(v.LayoutWidth), Shortest(v.LayoutHeight),
-            table is null ? null : [], Filters: v.Filters, Columns: v.Columns, ShowTotals: v.ShowTotals, Table: table, Source: SourceOf(v));
+            table is null ? null : [], Filters: v.Filters, Columns: v.Columns, ShowTotals: v.ShowTotals, Table: table, Source: SourceOf(v), RowLimit: v.RowLimit);
 
     /// <summary>
     /// A layout number as the API writes it (the 20 Nov 2026 decimal layout): a whole number without a decimal place (<c>4</c>, not the <c>4.0</c>
@@ -1496,11 +1546,57 @@ internal sealed partial class PortfolioDesignService(
         IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<PortfolioFieldCell>>> cells, PortfolioProjectRow row, string key) =>
         cells.GetValueOrDefault(row.Project.Id)?.GetValueOrDefault(key) ?? [];
 
-    /// <summary>Whether a row passes a filter: its dimension's key or its field's comparable value is one of the filter's values, ignoring case.</summary>
-    private static bool Passes(PortfolioFieldFilter filter, FieldRow row, IReadOnlyDictionary<string, PortfolioFieldDescriptor> catalogue) =>
-        filter.Values.Contains(
-            Dimensions.TryGetValue(filter.Field, out PortfolioGroupBy dimension) ? KeyOf(dimension, row.Project) : FilterKeyOf(catalogue.GetValueOrDefault(filter.Field), row.Cell(filter.Field)),
-            StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Whether a row passes a filter: its dimension's key or its field's comparable value is one of the filter's values, ignoring case; a date is in one of
+    /// the filter's years or months (its periods resolved by <see cref="WithPeriods"/> first).
+    /// </summary>
+    private static bool Passes(PortfolioFieldFilter filter, FieldRow row, IReadOnlyDictionary<string, PortfolioFieldDescriptor> catalogue)
+    {
+        if (Dimensions.TryGetValue(filter.Field, out PortfolioGroupBy dimension))
+        {
+            return filter.Values.Contains(KeyOf(dimension, row.Project), StringComparer.OrdinalIgnoreCase);
+        }
+
+        PortfolioFieldDescriptor? field = catalogue.GetValueOrDefault(filter.Field);
+        string? value = row.Cell(filter.Field);
+        return field is not null && field.IsDate()
+            ? value is not null && filter.Values.Any(v => value.StartsWith(v, StringComparison.Ordinal))
+            : filter.Values.Contains(FilterKeyOf(field, value), StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The periods a date filter may name, counted back from today (12 Dec 2026).</summary>
+    internal static readonly HashSet<string> DatePeriods = new(StringComparer.Ordinal) { "THIS_MONTH", "LAST_THREE_MONTHS", "THIS_YEAR" };
+
+    /// <summary>
+    /// A visual with each period its date filters name replaced by the months or year it covers on <paramref name="today"/>: <c>THIS_MONTH</c> by this month,
+    /// <c>LAST_THREE_MONTHS</c> by this month and the two before it, <c>THIS_YEAR</c> by this year. Only the figures are calculated from it; the design keeps
+    /// the period, so the visual moves on with the calendar.
+    /// </summary>
+    internal static PortfolioVisualInput WithPeriods(PortfolioVisualInput visual, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(visual);
+        if (visual.Filters is not { Count: > 0 } filters || !filters.Any(f => f?.Values?.Any(DatePeriods.Contains) == true))
+        {
+            return visual;
+        }
+
+        DateOnly month = new(today.Year, today.Month, 1);
+        return visual with
+        {
+            Filters = [.. filters.Select(f => f with
+            {
+                Values = [.. f.Values.SelectMany(v => v switch
+                {
+                    "THIS_MONTH" => [Month(month)],
+                    "LAST_THREE_MONTHS" => [Month(month.AddMonths(-2)), Month(month.AddMonths(-1)), Month(month)],
+                    "THIS_YEAR" => [today.Year.ToString("D4", CultureInfo.InvariantCulture)],
+                    _ => new[] { v },
+                }).Distinct(StringComparer.Ordinal)],
+            })],
+        };
+
+        static string Month(DateOnly first) => first.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+    }
 
     /// <summary>
     /// A project's published snapshots as rows, oldest first: each of <paramref name="keys"/> (snapshot-grain) read from that snapshot's cell, any other key
@@ -1641,7 +1737,7 @@ internal sealed partial class PortfolioDesignService(
             Columns: data?.Columns, ShowTotals: data?.ShowTotals,
             Text: v.TextBox is { } text ? JsonSerializer.Deserialize<PortfolioTextBox>(text, StoredJson) : null, Map: data?.Map, Source: data?.Source,
             ColumnField: data?.ColumnField, Labels: data?.Labels, ShowLegend: data?.ShowLegend, LegendPosition: data?.LegendPosition,
-            ShowCoverage: data?.ShowCoverage);
+            ShowCoverage: data?.ShowCoverage, RowLimit: data?.RowLimit);
     }
 
     /// <summary>A table section's hidden columns as saved and echoed: null when it hides none (an empty list or null), so a design reads back as it was drawn.</summary>
@@ -1663,7 +1759,7 @@ internal sealed partial class PortfolioDesignService(
                 new PortfolioVisualDataFields(
                     v.Values, v.GroupField, v.Filters, v.GroupDateUnit, IsColumnTable(v) ? v.Columns : null, IsColumnTable(v) ? v.ShowTotals : null, MapOptionsOf(v),
                     SourceOf(v), v.VisualType == PortfolioVisualType.Heatmap || LegendTypes.Contains(v.VisualType) ? v.ColumnField : null, HeatmapLabelsOf(v),
-                    ShowLegendOf(v), LegendPositionOf(v), ShowCoverageOf(v)),
+                    ShowLegendOf(v), LegendPositionOf(v), ShowCoverageOf(v), IsColumnTable(v) ? v.RowLimit : null),
                 StoredJson)
             : null;
 
@@ -1732,9 +1828,9 @@ internal sealed partial class PortfolioDesignService(
     [GeneratedRegex(@"^[A-Za-z0-9_.-]{1,64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex HeatmapKeyShape();
 
-    /// <summary>A filter value of a date field: a year.</summary>
-    [GeneratedRegex("^[0-9]{4}$", RegexOptions.CultureInvariant)]
-    private static partial Regex YearShape();
+    /// <summary>A filter value of a date field: a year, or a month (<c>2026-03</c>).</summary>
+    [GeneratedRegex("^[0-9]{4}(-(0[1-9]|1[0-2]))?$", RegexOptions.CultureInvariant)]
+    private static partial Regex DateFilterShape();
 
     /// <summary>A colour as <c>#RRGGBB</c>, in either case.</summary>
     [GeneratedRegex(@"^#[0-9A-Fa-f]{6}\z", RegexOptions.CultureInvariant)]
@@ -1753,15 +1849,35 @@ internal sealed partial class PortfolioDesignService(
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioHeatmapLabels? Labels = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowLegend = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioLegendPosition? LegendPosition = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowCoverage = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowCoverage = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RowLimit = null);
 
     /// <summary>A row a visual of fields calculates over: a project, or one published snapshot of it; <see cref="Cell"/> reads a field key's revealed value.</summary>
     private sealed record FieldRow(PortfolioProjectRow Project, Func<string, string?> Cell);
 
-    /// <summary>The fields a visual may name: the data catalogue's for a visual of projects, the risk fields for one of risks (the 20 Nov 2026 record sources).</summary>
-    private sealed record Catalogues(Dictionary<string, PortfolioFieldDescriptor> Projects, Dictionary<string, PortfolioFieldDescriptor> Risks)
+    /// <summary>The fields of each record source (the 20 Nov 2026 record sources): risks, update requests, projects to follow up; empty for a source not read.</summary>
+    internal sealed record RecordCatalogues(
+        IReadOnlyList<PortfolioFieldDescriptor> Risks, IReadOnlyList<PortfolioFieldDescriptor> UpdateRequests, IReadOnlyList<PortfolioFieldDescriptor> FollowUp);
+
+    /// <summary>The fields a visual may name: the data catalogue's for a visual of projects, its record source's for one of records (the 20 Nov 2026 record sources).</summary>
+    private sealed record Catalogues(
+        Dictionary<string, PortfolioFieldDescriptor> Projects, Dictionary<string, PortfolioFieldDescriptor> Risks,
+        Dictionary<string, PortfolioFieldDescriptor> UpdateRequests, Dictionary<string, PortfolioFieldDescriptor> FollowUp)
     {
-        public Dictionary<string, PortfolioFieldDescriptor> Of(PortfolioVisualInput v) => IsRisks(v) ? Risks : Projects;
+        public static Catalogues Of(IReadOnlyList<PortfolioFieldDescriptor> fields, RecordCatalogues records) => new(
+            fields.ToDictionary(f => f.Key, StringComparer.Ordinal),
+            records.Risks.ToDictionary(f => f.Key, StringComparer.Ordinal),
+            records.UpdateRequests.ToDictionary(f => f.Key, StringComparer.Ordinal),
+            records.FollowUp.ToDictionary(f => f.Key, StringComparer.Ordinal));
+
+        public Dictionary<string, PortfolioFieldDescriptor> Of(PortfolioVisualInput v) => v.Source switch
+        {
+            PortfolioRecordSource.Risks => Risks,
+            PortfolioRecordSource.UpdateRequests => UpdateRequests,
+            PortfolioRecordSource.FollowUp => FollowUp,
+            PortfolioRecordSource.Projects or null => Projects,
+            _ => Projects,
+        };
     }
 
     /// <summary>The area a visual covers on its grid, from its start column and row to its end ones.</summary>
@@ -1771,12 +1887,12 @@ internal sealed partial class PortfolioDesignService(
         public bool Overlaps(PlaceRectangle other) => Left < other.Right && other.Left < Right && Top < other.Bottom && other.Top < Bottom;
     }
 
-    /// <summary>What the values of a filter are: codes, ids (items, departments, entities), yes/no, or years.</summary>
+    /// <summary>What the values of a filter are: codes, ids (items, departments, entities), yes/no, or years, months and periods.</summary>
     private enum FilterShape
     {
         Code = 1,
         Id = 2,
         Boolean = 3,
-        Year = 4,
+        Date = 4,
     }
 }

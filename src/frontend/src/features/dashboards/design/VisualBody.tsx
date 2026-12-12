@@ -23,7 +23,7 @@ import { legendGroups, legendOf } from './legend.ts';
 import { useLegendSide } from './legendPosition.ts';
 import { LineChart } from './LineChart.tsx';
 import { MapVisual } from './MapVisual.tsx';
-import { RISK_COUNT_FIELD, RISK_GROUP_FIELD, riskRatingTone } from './riskFields.ts';
+import { RISK_GROUP_FIELD, riskRatingTone } from './riskFields.ts';
 import { RiskMatrixVisual } from './RiskMatrixVisual.tsx';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { hasColumns } from './tableColumns.ts';
@@ -46,6 +46,7 @@ import {
   isPercentValue,
   valueTypeOf,
 } from './fields.ts';
+import { isRecordCount, isRecordsSource, type RecordsSource, recordWords } from './recordFields.ts';
 import { sourceOf } from './recordSources.ts';
 import {
   drillPath,
@@ -142,9 +143,10 @@ export function VisualBody({
     );
   }
 
-  // A card of risks with no risk reads 0, a count of nothing; a project figure with no project to measure reads "No data" (20 Nov 2026).
+  // A card of records (risks, requests) with none reads 0, a count of nothing; a project figure with no project to measure reads "No data"
+  // (20 Nov 2026).
   const countsNone =
-    visual.visualType === 'CARD' && sourceOf(visual) === 'RISKS' && groups.length > 0;
+    visual.visualType === 'CARD' && isRecordsSource(sourceOf(visual)) && groups.length > 0;
   if (!countsNone && (groups.length === 0 || groups.every((group) => group.projects === 0))) {
     return <p className="state">{t('dashboards.noData')}</p>;
   }
@@ -239,11 +241,12 @@ export function VisualBody({
     return <p className="state">{t('dashboards.noData')}</p>;
   }
   const measure = onFields ? null : (visual.measures[0] ?? null);
-  // A visual on Risks counts risks: its groups' counts are risks, and no list opens from them.
-  const onRisks = visual.source === 'RISKS';
+  // A visual on a record source counts its records: its groups' counts are risks or requests, and no list opens from them.
+  const records = isRecordsSource(visual.source) ? visual.source : null;
+  const onRisks = records === 'RISKS';
   const projectsHint = (count: number) =>
-    onRisks
-      ? t('dashboards.designer.riskGroupHint', { count })
+    records !== null
+      ? t(recordWords('recordGroupHint', records), { count })
       : t('dashboards.drill.projects', { count });
   const text = (index: number) => {
     const group = groups[index];
@@ -328,8 +331,8 @@ export function VisualBody({
             <FieldCoverage
               count={whole.measured}
               of={whole.projects}
-              risks={onRisks}
-              shown={!onRisks || fieldValues[0]?.field !== RISK_COUNT_FIELD}
+              records={records}
+              shown={fieldValues[0] === undefined || !isRecordCount(fieldValues[0])}
             />
           ) : measure !== null && (isPercent(measure) || measure === 'GAP_POINTS') ? (
             <Coverage kind="progress" count={whole.measured} of={whole.projects} />
@@ -758,23 +761,28 @@ function ValuesTable({
 function FieldCoverage({
   count,
   of,
-  risks = false,
+  records = null,
   shown = true,
 }: {
   count: number;
   of: number;
-  /** Whether the visual counts risks: then of its risks. */
-  risks?: boolean;
-  /** False for the number of risks, which every risk has. */
+  /** The record source the visual counts: then of its records (risks, requests). */
+  records?: RecordsSource | null;
+  /** False for the number of records, which every record has. */
   shown?: boolean;
 }): ReactElement | null {
   const { t } = useI18n();
   return shown ? (
     <span className="insights__coverage">
-      {t(risks ? 'dashboards.designer.riskFieldCoverage' : 'dashboards.designer.fieldCoverage', {
-        count,
-        total: of,
-      })}
+      {t(
+        records === null
+          ? 'dashboards.designer.fieldCoverage'
+          : recordWords('recordFieldCoverage', records),
+        {
+          count,
+          total: of,
+        },
+      )}
     </span>
   ) : null;
 }

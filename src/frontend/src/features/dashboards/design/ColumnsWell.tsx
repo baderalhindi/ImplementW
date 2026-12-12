@@ -356,7 +356,78 @@ export function ColumnsWell({
         />
         {t('dashboards.designer.showTotals')}
       </label>
+      <RowLimitField
+        id={`${id}-row-limit`}
+        limit={visual.rowLimit ?? null}
+        onChange={(rowLimit) => {
+          onChange({ ...asColumnTable(visual, columns, catalogue), rowLimit });
+        }}
+      />
     </fieldset>
+  );
+}
+
+/** The most rows a table may be limited to, as the API takes it. */
+export const MAX_ROW_LIMIT = 500;
+
+/**
+ * "Show only the first rows" (12 Dec 2026, as Power BI's Top N): ticked, the table shows its first N rows in its order, 10 at first; unticked it
+ * shows them all. The rows run by the first column that groups them, then the next, so the first columns decide which rows are the first.
+ */
+function RowLimitField({
+  id,
+  limit,
+  onChange,
+}: {
+  id: string;
+  limit: number | null;
+  onChange: (next: number | null) => void;
+}): ReactElement {
+  const { t } = useI18n();
+  const [typed, setTyped] = useState(limit === null ? '' : String(limit));
+  return (
+    <div className="designer-row-limit">
+      <label className="field__checkbox">
+        <input
+          type="checkbox"
+          checked={limit !== null}
+          onChange={(event) => {
+            const next = event.target.checked ? Number(typed) || 10 : null;
+            setTyped(next === null ? typed : String(next));
+            onChange(next);
+          }}
+        />
+        {t('dashboards.designer.rowLimit')}
+      </label>
+      {limit !== null && (
+        <div className="field">
+          <label className="field__label" htmlFor={id}>
+            {t('dashboards.designer.rowLimitCount')}
+          </label>
+          <input
+            id={id}
+            className="field__input"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={MAX_ROW_LIMIT}
+            step={1}
+            value={typed}
+            aria-describedby={`${id}-hint`}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              const next = Number(event.target.value);
+              if (Number.isInteger(next) && next >= 1 && next <= MAX_ROW_LIMIT) {
+                onChange(next);
+              }
+            }}
+          />
+          <p id={`${id}-hint`} className="field__hint">
+            {t('dashboards.designer.rowLimitHint', { count: MAX_ROW_LIMIT })}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 

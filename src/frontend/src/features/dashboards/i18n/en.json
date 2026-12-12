@@ -555,7 +555,9 @@
       "SUSPENSION_OPEN_REQUESTS": "Suspensions",
       "PROJECT_PROJECT_PROFILE": "Project record",
       "PROGRESS_PUBLISHED_PROGRESS_HISTORY": "Published progress history",
-      "RISK": "Risks"
+      "RISK": "Risks",
+      "UPDATE_REQUEST": "Update requests",
+      "FOLLOW_UP": "Projects to follow up"
     },
     "field": {
       "CHANGE_REQUEST_CHANGE_POSITION": {
@@ -670,6 +672,27 @@
         "MATERIALISED": "Materialised",
         "OPEN_ACTIONS": "Open treatment actions",
         "REOPENED": "Times reopened"
+      },
+      "UPDATE_REQUEST": {
+        "REQUEST": "Number of requests",
+        "ENTITY": "Entity",
+        "PROJECT": "Project",
+        "STATUS": "Request status",
+        "ISSUED_DATE": "Issued date",
+        "DUE_DATE": "Due date",
+        "SUBMITTED": "Submitted",
+        "ACCEPTED": "Accepted (completed)",
+        "OVERDUE": "Overdue"
+      },
+      "FOLLOW_UP": {
+        "FOLLOW_UP": "Number of projects to follow up",
+        "PROJECT": "Project",
+        "PORTFOLIO": "Portfolio",
+        "REASON": "Reason",
+        "CURRENT_OBSTACLE": "Obstacle",
+        "NEXT_ACTION": "Next action",
+        "NEXT_ACTION_OWNER": "Action owner",
+        "NEXT_ACTION_DUE_DATE": "Next action due"
       }
     },
     "filterField": "Filter on",
@@ -699,6 +722,23 @@
           "HIGH": "High",
           "VERY_HIGH": "Very high",
           "CRITICAL": "Critical"
+        }
+      },
+      "UPDATE_REQUEST": {
+        "STATUS": {
+          "ISSUED": "Issued",
+          "IN_PROGRESS": "Response in progress",
+          "RESPONDED": "Response with AHDA",
+          "CLOSED": "Closed"
+        }
+      },
+      "FOLLOW_UP": {
+        "REASON": {
+          "STALLED": "Stalled",
+          "SUSPENDED": "Suspended",
+          "LATE": "Late",
+          "ACTION_OVERDUE": "Action overdue",
+          "OPEN_OBSTACLE": "Open obstacle"
         }
       }
     },
@@ -839,9 +879,11 @@
     "textInvalidCharacter": "Remove the tab or other control character: only line breaks are kept.",
     "source": {
       "label": "Source",
-      "hint": "What the visual counts: one row per project, or one per risk.",
+      "hint": "What the visual counts: one row per project, risk, update request, or project to follow up.",
       "PROJECTS": "Projects",
-      "RISKS": "Risks"
+      "RISKS": "Risks",
+      "UPDATE_REQUESTS": "Update requests",
+      "FOLLOW_UP": "Projects to follow up"
     },
     "replacedBySource": "The figures were replaced by the new source's first ones: a visual counts one source's records.",
     "itemFields": "Items and people",
@@ -858,6 +900,34 @@
     "heatmapColumnNames": "Column names: {field}",
     "heatmapNamesNone": "This field lists no values to name.",
     "heatmapNameAr": "Arabic name of {field} {value}",
-    "heatmapNameEn": "English name of {field} {value}"
+    "heatmapNameEn": "English name of {field} {value}",
+    "recordCount": {
+      "RISKS": "Number of risks",
+      "UPDATE_REQUESTS": "Number of requests",
+      "FOLLOW_UP": "Number of projects to follow up"
+    },
+    "recordGroupHint": {
+      "RISKS": "{count} risks",
+      "UPDATE_REQUESTS": "{count} requests",
+      "FOLLOW_UP": "{count} projects"
+    },
+    "recordFieldCoverage": {
+      "RISKS": "{count} of {total} risks have a value",
+      "UPDATE_REQUESTS": "{count} of {total} requests have a value",
+      "FOLLOW_UP": "{count} of {total} projects have a value"
+    },
+    "filtersHintRecords": {
+      "RISKS": "Only risks with one of the ticked values (theirs, or their project's) are counted. Up to {count} filters.",
+      "UPDATE_REQUESTS": "Only requests with one of the ticked values (theirs, or their project's) are counted. Up to {count} filters.",
+      "FOLLOW_UP": "Only projects to follow up with one of the ticked values are counted. Up to {count} filters."
+    },
+    "datePeriod": {
+      "THIS_MONTH": "This month",
+      "LAST_THREE_MONTHS": "Last 3 months",
+      "THIS_YEAR": "This year"
+    },
+    "rowLimit": "Show only the first rows",
+    "rowLimitCount": "Number of rows",
+    "rowLimitHint": "From 1 to {count}. The rows run in the order of the first column that groups them, then the next."
   }
 }

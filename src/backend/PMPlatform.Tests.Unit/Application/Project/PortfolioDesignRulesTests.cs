@@ -642,14 +642,33 @@ public sealed class PortfolioDesignRulesTests
 
     /// <summary>Rule 5 widened: a yes/no filters by TRUE or FALSE, a date by year.</summary>
     [Fact]
-    public void YesNoAndDateFieldsFilterByYesNoAndYear()
+    public void YesNoAndDateFieldsFilterByYesNoAndYearMonthOrPeriod()
     {
         Assert.Null(Issue(Drawing(filters: [new(Strategic, ["TRUE"]), new(PlannedEnd, ["2026", "2027"]), new(ActivatedAt, ["2025"])])));
+        Assert.Null(Issue(Drawing(filters: [new(PlannedEnd, ["2026-03", "THIS_MONTH", "LAST_THREE_MONTHS", "THIS_YEAR"])])));
         Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(Strategic, ["true"])]))?.Code);
         Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(Strategic, ["YES"])]))?.Code);
         Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(PlannedEnd, ["26"])]))?.Code);
-        Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(PlannedEnd, ["2026-03"])]))?.Code);
+        Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(PlannedEnd, ["2026-13"])]))?.Code);
+        Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(PlannedEnd, ["LAST_YEAR"])]))?.Code);
+        Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(Strategic, ["THIS_MONTH"])]))?.Code);
         Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(Budget, ["1"])]))?.Code);
+    }
+
+    /// <summary>A date filter's periods are counted back from today: this month, it and the two before it, this year; years and months stay as they are.</summary>
+    [Fact]
+    public void ADateFiltersPeriodsAreResolvedOnTodaysDate()
+    {
+        PortfolioVisualInput visual = Drawing(filters: [new(PlannedEnd, ["LAST_THREE_MONTHS", "2024"]), new(ActivatedAt, ["THIS_MONTH"]), new(Strategic, ["TRUE"])]);
+
+        PortfolioVisualInput resolved = PortfolioDesignService.WithPeriods(visual, new DateOnly(2027, 2, 14));
+
+        Assert.Equal(["2026-12", "2027-01", "2027-02", "2024"], resolved.Filters![0].Values);
+        Assert.Equal(["2027-02"], resolved.Filters[1].Values);
+        Assert.Equal(["TRUE"], resolved.Filters[2].Values);
+        Assert.Equal(["2027"], PortfolioDesignService.WithPeriods(Drawing(filters: [new(PlannedEnd, ["THIS_YEAR"])]), new DateOnly(2027, 2, 14)).Filters![0].Values);
+        PortfolioVisualInput noPeriod = Drawing(filters: [new(PlannedEnd, ["2026"])]);
+        Assert.Same(noPeriod, PortfolioDesignService.WithPeriods(noPeriod, new DateOnly(2027, 2, 14)));
     }
 
     /// <summary>A line draws one to three field values, never fixed measures, and is grouped by a field only.</summary>

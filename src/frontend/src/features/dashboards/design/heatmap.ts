@@ -9,6 +9,7 @@ import {
   type VisualGroup,
 } from './designApi.ts';
 import { fieldName, fieldValueText, isDateType, valuesFor } from './fields.ts';
+import { isRecordsSource, recordCount } from './recordFields.ts';
 import { RISK_COUNT } from './riskFields.ts';
 
 // The heatmap (22 Nov 2026, "a heatmap matrix visual for cases like risks"): one figure per pair of two fields' values, rows by `groupField`,
@@ -97,7 +98,10 @@ export function asHeatmap(visual: Visual, fields: readonly FieldDescriptor[]): V
     ...visual,
     visualType: 'HEATMAP',
     measures: [],
-    values: kept.length > 0 ? kept.slice(0, 1) : [visual.source === 'RISKS' ? RISK_COUNT : counted],
+    values:
+      kept.length > 0
+        ? kept.slice(0, 1)
+        : [isRecordsSource(visual.source) ? recordCount(visual.source) : counted],
     groupBy: 'NONE',
     groupField: rows.key,
     columnField: columns.key,

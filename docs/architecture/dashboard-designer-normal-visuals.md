@@ -28,12 +28,7 @@ The frontend no longer converts anything. "Make editable", the split of the widg
 
 ## Not converted yet
 
-These three sections stay as they are, because no field of the designer's catalogue holds their data:
-
-- TOP_FOLLOW_UP needs each project's follow-up reason, current obstacle and next action.
-- ENTITY_COMPLETION and ENTITY_COMPLETION_TABLE need the update requests each entity was issued and answered in a period.
-
-Converting them means adding that data to the catalogue first.
+None since 12 Dec 2026. The three sections left here (TOP_FOLLOW_UP, ENTITY_COMPLETION and ENTITY_COMPLETION_TABLE) are converted too, after their data was added to the designer: see dashboard-designer-update-requests.md.
 
 ## What the converted widgets no longer draw
 

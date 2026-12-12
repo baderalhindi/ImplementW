@@ -42,7 +42,8 @@ import {
 } from './fields.ts';
 import { asHeatmap, heatmapTitle, heatmapVisual } from './heatmap.ts';
 import { MAP_PLACES, mapVisual } from './mapVisual.ts';
-import { isRiskField, riskFigures, riskMissingText } from './riskFields.ts';
+import { isRecordsSource, recordFigures } from './recordFields.ts';
+import { isRiskField, riskMissingText } from './riskFields.ts';
 import { textBoxVisual } from './textBox.ts';
 import {
   asColumnTable,
@@ -276,9 +277,9 @@ export function withType(
   fields: readonly FieldDescriptor[] = [],
 ): Visual {
   const next = withTypeOnProjects(before, type, fields);
-  // A visual on Risks draws risk fields only: where none of its values fit the new type, it starts again from the number of risks.
-  return before.source === 'RISKS' && type !== 'TABLE' && !drawsFields(next)
-    ? { ...next, ...riskFigures(type) }
+  // A visual on a record source draws its fields only: where none of its values fit the new type, it starts again from the number of records.
+  return isRecordsSource(before.source) && type !== 'TABLE' && !drawsFields(next)
+    ? { ...next, ...recordFigures(before.source, type) }
     : next;
 }
 
@@ -373,9 +374,9 @@ export function autoTitle(
     const columns = visual.columns ?? [];
     const figure = columns.find((column) => !groupsRows(column));
     const grouping = columns.find(groupsRows);
-    if (figure === undefined && visual.source === 'RISKS') {
-      // A list of risks, one per row: "Risks".
-      return translate(language, 'dashboards.designer.source.RISKS');
+    if (figure === undefined && isRecordsSource(visual.source)) {
+      // A list of records, one per row: "Risks", "Projects to follow up".
+      return translate(language, `dashboards.designer.source.${visual.source}`);
     }
     const measure =
       figure === undefined

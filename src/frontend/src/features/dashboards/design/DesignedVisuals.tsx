@@ -42,6 +42,7 @@ import {
 import { hasColumns } from './tableColumns.ts';
 import { frameOf, isTextBox } from './textBox.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
+import { isRecordsSource } from './recordFields.ts';
 import { countsEveryRisk } from './riskFields.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
 import { DonutSizesProvider } from '../components/DonutSizes.tsx';
@@ -80,7 +81,7 @@ function fullFigure(
 function isWholeProjectField(visual: VisualResult): boolean {
   return (
     (visual.visualType === 'CARD' || visual.visualType === 'GAUGE') &&
-    visual.source !== 'RISKS' &&
+    !isRecordsSource(visual.source) &&
     (visual.values?.length ?? 0) === 1 &&
     (visual.groupField ?? null) === null &&
     (visual.filters?.length ?? 0) === 0

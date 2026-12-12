@@ -24,13 +24,8 @@ import {
   type VisualType,
 } from './designApi.ts';
 import { mapOptionsOf } from './mapVisual.ts';
-import {
-  isRiskCount,
-  RISK_PROJECT_DIMENSIONS,
-  RISK_PROJECTION,
-  riskCodeText,
-  riskCountText,
-} from './riskFields.ts';
+import { isRecordCount, isRecordsSource, recordCountText } from './recordFields.ts';
+import { RISK_PROJECT_DIMENSIONS, RISK_PROJECTION, riskCodeText } from './riskFields.ts';
 import { sentText } from './textBox.ts';
 import { takesLegend } from './legend.ts';
 import { keptLegendPosition } from './legendPosition.ts';
@@ -74,8 +69,8 @@ export function fieldName(key: string, language: Language): string {
 
 /** "Sum of Actual expenditure to date": a value's words, as a title, a series and a column heading read it. */
 export function fieldValueText(value: FieldValue, language: Language): string {
-  if (isRiskCount(value)) {
-    return riskCountText(language);
+  if (isRecordCount(value)) {
+    return recordCountText(value.field, language);
   }
   // translate() isolates each parameter for display; a stored title is plain text.
   return translate(language, `dashboards.designer.aggregationOf.${value.aggregation}`, {
@@ -318,6 +313,17 @@ export function filterFieldsFor(
   );
 }
 
+/** The periods a date filter offers, counted back from today on the server (12 Dec 2026): this month, it and the two before it, this year. */
+export const DATE_PERIODS = ['THIS_MONTH', 'LAST_THREE_MONTHS', 'THIS_YEAR'] as const;
+
+/** The months a date filter offers (12 Dec 2026): this one and the eleven before it, latest first, as `2026-03`. */
+export function filterMonths(now: Date = new Date()): string[] {
+  return Array.from({ length: 12 }, (_, index) => {
+    const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - index, 1));
+    return `${String(month.getUTCFullYear())}-${String(month.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
+}
+
 /** The years a date filter offers: the last ten, this one and the next five. */
 export function filterYears(now: Date = new Date()): string[] {
   const year = now.getUTCFullYear();
@@ -425,6 +431,7 @@ export function normalized<T extends Visual>(visual: T): T {
     showLegend: _showLegend,
     legendPosition: _legendPosition,
     showCoverage: _showCoverage,
+    rowLimit,
     text,
     map,
     ...rest
@@ -433,7 +440,7 @@ export function normalized<T extends Visual>(visual: T): T {
   return {
     ...rest,
     // The record source only where it is not the projects, so a design saved before reads back equal.
-    ...(source === 'RISKS' ? { source } : {}),
+    ...(isRecordsSource(source) ? { source } : {}),
     // Children only on a container, which always sends its list (empty or not), each child as a top-level visual is sent but with no page: it
     // is on its container's (1 Dec 2026 pages).
     ...(visual.visualType === 'CONTAINER'
@@ -474,7 +481,12 @@ export function normalized<T extends Visual>(visual: T): T {
     columns === null ||
     columns.length === 0
       ? {}
-      : { columns, showTotals: visual.showTotals !== false }),
+      : {
+          columns,
+          showTotals: visual.showTotals !== false,
+          // Its row limit only where it has one: a design saved before reads back equal.
+          ...(rowLimit === undefined || rowLimit === null ? {} : { rowLimit }),
+        }),
     // Only on a pie, a donut or a widget section (whose widget may draw a donut), and only when its legend is off: a design saved before
     // reads back equal.
     ...((visual.visualType === 'PIE' ||
@@ -526,7 +538,7 @@ export function dimensionKey(groupBy: GroupBy): string {
 export function filterDimensionsFor(
   source: RecordSource,
 ): readonly Exclude<GroupBy, 'NONE' | 'STAGE'>[] {
-  return source === 'RISKS'
+  return isRecordsSource(source)
     ? FILTER_DIMENSIONS.filter((dimension) =>
         (RISK_PROJECT_DIMENSIONS as readonly GroupBy[]).includes(dimension),
       )
@@ -606,7 +618,18 @@ export function filterOptions(
         return ['TRUE', 'FALSE'].map((value) => ({ value, label: booleanText(value, t) }));
       }
       if (field !== undefined && isDateType(field.type)) {
-        return filterYears().map((year) => ({ value: year, label: year }));
+        // A period counted back from today first (12 Dec 2026), then the last twelve months, then the years.
+        return [
+          ...DATE_PERIODS.map((period) => ({
+            value: period,
+            label: t(`dashboards.designer.datePeriod.${period}`),
+          })),
+          ...filterMonths().map((month) => ({
+            value: month,
+            label: dateKeyText(month, 'MONTH', language),
+          })),
+          ...filterYears().map((year) => ({ value: year, label: year })),
+        ];
       }
       return (field?.values ?? []).map((value) => ({
         value,

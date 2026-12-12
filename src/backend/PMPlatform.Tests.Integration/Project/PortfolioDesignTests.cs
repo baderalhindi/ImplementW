@@ -481,37 +481,46 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
     }
 
     [Fact]
-    public async Task ATableSectionsHiddenColumnsAreSavedAndReadBack()
+    public async Task ATableSectionIsSavedAsAColumnTableWithoutItsHiddenColumns()
     {
         using HttpClient client = host.Api.CreateClient();
         string manager = (await client.SignInOrFailAsync(2)).AccessToken;
 
-        object design = DesignOf(
-            Visual("By sector", "SECTION", 0, 0, 12, 8, section: "SECTOR_TABLE", hiddenColumns: ["VALUE", "GAP"]),
-            Visual("By portfolio", "SECTION", 0, 8, 12, 6, section: "PORTFOLIO_TABLE", hiddenColumns: []),
-            Visual("Card", "CARD", 0, 14, 4, 2, measures: ["PROJECTS"]));
-        string?[] expected = ["VALUE,GAP", null, null];
+        // The section with every column shown, then with two hidden: both become column tables, the second without those columns.
+        using HttpResponseMessage full = await client.PostAsync($"{Design}/preview", manager,
+            DesignOf(Visual("By sector", "SECTION", 0, 0, 12, 8, section: "SECTOR_TABLE", hiddenColumns: [])));
+        Assert.Equal(HttpStatusCode.OK, full.StatusCode);
+        string[] all = ColumnsOf(await full.ReadObjectAsync());
+        object design = DesignOf(Visual("By sector", "SECTION", 0, 0, 12, 8, section: "SECTOR_TABLE", hiddenColumns: ["VALUE", "GAP"]));
 
         using HttpResponseMessage preview = await client.PostAsync($"{Design}/preview", manager, design);
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
-        Assert.Equal(expected, HiddenOf(await preview.ReadObjectAsync()));
+        AssertConverted(await preview.ReadObjectAsync(), all);
 
         using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
-        Assert.Equal(expected, HiddenOf(await saved.ReadObjectAsync()));
+        AssertConverted(await saved.ReadObjectAsync(), all);
 
         using HttpResponseMessage read = await client.GetAsync(Design, manager);
         Assert.Equal(HttpStatusCode.OK, read.StatusCode);
-        Assert.Equal(expected, HiddenOf(await read.ReadObjectAsync()));
-        // An empty list is stored as null: the section shows every column.
-        Assert.Equal(["1:{VALUE,GAP}", "2:", "3:"], await host.Database.QueryAsync(
-            "SELECT sort_order || ':' || COALESCE(hidden_columns::text, '') FROM project.portfolio_visual ORDER BY sort_order"));
+        AssertConverted(await read.ReadObjectAsync(), all);
+        Assert.Equal(["1:TABLE:"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || visual_type || ':' || COALESCE(hidden_columns::text, '') FROM project.portfolio_visual ORDER BY sort_order"));
 
         using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
 
-        static string?[] HiddenOf(JsonObject view) =>
-            [.. view["visuals"]!.AsArray().Select(v => v!["hiddenColumns"] is JsonArray codes ? string.Join(',', codes.Select(c => c!.GetValue<string>())) : null)];
+        static string[] ColumnsOf(JsonObject view) =>
+            [.. view["visuals"]![0]!["columns"]!.AsArray().Select(c => c!["key"]!.GetValue<string>())];
+
+        static void AssertConverted(JsonObject view, string[] all)
+        {
+            JsonNode visual = view["visuals"]![0]!;
+            Assert.Equal(("TABLE", null), (visual["visualType"]!.GetValue<string>(), visual["hiddenColumns"] as JsonArray));
+            string[] shown = ColumnsOf(view);
+            Assert.Subset(all.ToHashSet(StringComparer.Ordinal), shown.ToHashSet(StringComparer.Ordinal));
+            Assert.True(shown.Length < all.Length);
+        }
     }
 
     [Fact]
@@ -979,8 +988,8 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
 
-        object gauge = DesignOf(Visual("Risk gauge", "GAUGE", 0, 0, 4, 3, values: count, source: "RISKS"));
-        using HttpResponseMessage refused = await client.PutAsync(Design, manager, gauge, ifMatch: null);
+        object map = DesignOf(Visual("Risk map", "MAP", 0, 0, 4, 3, values: count, source: "RISKS"));
+        using HttpResponseMessage refused = await client.PutAsync(Design, manager, map, ifMatch: null);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
         JsonObject body = await refused.ReadObjectAsync();
         Assert.Equal(("PROJECT_PORTFOLIO_DESIGN_INVALID", "visuals[0].source", "NOT_ALLOWED"), (body["code"]!.GetValue<string>(),

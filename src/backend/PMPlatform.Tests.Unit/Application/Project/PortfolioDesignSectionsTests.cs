@@ -1,4 +1,5 @@
 using PMPlatform.Application.Features.Dashboards;
+using PMPlatform.Application.Features.ExternalParticipation;
 using PMPlatform.Application.Features.IdentityAccess.Contracts.Administration;
 using PMPlatform.Application.Features.Project.Contracts;
 using PMPlatform.Application.Features.Project.Insights;
@@ -31,11 +32,17 @@ public sealed class PortfolioDesignSectionsTests
         "PUBLISHED_FINANCIALS", "CURRENT_FINANCIALS",
     ];
 
-    /// <summary>The sections the catalogue cannot draw yet: kept as they are.</summary>
-    private static readonly PortfolioSection[] Kept = [PortfolioSection.TopFollowUp, PortfolioSection.EntityCompletion, PortfolioSection.EntityCompletionTable];
+    /// <summary>The update request fields and the projects-to-follow-up fields, as their readers offer them (the readers' fields read nothing).</summary>
+    private static readonly IReadOnlyList<PortfolioFieldDescriptor> UpdateRequestFields =
+        new PortfolioUpdateRequestReader(null!, null!, null!, null!, null!).FieldsAsync(DateTimeOffset.UnixEpoch, CancellationToken.None).Result;
+
+    private static readonly IReadOnlyList<PortfolioFieldDescriptor> FollowUpFields =
+        new PortfolioFollowUpReader(null!, null!, null!).FieldsAsync(DateTimeOffset.UnixEpoch, CancellationToken.None).Result;
 
     private static FieldIssue? Issue(IReadOnlyList<PortfolioVisualInput> visuals, int pages = 1) =>
-        PortfolioDesignService.Issue(new PortfolioDesignInput(visuals, [.. Enumerable.Repeat(new PortfolioDesignPage(null), pages)]), ProjectFields, RiskFields);
+        PortfolioDesignService.Issue(
+            new PortfolioDesignInput(visuals, [.. Enumerable.Repeat(new PortfolioDesignPage(null), pages)]), ProjectFields,
+            new PortfolioDesignService.RecordCatalogues(RiskFields, UpdateRequestFields, FollowUpFields));
 
     private static PortfolioVisualInput Section(PortfolioSection section, decimal row, decimal width, decimal height, string? widgetCode = null, int page = 1) =>
         new(new BilingualLabel("قسم", "Section"), PortfolioVisualType.Section, [], PortfolioGroupBy.None, 0, row, width, height, section, WidgetCode: widgetCode,
@@ -49,8 +56,9 @@ public sealed class PortfolioDesignSectionsTests
     {
         IReadOnlyList<PortfolioVisualInput> normal = PortfolioDesignService.WithoutSections(PortfolioDesignService.StandardDesign);
 
+        // Since 12 Dec 2026 no section is kept: every one is a normal visual.
         Assert.Null(Issue(normal));
-        Assert.Equal(Kept.Order(), normal.Select(v => v.Section).OfType<PortfolioSection>().Order());
+        Assert.DoesNotContain(normal, v => v.Section is not null || v.VisualType == PortfolioVisualType.Section);
         Assert.DoesNotContain(normal.SelectMany(v => v.Children ?? []), c => c.Section is not null);
     }
 
@@ -111,6 +119,56 @@ public sealed class PortfolioDesignSectionsTests
         Assert.Equal(
             ["SECTOR", "PROJECTS", "MEASURED", "AVERAGE_PLANNED", "AVERAGE_ACTUAL", "ON_PLAN", "NEEDING_FOLLOW_UP"],
             table.Columns!.Select(c => c.Key));
+        Assert.Null(Issue([table]));
+    }
+
+    [Fact]
+    public void UpdateCompletionByEntityIsAGaugeOfThisMonthsAcceptedRequests()
+    {
+        PortfolioVisualInput gauge = Assert.Single(PortfolioDesignService.WithoutSections([Section(PortfolioSection.EntityCompletion, 0, 6, 5)]));
+
+        Assert.Equal((PortfolioVisualType.Gauge, PortfolioRecordSource.UpdateRequests), (gauge.VisualType, gauge.Source));
+        Assert.Equal(new PortfolioFieldValue(PortfolioUpdateRequestFields.Accepted, PortfolioFieldAggregation.ShareTrue), Assert.Single(gauge.Values!));
+        PortfolioFieldFilter filter = Assert.Single(gauge.Filters!);
+        Assert.Equal((PortfolioUpdateRequestFields.IssuedDate, "THIS_MONTH"), (filter.Field, Assert.Single(filter.Values)));
+        Assert.Equal((0m, 0m, 6m, 5m), (gauge.LayoutColumn, gauge.LayoutRow, gauge.LayoutWidth, gauge.LayoutHeight));
+        Assert.Null(Issue([gauge]));
+    }
+
+    [Fact]
+    public void TheEntityCompletionTableIsAColumnTableOfRequestsByEntityWithoutItsHiddenColumns()
+    {
+        PortfolioVisualInput section = Section(PortfolioSection.EntityCompletionTable, 0, 12, 8) with { HiddenColumns = ["SUBMITTED"] };
+
+        PortfolioVisualInput table = Assert.Single(PortfolioDesignService.WithoutSections([section]));
+
+        Assert.Equal((PortfolioVisualType.Table, PortfolioRecordSource.UpdateRequests), (table.VisualType, table.Source));
+        Assert.Equal(
+            [
+                (PortfolioUpdateRequestFields.Entity, PortfolioTableAggregation.None), (PortfolioUpdateRequestFields.Request, PortfolioTableAggregation.Count),
+                (PortfolioUpdateRequestFields.Accepted, PortfolioTableAggregation.CountTrue), (PortfolioUpdateRequestFields.Overdue, PortfolioTableAggregation.CountTrue),
+                (PortfolioUpdateRequestFields.Accepted, PortfolioTableAggregation.ShareTrue),
+            ],
+            table.Columns!.Select(c => (c.Key, c.Aggregation!.Value)));
+        Assert.Null(Issue([table]));
+    }
+
+    [Fact]
+    public void TheTopTenToFollowUpIsATableOfTenRowsReasonAndDueDateFirst()
+    {
+        PortfolioVisualInput section = Section(PortfolioSection.TopFollowUp, 0, 12, 7) with { HiddenColumns = ["PORTFOLIO", "TITLE"] };
+
+        PortfolioVisualInput table = Assert.Single(PortfolioDesignService.WithoutSections([section]));
+
+        Assert.Equal((PortfolioVisualType.Table, PortfolioRecordSource.FollowUp, 10, false), (table.VisualType, table.Source, table.RowLimit, table.ShowTotals));
+        // The project stays though it was hidden: a row is one project.
+        Assert.Equal(
+            [
+                PortfolioFollowUpFields.Reason, PortfolioFollowUpFields.NextActionDueDate, PortfolioFollowUpFields.Project, PortfolioFollowUpFields.CurrentObstacle,
+                PortfolioFollowUpFields.NextAction,
+            ],
+            table.Columns!.Select(c => c.Key));
+        Assert.All(table.Columns!, c => Assert.Equal(PortfolioTableAggregation.None, c.Aggregation));
         Assert.Null(Issue([table]));
     }
 }

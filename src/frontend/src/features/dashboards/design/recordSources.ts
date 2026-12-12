@@ -7,20 +7,28 @@ import {
 } from './designApi.ts';
 import { NO_FIELD_DATA } from './fields.ts';
 import { asHeatmap } from './heatmap.ts';
-import { RISK_PROJECT_DIMENSIONS, RISK_TABLE_COLUMNS, riskFigures } from './riskFields.ts';
+import { isRecordsSource, recordFigures, recordTableColumns, takesGauge } from './recordFields.ts';
+import { RISK_PROJECT_DIMENSIONS } from './riskFields.ts';
 import { NEW_TABLE_COLUMNS } from './tableColumns.ts';
 import { asLine, firstGrouping, groupBysFor, newVisual, VISUAL_TYPES } from './visuals.ts';
 
-// What a visual counts (20 Nov 2026, docs/architecture/dashboard-designer-record-sources.md): projects, one row each (the default), or risks.
-// A visual on Risks draws risk fields only — no Portfolio figures — grouped by a risk field or a project attribute through the risk's project.
+// What a visual counts (20 Nov 2026, docs/architecture/dashboard-designer-record-sources.md): projects, one row each (the default), risks,
+// update requests issued to external entities, or projects to follow up (12 Dec 2026, dashboard-designer-update-requests.md). A visual on a
+// record source draws its fields only — no Portfolio figures — grouped by its field or a project attribute through the record's project.
 // The API checks the same rules (PortfolioDesignService).
 
 /** The record sources, in the Source select's order. */
-export const RECORD_SOURCES: readonly RecordSource[] = ['PROJECTS', 'RISKS'];
+export const RECORD_SOURCES: readonly RecordSource[] = [
+  'PROJECTS',
+  'RISKS',
+  'UPDATE_REQUESTS',
+  'FOLLOW_UP',
+];
 
-/** The types that may count another source than projects: a gauge, a map, a text box, a section and a container count projects only. */
+/** The types that may count another source than projects: a map, a text box, a section and a container count projects only. */
 export const SOURCE_TYPES: readonly VisualType[] = [
   'CARD',
+  'GAUGE',
   'BAR',
   'COLUMN',
   'PIE',
@@ -35,17 +43,31 @@ export function takesSource(type: VisualType): boolean {
   return SOURCE_TYPES.includes(type);
 }
 
+/** Whether any visual, a container's included, counts the records of a record source. */
+export function countsRecords(visuals: readonly Pick<Visual, 'source' | 'children'>[]): boolean {
+  return visuals.some(
+    (visual) => isRecordsSource(visual.source) || countsRecords(visual.children ?? []),
+  );
+}
+
 /** The records a visual counts: projects unless it says otherwise. */
 export function sourceOf(visual: Pick<Visual, 'source'>): RecordSource {
   return visual.source ?? 'PROJECTS';
 }
 
-/** The types a visual on `source` may change to. */
+/** The types a visual on `source` may change to: a gauge only on a source with a yes/no field to take the share of. */
 export function typesFor(source: RecordSource): readonly VisualType[] {
-  return source === 'PROJECTS' ? VISUAL_TYPES : VISUAL_TYPES.filter(takesSource);
+  return isRecordsSource(source)
+    ? VISUAL_TYPES.filter((type) => takesSource(type) && (type !== 'GAUGE' || takesGauge(source)))
+    : VISUAL_TYPES;
 }
 
-/** The project attributes a visual of `type` on `source` may be grouped by: a risk's through its project, which has no stage or on-plan indicator. */
+/** The sources a visual of `type` may count, in the Source select's order. */
+export function sourcesFor(type: VisualType): readonly RecordSource[] {
+  return RECORD_SOURCES.filter((source) => typesFor(source).includes(type));
+}
+
+/** The project attributes a visual of `type` on `source` may be grouped by: a record's through its project, which has no stage or on-plan indicator. */
 export function groupBysOf(type: VisualType, source: RecordSource): readonly GroupBy[] {
   const groupings = groupBysFor(type);
   return source === 'PROJECTS'
@@ -67,7 +89,7 @@ export function withSource(
   source: RecordSource,
   projectFields: readonly FieldDescriptor[] = [],
 ): Visual {
-  if (sourceOf(visual) === source || !takesSource(visual.visualType)) {
+  if (sourceOf(visual) === source || !sourcesFor(visual.visualType).includes(source)) {
     return visual;
   }
   const type = visual.visualType;
@@ -85,18 +107,18 @@ export function withSource(
       ...cleared,
       measures: [],
       groupBy: 'NONE',
-      columns: [...(source === 'RISKS' ? RISK_TABLE_COLUMNS : NEW_TABLE_COLUMNS)],
+      columns: isRecordsSource(source) ? recordTableColumns(source) : [...NEW_TABLE_COLUMNS],
       showTotals: true,
     };
   }
   if (type === 'HEATMAP') {
     // A heatmap starts again on the new source's first two axis fields, the risk matrix on Risks (heatmap.ts).
-    return source === 'RISKS'
-      ? { ...cleared, ...riskFigures(type) }
+    return isRecordsSource(source)
+      ? { ...cleared, ...recordFigures(source, type) }
       : (asHeatmap({ ...cleared, measures: [], groupBy: 'NONE' }, projectFields) ?? cleared);
   }
-  if (source === 'RISKS') {
-    return { ...cleared, ...riskFigures(type) };
+  if (isRecordsSource(source)) {
+    return { ...cleared, ...recordFigures(source, type) };
   }
   if (type === 'LINE') {
     return asLine({ ...cleared, measures: [], groupBy: 'NONE' }, projectFields) ?? cleared;

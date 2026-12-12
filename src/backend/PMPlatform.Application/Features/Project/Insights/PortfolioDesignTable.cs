@@ -127,6 +127,16 @@ internal sealed partial class PortfolioDesignService
     /// own measures, values, grouping and grouping field left empty. A table of risks (the 20 Nov 2026 record sources) takes no portfolio figure: its fields
     /// carry the figures.
     /// </summary>
+    /// <summary>The record fields whose rows are one project's each: a record's project, a risk's title (the 20 Nov 2026 record sources).</summary>
+    private static readonly HashSet<string> RecordProjectKeys = new(StringComparer.Ordinal)
+    {
+        PortfolioRiskFields.Project, PortfolioRiskFields.Title, PortfolioUpdateRequestFields.Project, PortfolioFollowUpFields.Project,
+    };
+
+    /// <summary>What is wrong with a column table's row limit, or null (12 Dec 2026): null, or 1 to <see cref="MaxTableRows"/>.</summary>
+    private static FieldIssue? RowLimitIssue(PortfolioVisualInput v) =>
+        v.RowLimit is { } limit && (limit < 1 || limit > MaxTableRows) ? new("rowLimit", FieldIssue.OutsideRange) : null;
+
     private static FieldIssue? ColumnsIssue(PortfolioVisualInput v, IReadOnlyList<PortfolioTableColumn> columns, Dictionary<string, PortfolioFieldDescriptor> catalogue)
     {
         if (columns.Count > MaxTableColumns)
@@ -136,7 +146,7 @@ internal sealed partial class PortfolioDesignService
 
         for (int index = 0; index < columns.Count; index++)
         {
-            if (ColumnIssue(columns[index], catalogue, measures: !IsRisks(v)) is { } issue)
+            if (ColumnIssue(columns[index], catalogue, measures: !IsRecords(v)) is { } issue)
             {
                 return new($"columns[{index}]{issue.Field}", issue.Code);
             }
@@ -279,7 +289,7 @@ internal sealed partial class PortfolioDesignService
         List<FieldRow> projects = records is not null ? FilteredRecords(visual, rows, records, catalogue) : FilteredProjects(visual, rows, cells, catalogue);
         List<int> grouped = [.. Enumerable.Range(0, columns.Count).Where(i => columns[i].Aggregation == PortfolioTableAggregation.None)];
         bool perProject = grouped.Any(i => columns[i] is { Kind: PortfolioTableColumnKind.Dimension, Key: TitleKey or FormalProjectIdKey }
-            || (records is not null && columns[i] is { Kind: PortfolioTableColumnKind.Field, Key: PortfolioRiskFields.Project or PortfolioRiskFields.Title }));
+            || (records is not null && columns[i].Kind == PortfolioTableColumnKind.Field && RecordProjectKeys.Contains(columns[i].Key)));
 
         // Each project's grouped cells, with the value its row is grouped and sorted by.
         List<(FieldRow Member, GroupedCell[] Keys)> keyed = [.. projects.Select(m => (m, grouped.Select(i => GroupedCellOf(columns[i], m)).ToArray()))];
@@ -289,13 +299,13 @@ internal sealed partial class PortfolioDesignService
                 .Select(g => (g.First().Keys, g.Select(k => k.Member).ToList()))
                 .OrderBy(g => g.Keys, GroupedCellComparer.Instance)];
 
-        List<PortfolioTableRow> tableRows = [.. groups.Take(MaxTableRows).Select(g =>
+        List<PortfolioTableRow> tableRows = [.. groups.Take(visual.RowLimit ?? MaxTableRows).Select(g =>
             new PortfolioTableRow(
                 g.Members.Select(m => m.Project.Project.Id).Distinct().Count(), perProject ? g.Members[0].Project.Project.Id : null, CellsOf(g.Members, g.Keys)))];
         return new PortfolioTableResult(
             [.. columns.Select(c => ColumnTypeOf(c, catalogue))], tableRows,
             visual.ShowTotals == false ? null : CellsOf(projects, null),
-            groups.Count > MaxTableRows);
+            visual.RowLimit is null && groups.Count > MaxTableRows);
 
         IReadOnlyList<PortfolioTableCell> CellsOf(List<FieldRow> members, GroupedCell[]? keys)
         {
@@ -326,7 +336,9 @@ internal sealed partial class PortfolioDesignService
                 bool masked = key is null && field is { IsSensitive: true } && !amounts;
                 BilingualLabel? name = named && key is not null ? labels.GetValueOrDefault(key) : null;
                 string? text = named ? name?.Ar ?? key : field?.Type is PortfolioFieldType.Code or PortfolioFieldType.Boolean ? key : null;
-                return new GroupedCell(key, new PortfolioTableCell(key, name, number, masked), number, text, null);
+                // A code runs in its field's order (12 Dec 2026), as a scale does: a follow-up reason most urgent first.
+                int listed = field is { Type: PortfolioFieldType.Code } && key is not null ? IndexOf(field.Values, key) : -1;
+                return new GroupedCell(key, new PortfolioTableCell(key, name, number, masked), number, text, listed >= 0 ? listed : null);
             }
 
             if (column.Key == TitleKey)
@@ -376,6 +388,19 @@ internal sealed partial class PortfolioDesignService
     }
 
     private static PortfolioTableCell Counted(int count) => new(null, null, count);
+
+    private static int IndexOf(IReadOnlyList<string> values, string value)
+    {
+        for (int i = 0; i < values.Count; i++)
+        {
+            if (string.Equals(values[i], value, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
 
     /// <summary>A measure over a row's projects: the insights' figures of the group (<paramref name="figures"/>), an amount masked without the amounts permission.</summary>
     private static PortfolioTableCell MeasureCell(TableMeasure measure, PortfolioBreakdownRow figures, IReadOnlyList<PortfolioProjectRow> members, bool amounts, int allProjects) => measure switch

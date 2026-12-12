@@ -56,7 +56,8 @@ import {
 import { MAX_PAGES, onPage, pageLabel, pageOf, pagesOf, withoutPage, withPage } from './pages.ts';
 import { PageTabs } from './PageTabs.tsx';
 import { readPaneHidden, writePaneHidden } from './paneHidden.ts';
-import { sourceOf } from './recordSources.ts';
+import { isRecordsSource, type RecordsSource } from './recordFields.ts';
+import { countsRecords, sourceOf } from './recordSources.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
 import {
   ConfirmDialog,
@@ -190,6 +191,7 @@ function withoutFigures(visual: VisualResult): Visual {
     hiddenColumns: visual.hiddenColumns,
     columns: visual.columns,
     showTotals: visual.showTotals,
+    rowLimit: visual.rowLimit,
     showLegend: visual.showLegend,
     legendPosition: visual.legendPosition,
     showCoverage: visual.showCoverage,
@@ -215,6 +217,7 @@ function figuresBasis(visual: Visual): string {
     filters,
     columns,
     showTotals,
+    rowLimit,
   } = normalized(visual);
   return JSON.stringify({
     visualType,
@@ -228,6 +231,7 @@ function figuresBasis(visual: Visual): string {
     filters,
     columns,
     showTotals,
+    rowLimit,
   });
 }
 
@@ -343,22 +347,37 @@ export function DashboardDesignerPage(): ReactElement {
   );
   // The governed fields the Data panel offers; until they load (or when they cannot be read) the Portfolio figures still are.
   const fields = useApiResource(useCallback((signal: AbortSignal) => designApi.fields(signal), []));
-  // The risk fields (record sources, 20 Nov 2026) are read once a visual counts risks or the Source select is opened, and the risk matrix that
-  // names their ratings and levels with them.
-  const [risksAsked, setRisksAsked] = useState(false);
-  const risksWanted = risksAsked || countsRisks(design);
-  const riskFields = useApiResource(
+  // A record source's fields (risks 20 Nov 2026; update requests and projects to follow up 12 Dec 2026) are read once a visual counts its
+  // records or the Source select is opened; the risk matrix that names the risks' ratings and levels with the risk fields.
+  const [recordsAsked, setRecordsAsked] = useState(false);
+  const recordsWanted = recordsAsked || countsRecords(design);
+  const risksWanted = recordsAsked || countsRisks(design);
+  const recordFields = useApiResource(
     useCallback(
-      (signal: AbortSignal) =>
-        risksWanted ? designApi.fields(signal, 'RISKS') : Promise.resolve<FieldDescriptor[]>([]),
-      [risksWanted],
+      async (signal: AbortSignal): Promise<Record<RecordsSource, FieldDescriptor[]>> => {
+        if (!recordsWanted) {
+          return { RISKS: [], UPDATE_REQUESTS: [], FOLLOW_UP: [] };
+        }
+        const [risks, requests, followUp] = await Promise.all([
+          designApi.fields(signal, 'RISKS'),
+          designApi.fields(signal, 'UPDATE_REQUESTS'),
+          designApi.fields(signal, 'FOLLOW_UP'),
+        ]);
+        return { RISKS: risks, UPDATE_REQUESTS: requests, FOLLOW_UP: followUp };
+      },
+      [recordsWanted],
     ),
   );
   const riskMatrix = useRiskMatrixWhen(risksWanted);
   /** The catalogue of a visual's source. */
-  const fieldsOf = (visual: Visual) => (sourceOf(visual) === 'RISKS' ? riskFields : fields);
+  const fieldsOf = (visual: Visual) => {
+    const source = sourceOf(visual);
+    return isRecordsSource(source)
+      ? { ...recordFields, data: recordFields.data?.[source] }
+      : fields;
+  };
   const askForRisks = useCallback(() => {
-    setRisksAsked(true);
+    setRecordsAsked(true);
   }, []);
   const showsCompletion = useShowsCompletion();
   const sources: SectionSources = {

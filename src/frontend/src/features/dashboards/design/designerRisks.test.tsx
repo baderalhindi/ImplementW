@@ -108,7 +108,12 @@ function api(
       // The risk matrix in force names the ratings and levels.
       .on('GET', /^\/configuration-resolutions\/RISK_MATRIX$/, { body: standardMatrix() })
       .on('GET', /^\/portfolio-insights\/design\/fields$/, (request) => ({
-        body: request.query.get('source') === 'RISKS' ? riskFieldsFixture() : designFieldsFixture(),
+        body:
+          request.query.get('source') === 'RISKS'
+            ? riskFieldsFixture()
+            : request.query.get('source') === null
+              ? designFieldsFixture()
+              : { fields: [] },
       }))
       .on('POST', /^\/portfolio-insights\/design\/preview$/, (request) => ({
         body: { isStandard: false, updatedAt: null, visuals: echo(visualsSent(request.body)) },
@@ -195,7 +200,7 @@ const RISK_LIST: TableColumn[] = [
 
 describe('the Source select', () => {
   test.each(['CARD', 'BAR', 'COLUMN', 'PIE', 'DONUT', 'LINE', 'TABLE'] as const)(
-    'a new %s offers Projects and Risks, starting as Projects',
+    'a new %s offers every source, starting as Projects',
     async (type) => {
       const mock = api();
       const user = userEvent.setup();
@@ -210,13 +215,30 @@ describe('the Source select', () => {
       ).toEqual([
         ['PROJECTS', en('dashboards.designer.source.PROJECTS')],
         ['RISKS', en('dashboards.designer.source.RISKS')],
+        ['UPDATE_REQUESTS', en('dashboards.designer.source.UPDATE_REQUESTS')],
+        ['FOLLOW_UP', en('dashboards.designer.source.FOLLOW_UP')],
       ]);
       // A visual starts as Projects, which is never sent.
       expect('source' in present(lastPreviewed(mock))).toBe(false);
     },
   );
 
-  test.each(['GAUGE', 'MAP', 'TEXT', 'CONTAINER'] as const)('a %s has none', async (type) => {
+  test('a new GAUGE offers the sources with a yes/no field to take the share of', async () => {
+    const mock = api();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'GAUGE');
+    await previewedLast(mock, { visualType: 'GAUGE' });
+
+    const select = await waitFor(() => present(sourceSelect(), 'The Source select of GAUGE'));
+    expect(Array.from(select.options).map((option) => option.value)).toEqual([
+      'PROJECTS',
+      'RISKS',
+      'UPDATE_REQUESTS',
+    ]);
+  });
+
+  test.each(['MAP', 'TEXT', 'CONTAINER'] as const)('a %s has none', async (type) => {
     const mock = api();
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
