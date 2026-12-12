@@ -235,10 +235,10 @@
   },
   "deleteDraft": {
     "title": "حذف مسودة خط الأساس",
-    "body": "هل تريد حذف مسودة خط الأساس هذه؟ لم تُقدَّم بعد. ويمكن إنشاء مرشح آخر بعدها."
+    "body": "هل تريد حذف مسودة خط الأساس هذه؟ لم تُقدَّم بعد. ويمكن تسجيل مرشح آخر بعدها."
   },
   "actions": {
-    "initialize": "إنشاء الجدول الزمني",
+    "initialize": "تسجيل الجدول الزمني",
     "addActivity": "إضافة نشاط",
     "editActivity": "تعديل {activity}",
     "reforecast": "تحديث التوقعات",
@@ -247,7 +247,7 @@
     "cancelActivity": "إلغاء {activity}",
     "addDependency": "إضافة اعتمادية",
     "removeDependency": "حذف",
-    "createCandidate": "إنشاء خط أساس مرشح",
+    "createCandidate": "تسجيل خط أساس مرشح",
     "submitBaseline": "تقديم",
     "deleteDraft": "حذف المسودة",
     "decideBaseline": "البت"

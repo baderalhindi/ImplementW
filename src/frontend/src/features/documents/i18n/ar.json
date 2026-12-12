@@ -44,7 +44,7 @@
     "scanState": "فحص البرمجيات الخبيثة",
     "scannedAt": "صدرت النتيجة {time}",
     "checksum": "بصمة SHA-256",
-    "createdAt": "تاريخ الإنشاء",
+    "createdAt": "تاريخ التسجيل",
     "updatedAt": "آخر تعديل"
   },
   "values": {
