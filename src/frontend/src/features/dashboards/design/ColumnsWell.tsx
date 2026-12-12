@@ -24,6 +24,7 @@ import {
   tableDimensionsFor,
   tableMeasuresFor,
 } from './tableColumns.ts';
+import { useMayDraw } from './designAccess.ts';
 import { sourceOf } from './recordSources.ts';
 import { measureHint } from './visuals.ts';
 
@@ -72,6 +73,12 @@ export function ColumnsWell({
     change(movedColumn(columns, from, to));
   };
 
+  // A column is offered only when the table with it is one the person's role shows (12 Dec 2026).
+  const mayDraw = useMayDraw();
+  const shows = (offer: Pick<Offer, 'kind' | 'key'>) => {
+    const column = addedColumn(columns, offer.kind, offer.key, catalogue);
+    return column === null || mayDraw(asColumnTable(visual, [...columns, column], catalogue));
+  };
   const query = search.trim().toLocaleLowerCase();
   const matches = (words: string) => query === '' || words.toLocaleLowerCase().includes(query);
   // A table on Risks offers its risks' project attributes and the risk fields; the Portfolio figures count projects, so not those.
@@ -86,7 +93,7 @@ export function ColumnsWell({
       hint: null,
       source: null,
     }))
-    .filter((offer) => matches(offer.name));
+    .filter((offer) => matches(offer.name) && shows(offer));
   const figures: Offer[] = measures
     .map((key) => ({
       kind: 'MEASURE' as const,
@@ -95,7 +102,7 @@ export function ColumnsWell({
       hint: null,
       source: measureHint(key, t),
     }))
-    .filter((offer) => matches(offer.name));
+    .filter((offer) => matches(offer.name) && shows(offer));
   // A column table is calculated over projects: the fields over time are not offered.
   const offered = catalogue.filter((field) => field.grain === 'PROJECT');
   const sources = [...new Set(offered.map((field) => field.projectionCode))].flatMap((code) => {
@@ -104,7 +111,8 @@ export function ColumnsWell({
       .filter(
         (field) =>
           field.projectionCode === code &&
-          (matches(name) || matches(fieldName(field.key, language)) || matches(field.fieldCode)),
+          (matches(name) || matches(fieldName(field.key, language)) || matches(field.fieldCode)) &&
+          shows({ kind: 'FIELD', key: field.key }),
       )
       .map((field) => ({
         kind: 'FIELD',

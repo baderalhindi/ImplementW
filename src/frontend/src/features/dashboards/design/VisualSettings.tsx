@@ -7,6 +7,7 @@ import { AxesFormat } from './AxesFormat.tsx';
 import { takesAxes } from './axes.ts';
 import { boxesContainer, isBoxSection } from './boxSections.ts';
 import { DataPanel } from './DataPanel.tsx';
+import { drawableVariant, useMayDraw } from './designAccess.ts';
 import { type FieldDescriptor, type Visual, type VisualType } from './designApi.ts';
 import {
   hiddenColumnsOf,
@@ -375,6 +376,7 @@ export function VisualSettings({
   onRemove: () => void;
 }): ReactElement {
   const { t } = useI18n();
+  const mayDraw = useMayDraw();
   const id = useId();
   // A section shows the dashboard's own figures: only its titles and size are the designer's.
   const isSection = visual.visualType === 'SECTION';
@@ -478,24 +480,35 @@ export function VisualSettings({
                 className="field__input"
                 value={visual.visualType}
                 onChange={(event) => {
-                  change(withType(visual, event.target.value as VisualType, fields.data ?? []));
+                  const typed = withType(
+                    visual,
+                    event.target.value as VisualType,
+                    fields.data ?? [],
+                  );
+                  change(drawableVariant(typed, mayDraw) ?? typed);
                 }}
               >
-                {/* A visual on Risks takes the types that count risks; any other is not listed. */}
-                {typesFor(sourceOf(visual)).map((type) => (
-                  <option
-                    key={type}
-                    value={type}
-                    // A line draws fields only: it is offered once the catalogue gives it one.
-                    disabled={
-                      type === 'LINE' &&
-                      visual.visualType !== 'LINE' &&
-                      asLine(visual, fields.data ?? []) === null
-                    }
-                  >
-                    {t(`dashboards.designer.type.${type}`)}
-                  </option>
-                ))}
+                {/* A visual on Risks takes the types that count risks; any other is not listed, nor one the person's role draws nothing with. */}
+                {typesFor(sourceOf(visual))
+                  .filter(
+                    (type) =>
+                      type === visual.visualType ||
+                      drawableVariant(withType(visual, type, fields.data ?? []), mayDraw) !== null,
+                  )
+                  .map((type) => (
+                    <option
+                      key={type}
+                      value={type}
+                      // A line draws fields only: it is offered once the catalogue gives it one.
+                      disabled={
+                        type === 'LINE' &&
+                        visual.visualType !== 'LINE' &&
+                        asLine(visual, fields.data ?? []) === null
+                      }
+                    >
+                      {t(`dashboards.designer.type.${type}`)}
+                    </option>
+                  ))}
               </select>
             </div>
           )}

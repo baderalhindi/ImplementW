@@ -141,4 +141,23 @@ describe('a visual’s figures in the designer', () => {
       layoutWidth: 8,
     });
   });
+
+  test('a role is offered only what its dashboard shows: no map, gauge or heatmap for a Project Manager, and a card starts on a figure it sees', async () => {
+    const mock = openDesigner(withProjects(4), 'figures', 'R04');
+    await region();
+    const user = userEvent.setup();
+
+    const tile = (type: string) =>
+      screen.queryByRole('button', { name: en(`dashboards.designer.type.${type}`) });
+    expect(tile('MAP')).toBeNull();
+    expect(tile('GAUGE')).toBeNull();
+    expect(tile('HEATMAP')).toBeNull();
+    expect(tile('BAR')).not.toBeNull();
+
+    await user.click(screen.getByRole('button', { name: en('dashboards.designer.type.CARD') }));
+    await user.click(screen.getByRole('button', { name: en('dashboards.designer.saveOwn') }));
+    const saved = mock.requestsTo('PUT', /^\/portfolio-insights\/design\/mine$/).at(-1)
+      ?.body as DesignInput;
+    expect(saved.visuals.at(-1)).toMatchObject({ measures: ['ON_TRACK'], groupBy: 'NONE' });
+  });
 });

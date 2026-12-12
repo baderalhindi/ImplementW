@@ -75,6 +75,7 @@ import {
   withoutRefusedText,
 } from './textBox.ts';
 import { isWithheld, shownOnPage } from './withheld.ts';
+import { drawableVariant, useMayDraw } from './designAccess.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
 import { VisualBody } from './VisualBody.tsx';
 import { edgeScroller } from './edgeScroll.ts';
@@ -312,6 +313,7 @@ export function DashboardDesignerPage(): ReactElement {
   const [isStandard, setIsStandard] = useState(true);
   // A design per user (2 Dec 2026): who may only design for themselves saves their own, and may go back to the shared one.
   const designMode = useDesignMode();
+  const mayDraw = useMayDraw();
   const own = designMode === 'own';
   const [isPersonal, setIsPersonal] = useState(false);
   /** The "Use the shared design" confirmation, while it is asked. */
@@ -643,8 +645,18 @@ export function DashboardDesignerPage(): ReactElement {
     setSelectedKey(draft.key);
   };
 
+  /** A new visual of `type` as the person's role may draw it (designAccess.ts); null when there is no room, or nothing of the type it shows. */
+  const newDrawable = (type: VisualType, around: Visual[]) => {
+    const visual = newVisual(type, around, fields.data ?? []);
+    return visual === null ? null : drawableVariant(visual, mayDraw);
+  };
+  // The gallery offers the types the person's role can draw something with (12 Dec 2026); a line waits for the catalogue, as before.
+  const galleryTypes = GALLERY_TYPES.filter(
+    (type) => (type === 'LINE' && fields.data === undefined) || newDrawable(type, []) !== null,
+  );
+
   const add = (type: VisualType) => {
-    append(newVisual(type, visuals, fields.data ?? []));
+    append(newDrawable(type, visuals));
   };
 
   // The view's widgets no visual draws: each can be placed again from the gallery.
@@ -1534,7 +1546,7 @@ export function DashboardDesignerPage(): ReactElement {
                 </div>
                 <p className="designer__hint">{t('dashboards.designer.galleryHint')}</p>
                 <ul className="designer__types">
-                  {GALLERY_TYPES.map((type) => (
+                  {galleryTypes.map((type) => (
                     <li key={type}>
                       <button
                         type="button"
@@ -1543,7 +1555,7 @@ export function DashboardDesignerPage(): ReactElement {
                         disabled={type === 'LINE' && lineStart(fields.data ?? []) === null}
                         onPointerDown={(event) => {
                           startGalleryDrag(event, t(`dashboards.designer.type.${type}`), () =>
-                            newVisual(type, visuals, fields.data ?? []),
+                            newDrawable(type, visuals),
                           );
                         }}
                         onClick={() => {

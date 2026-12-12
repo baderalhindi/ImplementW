@@ -3,6 +3,7 @@ import { type ReactElement, useId, useState } from 'react';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import { type FieldDescriptor, type RecordSource, type Visual } from './designApi.ts';
+import { drawableVariant, useMayDraw } from './designAccess.ts';
 import { RECORD_SOURCES, sourceOf, withSource } from './recordSources.ts';
 
 /**
@@ -22,6 +23,7 @@ export function SourceSelect({
   onChange: (next: Visual) => void;
 }): ReactElement {
   const { t } = useI18n();
+  const mayDraw = useMayDraw();
   const id = useId();
   const [switched, setSwitched] = useState(false);
   return (
@@ -38,10 +40,16 @@ export function SourceSelect({
         onPointerDown={onOpen}
         onChange={(event) => {
           setSwitched(true);
-          onChange(withSource(visual, event.target.value as RecordSource, projectFields));
+          const next = withSource(visual, event.target.value as RecordSource, projectFields);
+          onChange(drawableVariant(next, mayDraw) ?? next);
         }}
       >
-        {RECORD_SOURCES.map((source) => (
+        {/* The sources the person's role can draw something of (12 Dec 2026). */}
+        {RECORD_SOURCES.filter(
+          (source) =>
+            source === sourceOf(visual) ||
+            drawableVariant(withSource(visual, source, projectFields), mayDraw) !== null,
+        ).map((source) => (
           <option key={source} value={source}>
             {t(`dashboards.designer.source.${source}`)}
           </option>
