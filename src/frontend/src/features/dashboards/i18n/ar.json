@@ -924,8 +924,16 @@
       "LAST_THREE_MONTHS": "آخر 3 أشهر",
       "THIS_YEAR": "هذا العام"
     },
-    "rowLimit": "عرض الصفوف الأولى فقط",
-    "rowLimitCount": "عدد الصفوف",
-    "rowLimitHint": "من 1 إلى {count}. ترتيب الصفوف حسب أول عمود يجمعها، ثم الذي يليه."
+    "topRows": "عرض الصفوف الأعلى فقط",
+    "topRowsShow": "عرض",
+    "topRowsTop": "الأعلى",
+    "topRowsBottom": "الأدنى",
+    "topRowsCount": "عدد الصفوف",
+    "topRowsBy": "حسب",
+    "topRowsTableOrder": "ترتيب الجدول",
+    "topRowsSummaryHighest": "الصفوف الـ{count} ذات أعلى قيمة في «{column}».",
+    "topRowsSummaryLowest": "الصفوف الـ{count} ذات أدنى قيمة في «{column}».",
+    "topRowsSummaryTableOrder": "أول {count} صفوف بترتيب الجدول: حسب أول عمود يجمعها، ثم الذي يليه.",
+    "topRowsRange": "من 1 إلى {count} صفًا."
   }
 }

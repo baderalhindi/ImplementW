@@ -10490,6 +10490,54 @@ tr[data-flagged='true'] {
   font-size: 0.75rem;
 }
 
+/*
+ * "Show only the top rows" (12 Dec 2026): under its checkbox, a framed box of two rows, Show [Top|Bottom] [N] and By [column], their names in a
+ * column of their own, and a sentence saying which rows the table shows.
+ */
+.designer-top-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.designer-top-rows__box {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-inline-start: calc(1.25rem + var(--space-2));
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.designer-top-rows__label {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.designer-top-rows__show {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.designer-top-rows__show .designer-toggle {
+  min-block-size: 2.25rem;
+}
+
+.designer-top-rows__count {
+  inline-size: 5.5rem;
+  min-inline-size: 0;
+}
+
+.designer-top-rows__summary {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 /* Toggle buttons in a segmented row: the pressed one filled with the primary tint. */
 .designer-toggles {
   display: inline-flex;

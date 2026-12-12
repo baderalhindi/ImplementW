@@ -361,6 +361,87 @@ describe('the Columns of a table', () => {
     await previewedLast(mock, { columns: [measure('VALUE_SAR'), dimension('SECTOR')] });
   });
 
+  test('Show only the top rows ranks by a calculated column, Top or Bottom, and the rank follows its column (12 Dec 2026)', async () => {
+    const mock = api(NOTHING_SAVED);
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'TABLE');
+    await addColumn(user, en('dashboards.designer.measure.VALUE_SAR'));
+    await previewedLast(mock, {
+      columns: [dimension('SECTOR'), measure('PROJECTS'), measure('VALUE_SAR')],
+    });
+
+    // Ticked: the top 10 by the first calculated column, Projects.
+    await user.click(
+      within(settings()).getByRole('checkbox', { name: en('dashboards.designer.topRows') }),
+    );
+    await previewedLast(mock, { rowLimit: 10, rankColumn: 1 });
+    expect(lastPreviewed(mock).at(-1)).not.toHaveProperty('rankOrder');
+
+    const by = within(settings()).getByRole<HTMLSelectElement>('combobox', {
+      name: en('dashboards.designer.topRowsBy'),
+    });
+    // Sector groups the rows: it is not offered.
+    expect(Array.from(by.options).map((option) => plain(option.text))).toEqual([
+      plain(en('dashboards.designer.measure.PROJECTS')),
+      plain(en('dashboards.designer.measure.VALUE_SAR')),
+      plain(en('dashboards.designer.topRowsTableOrder')),
+    ]);
+    await user.selectOptions(by, '2');
+    await user.click(
+      within(settings()).getByRole('button', { name: en('dashboards.designer.topRowsBottom') }),
+    );
+    await previewedLast(mock, { rowLimit: 10, rankColumn: 2, rankOrder: 'LOWEST' });
+
+    const count = within(settings()).getByRole('spinbutton', {
+      name: en('dashboards.designer.topRowsCount'),
+    });
+    await user.clear(count);
+    await user.type(count, '5');
+    await previewedLast(mock, { rowLimit: 5, rankColumn: 2 });
+
+    // Total value dragged first: the rank goes with it.
+    const valueItem = present(
+      listedColumns().find((item) =>
+        plain(item.textContent).includes(en('dashboards.designer.measure.VALUE_SAR')),
+      ),
+      'The Total value column',
+    );
+    const dataTransfer = { effectAllowed: 'none' };
+    fireEvent.dragStart(valueItem, { dataTransfer });
+    fireEvent.dragOver(present(listedColumns()[0]), { dataTransfer });
+    fireEvent.drop(present(listedColumns()[0]), { dataTransfer });
+    await previewedLast(mock, {
+      columns: [measure('VALUE_SAR'), dimension('SECTOR'), measure('PROJECTS')],
+      rankColumn: 0,
+      rankOrder: 'LOWEST',
+    });
+
+    // Table order: the first rows as they are grouped; Bottom has no meaning there.
+    await user.selectOptions(by, '');
+    await waitFor(() => {
+      const sent = lastPreviewed(mock).at(-1);
+      expect(sent).toMatchObject({ rowLimit: 5 });
+      expect(sent).not.toHaveProperty('rankColumn');
+      expect(sent).not.toHaveProperty('rankOrder');
+    });
+    expect(
+      within(settings()).getByRole<HTMLButtonElement>('button', {
+        name: en('dashboards.designer.topRowsBottom'),
+      }).disabled,
+    ).toBe(true);
+
+    // Unticked: every row.
+    await user.click(
+      within(settings()).getByRole('checkbox', { name: en('dashboards.designer.topRows') }),
+    );
+    await waitFor(() => {
+      const sent = lastPreviewed(mock).at(-1);
+      expect(sent).not.toHaveProperty('rowLimit');
+      expect(sent).not.toHaveProperty('rankColumn');
+    });
+  });
+
   test('Show totals off sends showTotals false', async () => {
     const mock = api(NOTHING_SAVED);
     const user = userEvent.setup();

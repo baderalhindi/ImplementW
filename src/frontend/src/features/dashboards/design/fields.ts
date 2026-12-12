@@ -432,6 +432,8 @@ export function normalized<T extends Visual>(visual: T): T {
     legendPosition: _legendPosition,
     showCoverage: _showCoverage,
     rowLimit,
+    rankColumn,
+    rankOrder,
     text,
     map,
     ...rest
@@ -486,6 +488,8 @@ export function normalized<T extends Visual>(visual: T): T {
           showTotals: visual.showTotals !== false,
           // Its row limit only where it has one: a design saved before reads back equal.
           ...(rowLimit === undefined || rowLimit === null ? {} : { rowLimit }),
+          ...(rankColumn === undefined || rankColumn === null ? {} : { rankColumn }),
+          ...(rankOrder === undefined || rankOrder === null ? {} : { rankOrder }),
         }),
     // Only on a pie, a donut or a widget section (whose widget may draw a donut), and only when its legend is off: a design saved before
     // reads back equal.

@@ -265,6 +265,9 @@ export interface FieldValue {
 }
 
 /** A visual's own filter: a CODE field's key or a project attribute (`PROJECT.STATUS`), and the values a project must have. */
+/** Which end of a ranked table's rows it keeps (12 Dec 2026). */
+export type RankOrder = 'HIGHEST' | 'LOWEST';
+
 export interface FieldFilter {
   field: string;
   values: string[];
@@ -357,6 +360,13 @@ export interface Visual {
   showCoverage?: boolean | null | undefined;
   /** How many rows a column table shows, its first ones (12 Dec 2026, as Power BI's Top N): 1 to 500; absent or null shows them all. */
   rowLimit?: number | null | undefined;
+  /**
+   * With a row limit, the place (from 0) of the calculated column whose figure ranks the rows before the first are kept (12 Dec 2026, Power BI's Top N);
+   * absent or null keeps them in their grouped order.
+   */
+  rankColumn?: number | null | undefined;
+  /** Which end of the ranked rows comes first: absent or null the highest figures, LOWEST the lowest. */
+  rankOrder?: RankOrder | null | undefined;
   /** A TEXT visual's words; absent or null on any other visual. */
   text?: TextBox | null | undefined;
   /** A MAP visual's options; absent or null on any other visual, and on a map that shows both. */

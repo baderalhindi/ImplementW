@@ -49,6 +49,13 @@ public enum PortfolioRecordSource
     FollowUp = 4,
 }
 
+/// <summary>Which end of a column table's ranked rows it keeps (12 Dec 2026, as Power BI's Top N): the highest figures first, or the lowest.</summary>
+public enum PortfolioRankOrder
+{
+    Highest = 1,
+    Lowest = 2,
+}
+
 /// <summary>
 /// Where a visual's legend goes (9 Dec 2026, as Power BI's legend position): over, under, or at the left or right of its chart; null is Auto, the
 /// place that gives the chart the most room. Kept on a pie, a donut, a <see cref="PortfolioSection.DashboardWidget"/> section and a column, bar or line chart.
@@ -179,7 +186,9 @@ public sealed record PortfolioHeatmapLabels(IReadOnlyList<PortfolioHeatmapLabel>
 /// (1 Dec 2026); it is kept on no other visual. Those, and a column, bar or line chart, put their legend at <paramref name="LegendPosition"/> (9 Dec 2026);
 /// null is Auto. A <see cref="PortfolioVisualType.Card"/> or <see cref="PortfolioVisualType.Gauge"/> writes its coverage note under its figure ("1 of 177 projects
 /// have a value") unless <paramref name="ShowCoverage"/> is false (11 Dec 2026); it is kept on no other visual. A column table shows only its first
-/// <paramref name="RowLimit"/> rows (12 Dec 2026, 1 to 500, as Power BI's Top N); null shows them all; it is kept on no other visual.
+/// <paramref name="RowLimit"/> rows (12 Dec 2026, 1 to 500, as Power BI's Top N); null shows them all; it is kept on no other visual. With a row limit, a
+/// column table may rank its rows by the figure of its calculated column at <paramref name="RankColumn"/> (from 0), the <paramref name="RankOrder"/> end
+/// first (null: the highest), before it keeps its first rows; without one its rows run in their grouped order.
 /// </summary>
 public sealed record PortfolioVisualInput(
     BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
@@ -188,7 +197,7 @@ public sealed record PortfolioVisualInput(
     IReadOnlyList<PortfolioVisualInput>? Children = null, IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null,
     bool? ShowTotals = null, PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
     PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null,
-    bool? ShowCoverage = null, int? RowLimit = null);
+    bool? ShowCoverage = null, int? RowLimit = null, int? RankColumn = null, PortfolioRankOrder? RankOrder = null);
 
 /// <summary>
 /// One page of a design (the 1 Dec 2026 pages): the names its designer gave it in Arabic and English (2 Dec 2026), trimmed, or null for an unnamed page,
@@ -238,7 +247,7 @@ public sealed record PortfolioVisualGroup(
 /// <c>Page</c>, from 1 (the 1 Dec 2026 pages); a child carries null, being on its container's page. A pie or donut whose legend is off echoes
 /// <c>ShowLegend</c> false; null otherwise, and on any other visual. A visual that keeps a legend position echoes its <c>LegendPosition</c> (null for Auto).
 /// A card or gauge whose coverage note is off echoes <c>ShowCoverage</c> false; null otherwise, and on any other visual. A column table echoes its
-/// <c>RowLimit</c>, null when it shows every row.
+/// <c>RowLimit</c>, null when it shows every row, and its <c>RankColumn</c> and <c>RankOrder</c>, null when its rows run in their grouped order.
 public sealed record PortfolioVisualResult(
     BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
     decimal LayoutHeight, IReadOnlyList<PortfolioVisualGroup>? Groups, PortfolioSection? Section = null, IReadOnlyList<PortfolioFieldValue>? Values = null,
@@ -247,7 +256,7 @@ public sealed record PortfolioVisualResult(
     IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null, bool? ShowTotals = null, PortfolioTableResult? Table = null,
     PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
     PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null,
-    bool? ShowCoverage = null, int? RowLimit = null);
+    bool? ShowCoverage = null, int? RowLimit = null, int? RankColumn = null, PortfolioRankOrder? RankOrder = null);
 
 /// <summary>
 /// The Portfolio dashboard's design with its figures. <see cref="IsStandard"/> is true while nobody has saved a design. <see cref="Pages"/> lists the design's
@@ -757,7 +766,8 @@ internal sealed partial class PortfolioDesignService(
                 ?? SecondaryAxisIssue(v)
                 ?? WidgetCodeIssue(v, widgetCodes))
             ?? HiddenColumnsIssue(v)
-            ?? (v.RowLimit is not null && !IsColumnTable(v) ? new FieldIssue("rowLimit", FieldIssue.NotAllowed) : null);
+            ?? (v.RowLimit is not null && !IsColumnTable(v) ? new FieldIssue("rowLimit", FieldIssue.NotAllowed) : null)
+            ?? ((v.RankColumn is not null || v.RankOrder is not null) && !IsColumnTable(v) ? new FieldIssue("rankColumn", FieldIssue.NotAllowed) : null);
     }
 
     /// <summary>
@@ -948,7 +958,7 @@ internal sealed partial class PortfolioDesignService(
 
         if (v.Columns is { Count: > 0 } columns)
         {
-            return ColumnsIssue(v, columns, catalogue) ?? RowLimitIssue(v) ?? FiltersIssue(v, catalogue);
+            return ColumnsIssue(v, columns, catalogue) ?? RowLimitIssue(v) ?? RankIssue(v, columns, catalogue) ?? FiltersIssue(v, catalogue);
         }
 
         FieldIssue? drawn = v.Values is { Count: > 0 } values
@@ -1388,7 +1398,8 @@ internal sealed partial class PortfolioDesignService(
 
     private static PortfolioVisualResult ColumnTableResultOf(PortfolioVisualInput v, PortfolioTableResult? table) =>
         new(v.Title, v.VisualType, [], PortfolioGroupBy.None, Shortest(v.LayoutColumn), Shortest(v.LayoutRow), Shortest(v.LayoutWidth), Shortest(v.LayoutHeight),
-            table is null ? null : [], Filters: v.Filters, Columns: v.Columns, ShowTotals: v.ShowTotals, Table: table, Source: SourceOf(v), RowLimit: v.RowLimit);
+            table is null ? null : [], Filters: v.Filters, Columns: v.Columns, ShowTotals: v.ShowTotals, Table: table, Source: SourceOf(v), RowLimit: v.RowLimit,
+            RankColumn: v.RankColumn, RankOrder: v.RankOrder);
 
     /// <summary>
     /// A layout number as the API writes it (the 20 Nov 2026 decimal layout): a whole number without a decimal place (<c>4</c>, not the <c>4.0</c>
@@ -1750,7 +1761,7 @@ internal sealed partial class PortfolioDesignService(
             Columns: data?.Columns, ShowTotals: data?.ShowTotals,
             Text: v.TextBox is { } text ? JsonSerializer.Deserialize<PortfolioTextBox>(text, StoredJson) : null, Map: data?.Map, Source: data?.Source,
             ColumnField: data?.ColumnField, Labels: data?.Labels, ShowLegend: data?.ShowLegend, LegendPosition: data?.LegendPosition,
-            ShowCoverage: data?.ShowCoverage, RowLimit: data?.RowLimit);
+            ShowCoverage: data?.ShowCoverage, RowLimit: data?.RowLimit, RankColumn: data?.RankColumn, RankOrder: data?.RankOrder);
     }
 
     /// <summary>A table section's hidden columns as saved and echoed: null when it hides none (an empty list or null), so a design reads back as it was drawn.</summary>
@@ -1772,7 +1783,8 @@ internal sealed partial class PortfolioDesignService(
                 new PortfolioVisualDataFields(
                     v.Values, v.GroupField, v.Filters, v.GroupDateUnit, IsColumnTable(v) ? v.Columns : null, IsColumnTable(v) ? v.ShowTotals : null, MapOptionsOf(v),
                     SourceOf(v), v.VisualType == PortfolioVisualType.Heatmap || LegendTypes.Contains(v.VisualType) ? v.ColumnField : null, HeatmapLabelsOf(v),
-                    ShowLegendOf(v), LegendPositionOf(v), ShowCoverageOf(v), IsColumnTable(v) ? v.RowLimit : null),
+                    ShowLegendOf(v), LegendPositionOf(v), ShowCoverageOf(v), IsColumnTable(v) ? v.RowLimit : null,
+                    IsColumnTable(v) ? v.RankColumn : null, IsColumnTable(v) ? v.RankOrder : null),
                 StoredJson)
             : null;
 
@@ -1863,7 +1875,9 @@ internal sealed partial class PortfolioDesignService(
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowLegend = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioLegendPosition? LegendPosition = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowCoverage = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RowLimit = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RowLimit = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RankColumn = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioRankOrder? RankOrder = null);
 
     /// <summary>A row a visual of fields calculates over: a project, or one published snapshot of it; <see cref="Cell"/> reads a field key's revealed value.</summary>
     private sealed record FieldRow(PortfolioProjectRow Project, Func<string, string?> Cell);

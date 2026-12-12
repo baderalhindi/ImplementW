@@ -924,8 +924,16 @@
       "LAST_THREE_MONTHS": "Last 3 months",
       "THIS_YEAR": "This year"
     },
-    "rowLimit": "Show only the first rows",
-    "rowLimitCount": "Number of rows",
-    "rowLimitHint": "From 1 to {count}. The rows run in the order of the first column that groups them, then the next."
+    "topRows": "Show only the top rows",
+    "topRowsShow": "Show",
+    "topRowsTop": "Top",
+    "topRowsBottom": "Bottom",
+    "topRowsCount": "Number of rows",
+    "topRowsBy": "By",
+    "topRowsTableOrder": "Table order",
+    "topRowsSummaryHighest": "The {count} rows with the highest {column}.",
+    "topRowsSummaryLowest": "The {count} rows with the lowest {column}.",
+    "topRowsSummaryTableOrder": "The first {count} rows in the table’s order: by the first column that groups them, then the next.",
+    "topRowsRange": "From 1 to {count} rows."
   }
 }

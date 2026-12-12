@@ -436,6 +436,46 @@ public sealed class PortfolioDesignRiskTests
         Assert.Equal(new FieldIssue("visuals[0].rowLimit", FieldIssue.NotAllowed), Issue(RiskCard() with { RowLimit = 5 }));
     }
 
+    /// <summary>
+    /// A ranked column table (12 Dec 2026, Power BI's Top N) keeps the rows of the highest figures in its rank column, or the lowest; rows of the same figure
+    /// keep their grouped order; the totals still count every row.
+    /// </summary>
+    [Fact]
+    public void ARankedColumnTableKeepsTheRowsOfTheHighestOrLowestFigures()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(
+            null, Risk(a, rating: "HIGH"), Risk(a, rating: "LOW"), Risk(a, rating: "LOW"), Risk(a, rating: "LOW"), Risk(a, rating: "MEDIUM"), Risk(a, rating: "MEDIUM"));
+        PortfolioVisualInput table = RiskTable(Field(PortfolioRiskFields.Rating), Field(PortfolioRiskFields.Risk, PortfolioTableAggregation.Count)) with { RowLimit = 2 };
+
+        PortfolioTableResult highest = Table(table with { RankColumn = 1 }, [a], records);
+        PortfolioTableResult lowest = Table(table with { RankColumn = 1, RankOrder = PortfolioRankOrder.Lowest }, [a], records);
+
+        Assert.Equal([("LOW", 3m), ("MEDIUM", 2m)], highest.Rows.Select(r => (r.Cells[0].Key, r.Cells[1].Value!.Value)));
+        Assert.Equal([("HIGH", 1m), ("MEDIUM", 2m)], lowest.Rows.Select(r => (r.Cells[0].Key, r.Cells[1].Value!.Value)));
+        Assert.Equal(6m, highest.Totals![1].Value);
+
+        // Saved with the table, the rank column and order only when it has them.
+        string stored = PortfolioDesignService.DataFieldsOf(table with { RankColumn = 1, RankOrder = PortfolioRankOrder.Lowest })!;
+        Assert.Contains("\"rankColumn\":1", stored, StringComparison.Ordinal);
+        Assert.Contains("\"rankOrder\":\"LOWEST\"", stored, StringComparison.Ordinal);
+        Assert.DoesNotContain("rank", PortfolioDesignService.DataFieldsOf(table)!, StringComparison.Ordinal);
+    }
+
+    /// <summary>A rank needs a row limit and a column the table calculates; an order needs a rank column (12 Dec 2026).</summary>
+    [Fact]
+    public void ARankNamesACalculatedColumnOfARowLimitedTable()
+    {
+        PortfolioVisualInput table = RiskTable(Field(PortfolioRiskFields.Rating), Field(PortfolioRiskFields.Risk, PortfolioTableAggregation.Count));
+
+        Assert.Null(Issue(table with { RowLimit = 5, RankColumn = 1, RankOrder = PortfolioRankOrder.Lowest }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.NotAllowed), Issue(table with { RankColumn = 1 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.NotAllowed), Issue(table with { RowLimit = 5, RankColumn = 0 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.OutsideRange), Issue(table with { RowLimit = 5, RankColumn = 2 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankOrder", FieldIssue.NotAllowed), Issue(table with { RowLimit = 5, RankOrder = PortfolioRankOrder.Highest }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.NotAllowed), Issue(RiskCard() with { RankColumn = 0 }));
+    }
+
     /// <summary>A date filter keeps the records of its years and months (12 Dec 2026).</summary>
     [Fact]
     public void ADateFilterKeepsTheRecordsOfItsMonths()

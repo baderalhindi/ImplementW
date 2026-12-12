@@ -144,6 +144,21 @@ internal sealed partial class PortfolioDesignService
     private static FieldIssue? RowLimitIssue(PortfolioVisualInput v) =>
         v.RowLimit is { } limit && (limit < 1 || limit > MaxTableRows) ? new("rowLimit", FieldIssue.OutsideRange) : null;
 
+    /// <summary>
+    /// What is wrong with a column table's ranking, or null (12 Dec 2026): none, or a row limit and the place of a column it calculates (not one that groups
+    /// the rows, nor the on-plan indicator, which has no figure); an order needs a column.
+    /// </summary>
+    private static FieldIssue? RankIssue(PortfolioVisualInput v, IReadOnlyList<PortfolioTableColumn> columns, Dictionary<string, PortfolioFieldDescriptor> catalogue) =>
+        v.RankColumn is not { } at ? (v.RankOrder is null ? null : new("rankOrder", FieldIssue.NotAllowed))
+        : v.RowLimit is null ? new("rankColumn", FieldIssue.NotAllowed)
+        : at < 0 || at >= columns.Count ? new("rankColumn", FieldIssue.OutsideRange)
+        : Ranks(columns[at], catalogue) ? null
+        : new("rankColumn", FieldIssue.NotAllowed);
+
+    /// <summary>Whether a column has a figure to rank rows by: it is calculated, and not the on-plan indicator.</summary>
+    private static bool Ranks(PortfolioTableColumn column, IReadOnlyDictionary<string, PortfolioFieldDescriptor> catalogue) =>
+        column.Aggregation != PortfolioTableAggregation.None && ColumnTypeOf(column, catalogue) != PortfolioTableColumnType.OnPlan;
+
     private static FieldIssue? ColumnsIssue(PortfolioVisualInput v, IReadOnlyList<PortfolioTableColumn> columns, Dictionary<string, PortfolioFieldDescriptor> catalogue)
     {
         if (columns.Count > MaxTableColumns)
@@ -306,9 +321,20 @@ internal sealed partial class PortfolioDesignService
                 .Select(g => (g.First().Keys, g.Select(k => k.Member).ToList()))
                 .OrderBy(g => g.Keys, GroupedCellComparer.Instance)];
 
-        List<PortfolioTableRow> tableRows = [.. groups.Take(visual.RowLimit ?? MaxTableRows).Select(g =>
+        IEnumerable<PortfolioTableRow> calculated = groups.Select(g =>
             new PortfolioTableRow(
-                g.Members.Select(m => m.Project.Project.Id).Distinct().Count(), perProject ? g.Members[0].Project.Project.Id : null, CellsOf(g.Members, g.Keys)))];
+                g.Members.Select(m => m.Project.Project.Id).Distinct().Count(), perProject ? g.Members[0].Project.Project.Id : null, CellsOf(g.Members, g.Keys)));
+        // Ranked (12 Dec 2026, Power BI's Top N): every row is calculated, then its figure in the rank column orders the rows, the chosen end first, a row
+        // with no figure last, rows of the same figure in their grouped order; unranked, only the rows kept are calculated.
+        if (visual.RankColumn is { } rank && visual.RowLimit is not null)
+        {
+            bool lowest = visual.RankOrder == PortfolioRankOrder.Lowest;
+            calculated = calculated.ToList()
+                .OrderBy(r => r.Cells[rank].Value is null)
+                .ThenBy(r => lowest ? r.Cells[rank].Value : -r.Cells[rank].Value);
+        }
+
+        List<PortfolioTableRow> tableRows = [.. calculated.Take(visual.RowLimit ?? MaxTableRows)];
         return new PortfolioTableResult(
             [.. columns.Select(c => ColumnTypeOf(c, catalogue))], tableRows,
             visual.ShowTotals == false ? null : CellsOf(projects, null),

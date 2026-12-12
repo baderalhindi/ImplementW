@@ -192,6 +192,8 @@ function withoutFigures(visual: VisualResult): Visual {
     columns: visual.columns,
     showTotals: visual.showTotals,
     rowLimit: visual.rowLimit,
+    rankColumn: visual.rankColumn,
+    rankOrder: visual.rankOrder,
     showLegend: visual.showLegend,
     legendPosition: visual.legendPosition,
     showCoverage: visual.showCoverage,
@@ -218,6 +220,8 @@ function figuresBasis(visual: Visual): string {
     columns,
     showTotals,
     rowLimit,
+    rankColumn,
+    rankOrder,
   } = normalized(visual);
   return JSON.stringify({
     visualType,
@@ -232,6 +236,8 @@ function figuresBasis(visual: Visual): string {
     columns,
     showTotals,
     rowLimit,
+    rankColumn,
+    rankOrder,
   });
 }
 

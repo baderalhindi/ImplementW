@@ -39012,6 +39012,13 @@
         },
         "description": "One page of the design (the 1 Dec 2026 pages): its names in Arabic and English (2 Dec 2026), both or neither; absent, null or both blank for an unnamed\npage. The length (40) is checked by the service."
       },
+      "PortfolioRankOrder": {
+        "enum": [
+          "HIGHEST",
+          "LOWEST",
+          null
+        ]
+      },
       "PortfolioRecordSource": {
         "enum": [
           "PROJECTS",
@@ -40037,6 +40044,25 @@
               "string"
             ],
             "format": "int32"
+          },
+          "rankColumn": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rankOrder": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioRankOrder"
+              }
+            ]
           }
         }
       },
@@ -40314,6 +40340,25 @@
               "string"
             ],
             "format": "int32"
+          },
+          "rankColumn": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rankOrder": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioRankOrder"
+              }
+            ]
           }
         },
         "description": "A visual with its figures; IReadOnlyList&lt;PortfolioVisualGroup&gt;? PortfolioVisualResult.Groups is null when the caller holds no permission for its grouping, and the dashboard leaves it out."

@@ -210,6 +210,41 @@ export function columnHeading(column: TableColumn, language: Language): string {
     : plain(language, `dashboards.designer.aggregationOf.${column.aggregation}`, { field: name });
 }
 
+/** Whether a column has a figure to rank a table's rows by (12 Dec 2026): it is calculated, and not the on-plan indicator, which has none. */
+export function ranks(column: TableColumn): boolean {
+  return column.aggregation !== 'NONE' && !(column.kind === 'MEASURE' && column.key === 'ON_PLAN');
+}
+
+/**
+ * Where the rank column is once the columns change from `before` to `after`: the same column wherever it moved, or the column in its place when its
+ * calculation changed; null when it was removed or no longer has a figure, and the rows then run in their grouped order.
+ */
+export function rankAfter(
+  before: readonly TableColumn[],
+  after: readonly TableColumn[],
+  rankColumn: number | null | undefined,
+): number | null {
+  if (rankColumn === null || rankColumn === undefined) {
+    return null;
+  }
+  const ranked = before[rankColumn];
+  if (ranked === undefined) {
+    return null;
+  }
+  const moved = after.findIndex((column) => columnId(column) === columnId(ranked));
+  const inPlace = after[rankColumn];
+  const at =
+    moved >= 0
+      ? moved
+      : after.length === before.length &&
+          inPlace?.kind === ranked.kind &&
+          inPlace.key === ranked.key
+        ? rankColumn
+        : -1;
+  const column = after[at];
+  return column !== undefined && ranks(column) ? at : null;
+}
+
 /** A key for a column, which no other column of the table shares (no two columns are equal). */
 export function columnId(column: TableColumn): string {
   return `${column.kind}:${column.key}:${column.aggregation ?? ''}`;
@@ -329,7 +364,14 @@ export function withoutColumns(visual: Visual): Visual {
   if (visual.columns === undefined || visual.columns === null) {
     return visual;
   }
-  const { columns, showTotals: _showTotals, rowLimit: _rowLimit, ...rest } = visual;
+  const {
+    columns,
+    showTotals: _showTotals,
+    rowLimit: _rowLimit,
+    rankColumn: _rankColumn,
+    rankOrder: _rankOrder,
+    ...rest
+  } = visual;
   const grouping = columns.find(
     (column) =>
       column.aggregation === 'NONE' && (column.kind === 'FIELD' || GROUPINGS.includes(column.key)),
