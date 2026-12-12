@@ -93,10 +93,17 @@ internal sealed partial class PortfolioDesignService
     /// The permissions a visual's projects are read under: its grouping's; for a column table, each dimension column's grouping's (the title and the ID as
     /// an ungrouped visual's), or an ungrouped visual's when it names none; then each figure's own (<see cref="PermissionOf(PortfolioMeasure)"/>, the 20 Nov
     /// 2026 box sections). An ungrouped visual whose every figure has its own permission is read under those alone, as the section its figures are boxes of.
-    /// A visual shows only the projects every one of them reaches.
+    /// A visual shows only the projects every one of them reaches. A visual of records is read under its source's permission instead
+    /// (<see cref="PermissionOf(PortfolioRecordSource?)"/>).
     /// </summary>
     internal static IReadOnlyList<string> PermissionsOf(PortfolioVisualInput v)
     {
+        // A visual of records is read under its source's permission alone: its fields carry no portfolio grouping.
+        if (IsRecords(v) && PermissionOf(v.Source) is { } recordPermission)
+        {
+            return [recordPermission];
+        }
+
         List<string?> own;
         List<string> grouping;
         if (IsColumnTable(v))

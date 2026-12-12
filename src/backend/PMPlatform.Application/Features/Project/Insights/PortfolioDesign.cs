@@ -564,6 +564,19 @@ internal sealed partial class PortfolioDesignService(
     };
 
     /// <summary>
+    /// The permission a record source is read under (12 Dec 2026): its reader's own, so a role sees a visual of risks, update requests or follow-up projects
+    /// whenever it sees those records elsewhere, whatever portfolio grouping it may see; null for projects.
+    /// </summary>
+    internal static string? PermissionOf(PortfolioRecordSource? source) => source switch
+    {
+        PortfolioRecordSource.Risks => PermissionCatalogue.RiskView,
+        PortfolioRecordSource.UpdateRequests => PermissionCatalogue.ExternalRequestView,
+        PortfolioRecordSource.FollowUp => PermissionCatalogue.PortfolioFollowUpView,
+        PortfolioRecordSource.Projects or null => null,
+        _ => throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown record source."),
+    };
+
+    /// <summary>
     /// The permission a figure needs of its own (the 20 Nov 2026 box sections): a box of the on-plan indicator that section's, a follow-up reason's box that
     /// section's; null for a headline figure, which its visual's grouping's permission shows.
     /// </summary>

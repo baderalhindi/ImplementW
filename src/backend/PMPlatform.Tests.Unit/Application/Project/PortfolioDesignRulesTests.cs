@@ -1606,6 +1606,22 @@ public sealed class PortfolioDesignRulesTests
             PortfolioDesignService.PermissionsOf(ColumnTable(Msr("FOLLOW_UP_LATE"), Fld(Budget, PortfolioTableAggregation.Sum))));
     }
 
+    /// <summary>
+    /// A visual of records is read under its source's permission alone (12 Dec 2026), not the portfolio summary's: a project manager who may see their
+    /// projects' update requests but not the summary figures sees the update completion gauge.
+    /// </summary>
+    [Theory]
+    [InlineData(PortfolioRecordSource.Risks, PermissionCatalogue.RiskView)]
+    [InlineData(PortfolioRecordSource.UpdateRequests, PermissionCatalogue.ExternalRequestView)]
+    [InlineData(PortfolioRecordSource.FollowUp, PermissionCatalogue.PortfolioFollowUpView)]
+    public void AVisualOfRecordsIsReadUnderItsSourcesPermission(PortfolioRecordSource source, string permission)
+    {
+        Assert.Equal([permission], PortfolioDesignService.PermissionsOf(Visual(PortfolioVisualType.Gauge, PortfolioGroupBy.None, measures: []) with { Source = source }));
+        Assert.Equal([permission], PortfolioDesignService.PermissionsOf(ColumnTable(Dim("SECTOR")) with { Source = source }));
+        Assert.Equal([PermissionCatalogue.PortfolioSummaryView], PortfolioDesignService.PermissionsOf(
+            Visual(PortfolioVisualType.Gauge, PortfolioGroupBy.None, measures: [PortfolioMeasure.Projects]) with { Source = PortfolioRecordSource.Projects }));
+    }
+
     private const string ArabicWords = "عنوان القسم\nملاحظة على سطر ثانٍ";
     private const string EnglishWords = "Section heading\nA note on a second line";
 
