@@ -492,19 +492,34 @@ export function DashboardDesignerPage(): ReactElement {
     setSelectedKeys(copies.map((copy) => copy.key));
   };
 
-  // Ctrl+D (⌘D on a Mac) duplicates the visuals selected, by the key's place so an Arabic layout works the same (12 Dec 2026).
-  const duplicateSelection = useEffectEvent((event: globalThis.KeyboardEvent) => {
+  /** The visuals Ctrl+C copied, as they were then: Ctrl+V places copies of them on the page shown, again each time. */
+  const copiedVisuals = useRef<readonly Draft[]>([]);
+  /**
+   * Ctrl+D duplicates the visuals selected, Ctrl+C copies them and Ctrl+V pastes those copied (⌘ on a Mac; 12 Dec 2026). By the key's place, so
+   * an Arabic layout works the same. A box being typed in, a dialog or text selected on the page keeps the browser's own keys.
+   */
+  const copyShortcut = useEffectEvent((event: globalThis.KeyboardEvent) => {
     if (
-      event.code !== 'KeyD' ||
+      !['KeyC', 'KeyD', 'KeyV'].includes(event.code) ||
       !(event.ctrlKey || event.metaKey) ||
       event.altKey ||
       event.shiftKey ||
       event.defaultPrevented ||
-      selectedKeys.length === 0 ||
       (event.target instanceof HTMLElement &&
         (event.target.isContentEditable ||
-          event.target.closest('input, textarea, select, dialog, [role="dialog"]') !== null))
+          event.target.closest('input, textarea, select, dialog, [role="dialog"]') !== null)) ||
+      window.getSelection()?.isCollapsed === false
     ) {
+      return;
+    }
+    if (event.code === 'KeyV') {
+      if (copiedVisuals.current.length > 0) {
+        event.preventDefault();
+        duplicate(copiedVisuals.current);
+      }
+      return;
+    }
+    if (selectedKeys.length === 0) {
       return;
     }
     event.preventDefault();
@@ -518,14 +533,19 @@ export function DashboardDesignerPage(): ReactElement {
         ? []
         : [visual];
     });
-    if (sources.length > 0) {
+    if (sources.length === 0) {
+      return;
+    }
+    if (event.code === 'KeyC') {
+      copiedVisuals.current = sources;
+    } else {
       duplicate(sources);
     }
   });
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       deleteSelection(event);
-      duplicateSelection(event);
+      copyShortcut(event);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
