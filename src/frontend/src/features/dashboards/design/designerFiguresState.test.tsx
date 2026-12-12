@@ -99,4 +99,15 @@ describe('a visual’s figures in the designer', () => {
 
     expect(await within(await region()).findByText('7')).toBeTruthy();
   });
+  test('a visual whose figures the caller’s role does not show says it is hidden from them, as the dashboard leaves it out', async () => {
+    openDesigner(
+      { ...CARD, children: null, groups: null },
+      { status: 500, body: { title: 'Server error', status: 500 } },
+    );
+
+    expect(
+      await within(await region()).findByText(en('dashboards.designer.withheld')),
+    ).toBeTruthy();
+    expect(within(await region()).queryByText(en('dashboards.noData'))).toBeNull();
+  });
 });

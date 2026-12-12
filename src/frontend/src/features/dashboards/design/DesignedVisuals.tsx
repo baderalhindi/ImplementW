@@ -40,9 +40,9 @@ import {
   widenedIntoHidden,
   withoutEmptyRows,
 } from './visuals.ts';
-import { hasColumns } from './tableColumns.ts';
 import { frameOf, isTextBox } from './textBox.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
+import { isWithheld } from './withheld.ts';
 import { countsEveryRisk } from './riskFields.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
 import { DonutSizesProvider } from '../components/DonutSizes.tsx';
@@ -177,15 +177,6 @@ function VisualFrame({
         <VisualBody visual={visual} filters={filters} places={places} />
       </VisualBodyBox>
     </section>
-  );
-}
-
-/** A figure the caller may not see at all, such as the value without the amounts permission: left out, as the value card always was. */
-function withheld(visual: VisualResult): boolean {
-  return (
-    visual.measures.length > 0 &&
-    visual.measures.every((measure) => measure === 'VALUE_SAR') &&
-    (visual.groups ?? []).every((group) => group.values.every((value) => value === null))
   );
 }
 
@@ -458,10 +449,7 @@ export function DesignedVisuals({
     // A text box is the designer's words, for everyone.
     isTextBox(visual) ||
     (visual.section === undefined || visual.section === null
-      ? visual.groups !== null &&
-        !withheld(visual) &&
-        // A column table the caller may not see comes back with no table.
-        (!hasColumns(visual) || (visual.table !== null && visual.table !== undefined))
+      ? !isWithheld(visual)
       : sectionShown(visual, sources));
   // A container keeps the visuals the caller may see, with the inner rows they leave empty taken out; one with none left is left out.
   const laidOut = splitWidgets(onThisPage, view.widgets, ({ children: _children, ...visual }) => ({

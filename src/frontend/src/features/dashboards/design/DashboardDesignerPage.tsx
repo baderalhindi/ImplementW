@@ -74,6 +74,7 @@ import {
   type TextIssue,
   withoutRefusedText,
 } from './textBox.ts';
+import { isWithheld } from './withheld.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
 import { VisualBody } from './VisualBody.tsx';
 import { edgeScroller } from './edgeScroll.ts';
@@ -1272,11 +1273,15 @@ export function DashboardDesignerPage(): ReactElement {
             <TextBoxBody text={visual.text} />
           ) : visual.section === undefined || visual.section === null ? (
             hasFigures(visual) ? (
-              <VisualBody
-                visual={figuresOf(visual)}
-                fields={fieldsOf(visual).data}
-                places={view.data?.places}
-              />
+              isWithheld(figuresOf(visual)) ? (
+                <p className="state">{t('dashboards.designer.withheld')}</p>
+              ) : (
+                <VisualBody
+                  visual={figuresOf(visual)}
+                  fields={fieldsOf(visual).data}
+                  places={view.data?.places}
+                />
+              )
             ) : (
               figuresMissing()
             )
