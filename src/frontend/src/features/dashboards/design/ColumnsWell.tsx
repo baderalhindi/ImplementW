@@ -42,7 +42,7 @@ interface Offer {
 
 /**
  * A table's Columns (20 Nov 2026, docs/architecture/dashboard-designer-power-table.md), as Power BI's: an ordered list, each column with its
- * calculation ("Don't summarize" groups the rows by it), moved by dragging or by its arrows and removed by its ×; Add column opens the field
+ * calculation ("Don't summarize" groups the rows by it), moved by dragging (12 Dec 2026: no arrows) and removed by its ×; Add column opens the field
  * list (Project details, Portfolio figures, then each data source), searched as the Data panel's; and Show totals. A table saved with measures
  * or field values shows them as columns, and becomes a column table at its first change.
  */
@@ -231,22 +231,6 @@ export function ColumnsWell({
                 />
               )}
               <span className="designer-columns-well__actions">
-                <MoveButton
-                  label={t('dashboards.designer.moveColumnUp', { column: name })}
-                  up
-                  disabled={index === 0}
-                  onClick={() => {
-                    move(index, index - 1);
-                  }}
-                />
-                <MoveButton
-                  label={t('dashboards.designer.moveColumnDown', { column: name })}
-                  up={false}
-                  disabled={index === columns.length - 1}
-                  onClick={() => {
-                    move(index, index + 1);
-                  }}
-                />
                 <RemoveButton
                   label={t('dashboards.designer.removeColumn', { column: name })}
                   disabled={columns.length === 1}
@@ -428,32 +412,5 @@ function RowLimitField({
         </div>
       )}
     </div>
-  );
-}
-
-function MoveButton({
-  label,
-  up,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  up: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}): ReactElement {
-  return (
-    <button
-      type="button"
-      className="designer-data__remove designer-columns-well__move"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d={up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
-      </svg>
-    </button>
   );
 }

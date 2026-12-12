@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 
@@ -341,24 +341,23 @@ describe('the Columns of a table', () => {
     );
     await previewedLast(mock, { columns: [dimension('SECTOR'), measure('VALUE_SAR')] });
 
-    // Moving Total value up puts it first (the keyboard's way of dragging).
+    // Dragging Total value onto Sector puts it first; a column has no arrows to move it (12 Dec 2026).
     const valueItem = present(
       listedColumns().find((item) =>
         plain(item.textContent).includes(en('dashboards.designer.measure.VALUE_SAR')),
       ),
       'The Total value column',
     );
-    await user.click(
-      within(valueItem).getByRole('button', {
-        name: (name) =>
-          plain(name) ===
-          plain(
-            en('dashboards.designer.moveColumnUp', {
-              column: en('dashboards.designer.measure.VALUE_SAR'),
-            }),
-          ),
-      }),
-    );
+    expect(
+      within(valueItem)
+        .getAllByRole('button')
+        .map((button) => plain(button.getAttribute('aria-label') ?? '')),
+    ).not.toContainEqual(expect.stringMatching(/^Move /));
+    const sectorItem = present(listedColumns()[0], 'The Sector column');
+    const dataTransfer = { effectAllowed: 'none' };
+    fireEvent.dragStart(valueItem, { dataTransfer });
+    fireEvent.dragOver(sectorItem, { dataTransfer });
+    fireEvent.drop(sectorItem, { dataTransfer });
     await previewedLast(mock, { columns: [measure('VALUE_SAR'), dimension('SECTOR')] });
   });
 

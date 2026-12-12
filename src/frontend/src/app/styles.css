@@ -9944,11 +9944,6 @@ tr[data-flagged='true'] {
   flex: none;
 }
 
-.designer-columns-well__move:hover:not(:disabled) {
-  background: var(--color-primary-tint);
-  color: var(--color-primary);
-}
-
 .designer-columns-well__add {
   display: flex;
   flex-direction: column;

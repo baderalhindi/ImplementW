@@ -801,8 +801,6 @@
     "columnAggregationLabel": "Calculation for {column}",
     "projectDetails": "Project details",
     "tableTruncated": "Only the first 500 rows are shown. Add a filter to narrow the table.",
-    "moveColumnUp": "Move {column} up",
-    "moveColumnDown": "Move {column} down",
     "removeColumn": "Remove {column}",
     "columnsFull": "The table has {count} columns, the most it takes.",
     "mapFigure": "Figure",
