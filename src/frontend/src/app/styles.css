@@ -8326,6 +8326,17 @@ tr[data-flagged='true'] {
   color: var(--color-text-muted);
 }
 
+/* Whose figures the canvas shows (12 Dec 2026): under the status, closer to it than to the page tabs. */
+.designer__status:has(+ .designer__scope) {
+  margin-block-end: var(--space-1);
+}
+
+.designer__scope {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm, 0.875rem);
+}
+
 .designer__workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

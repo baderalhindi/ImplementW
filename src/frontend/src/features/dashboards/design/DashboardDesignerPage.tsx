@@ -1105,14 +1105,33 @@ export function DashboardDesignerPage(): ReactElement {
     }
   };
 
+  /** Whether the figures the API calculated for a visual are for what it shows now. */
+  const hasFigures = (visual: Draft) => {
+    const calculated = figures.get(visual.key);
+    return calculated?.groups !== undefined && figuresBasis(calculated) === figuresBasis(visual);
+  };
+
   /** A visual (never a container: its frame draws no figures) with its figures. */
   const figuresOf = ({ children: _children, ...visual }: Draft): VisualResult => {
     const calculated = figures.get(visual.key);
     // Until the new figures arrive, a visual whose values changed shows none rather than figures for other values.
-    return calculated?.groups !== undefined && figuresBasis(calculated) === figuresBasis(visual)
+    return calculated !== undefined && hasFigures(visual)
       ? { ...calculated, ...visual }
       : { ...visual, groups: [] };
   };
+
+  /**
+   * A visual's body while its figures are not there (12 Dec 2026, "No data" on every visual misled): still being calculated, or refused,
+   * is said as such; "No data" stays for figures that were calculated and found nothing.
+   */
+  const figuresMissing = () =>
+    previewError === null ? (
+      <p className="state" aria-busy="true">
+        {t('dashboards.designer.calculating')}
+      </p>
+    ) : (
+      <p className="state">{t('dashboards.designer.notCalculated')}</p>
+    );
 
   const classOf = (base: string, visual: Draft) =>
     `${base}${selectedKeys.includes(visual.key) ? ' is-selected' : ''}${
@@ -1252,11 +1271,15 @@ export function DashboardDesignerPage(): ReactElement {
           {isTextBox(visual) ? (
             <TextBoxBody text={visual.text} />
           ) : visual.section === undefined || visual.section === null ? (
-            <VisualBody
-              visual={figuresOf(visual)}
-              fields={fieldsOf(visual).data}
-              places={view.data?.places}
-            />
+            hasFigures(visual) ? (
+              <VisualBody
+                visual={figuresOf(visual)}
+                fields={fieldsOf(visual).data}
+                places={view.data?.places}
+              />
+            ) : (
+              figuresMissing()
+            )
           ) : sectionShown(visual, sources) ? (
             <SectionBody
               section={visual.section}
@@ -1418,6 +1441,7 @@ export function DashboardDesignerPage(): ReactElement {
                   ? t('dashboards.designer.standard')
                   : t('dashboards.designer.savedState')}
           </p>
+          <p className="designer__scope">{t('dashboards.designer.scopeNote')}</p>
           <FormAlert message={previewError ?? placeProblem} />
           <PageTabs
             pages={pages}
