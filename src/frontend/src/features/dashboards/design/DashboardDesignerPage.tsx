@@ -194,6 +194,7 @@ function withoutFigures(visual: VisualResult): Visual {
     rowLimit: visual.rowLimit,
     rankColumn: visual.rankColumn,
     rankOrder: visual.rankOrder,
+    formats: visual.formats,
     showLegend: visual.showLegend,
     legendPosition: visual.legendPosition,
     showCoverage: visual.showCoverage,

@@ -82,21 +82,23 @@ function calculated({ children: _children, ...visual }: Visual): VisualResult {
   return { ...visual, groups: [group] };
 }
 
-/** The designer's API: nothing saved, the fields, and a preview that echoes the visuals sent with figures. */
-function designerApi(): MockApi {
+/** The designer's API: the design saved (none unless given), the fields, and a preview and a save that echo the visuals sent with figures. */
+function designerApi(saved: DesignView = NOTHING_SAVED): MockApi {
   const api = mockApi();
   withProjectLookups(api);
   withDashboards(api, { views: { PORTFOLIO: dashboardView('PORTFOLIO') } });
+  const echo = (request: { body: unknown }) => ({
+    body: {
+      isStandard: false,
+      updatedAt: null,
+      visuals: visualsSent(request.body).map(calculated),
+    },
+  });
   return api
-    .on('GET', /^\/portfolio-insights\/design$/, { body: NOTHING_SAVED })
+    .on('GET', /^\/portfolio-insights\/design$/, { body: saved })
     .on('GET', /^\/portfolio-insights\/design\/fields$/, { body: designFieldsFixture() })
-    .on('POST', /^\/portfolio-insights\/design\/preview$/, (request) => ({
-      body: {
-        isStandard: false,
-        updatedAt: null,
-        visuals: visualsSent(request.body).map(calculated),
-      },
-    }));
+    .on('POST', /^\/portfolio-insights\/design\/preview$/, echo)
+    .on('PUT', /^\/portfolio-insights\/design$/, echo);
 }
 
 const session = () => sessionFor(['R02']);
@@ -122,6 +124,25 @@ async function formatsSent(mock: MockApi, expected: FigureFormat[] | undefined) 
   await waitFor(() => {
     expect(lastPreviewed(mock)?.formats).toEqual(expected);
   });
+}
+
+/** Presses Save once the design has a change to save, and gives the visuals the `nth` save sent. */
+async function savedVisuals(
+  mock: MockApi,
+  user: ReturnType<typeof userEvent.setup>,
+  nth = 1,
+): Promise<Visual[]> {
+  const save = screen.getByRole<HTMLButtonElement>('button', {
+    name: en('dashboards.designer.save'),
+  });
+  await waitFor(() => {
+    expect(save.disabled).toBe(false);
+  });
+  await user.click(save);
+  await waitFor(() => {
+    expect(mock.requestsTo('PUT', /^\/portfolio-insights\/design$/)).toHaveLength(nth);
+  });
+  return visualsSent(mock.requestsTo('PUT', /^\/portfolio-insights\/design$/)[nth - 1]?.body);
 }
 
 const named = (words: string) => (name: string) => plain(name) === plain(words);
@@ -357,5 +378,102 @@ describe("a figure's number format, on every visual (13 Dec 2026)", () => {
         field: en('dashboards.designer.measure.VALUE_SAR'),
       }),
     );
+  });
+});
+
+const CARD_TITLE = 'All projects';
+
+/** A design saved with one card of the projects figure, written by `formats` (as its type says when null). */
+function savedCard(formats: FigureFormat[] | null): DesignView {
+  const card: Visual = {
+    title: { ar: CARD_TITLE, en: CARD_TITLE },
+    visualType: 'CARD',
+    measures: ['PROJECTS'],
+    groupBy: 'NONE',
+    layoutColumn: 0,
+    layoutRow: 0,
+    layoutWidth: 4,
+    layoutHeight: 3,
+    ...(formats === null ? {} : { formats }),
+  };
+  return { isStandard: false, updatedAt: '2026-12-13T09:00:00Z', visuals: [calculated(card)] };
+}
+
+/** Opens the saved card's settings, unless they are open. */
+async function editCard(user: ReturnType<typeof userEvent.setup>) {
+  const edit = await screen.findByRole('button', {
+    name: named(en('dashboards.designer.editVisual', { title: CARD_TITLE })),
+  });
+  if (edit.getAttribute('aria-pressed') !== 'true') {
+    await user.click(edit);
+  }
+}
+
+describe('a format saved with the design (13 Dec 2026)', () => {
+  const thousands: FigureFormat[] = [
+    { figure: PROJECTS_FIGURE, style: 'CURRENCY', decimals: 0, units: 'THOUSANDS' },
+  ];
+
+  test('writes the figure on the dashboard', async () => {
+    designerApi(savedCard(thousands));
+    renderApp({ path: '/dashboards?dashboard=PORTFOLIO', session: session() });
+
+    await screen.findByRole('heading', { level: 3, name: CARD_TITLE });
+    await reads('1,235 thousand SAR');
+  });
+
+  test('is read back in the designer: on the figure, in its fields, and in the next save', async () => {
+    const mock = designerApi(savedCard(thousands));
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await screen.findByRole('heading', { level: 1, name: en('dashboards.designer.title') });
+    await reads('1,235 thousand SAR');
+
+    await editCard(user);
+    const button = present(formatButton(PROJECTS), 'The format button');
+    expect(button.getAttribute('aria-label')).toBe(
+      en('dashboards.designer.figureFormat.labelSet', { field: PROJECTS }),
+    );
+    await user.click(button);
+    expect(select(PROJECTS, 'style')?.value).toBe('CURRENCY');
+    expect(select(PROJECTS, 'decimals')?.value).toBe('0');
+    expect(select(PROJECTS, 'units')?.value).toBe('THOUSANDS');
+
+    // One of its fields changed and the design saved: the rest of the format goes with it.
+    await user.selectOptions(present(select(PROJECTS, 'units')), 'NONE');
+    await reads('1,234,568 SAR');
+    expect((await savedVisuals(mock, user))[0]?.formats).toEqual([
+      { figure: PROJECTS_FIGURE, style: 'CURRENCY', decimals: 0, units: 'NONE' },
+    ]);
+  });
+
+  test('stays on its figure once the design is saved, and goes with the save after', async () => {
+    const mock = designerApi(savedCard(null));
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await editCard(user);
+    await user.click(present(formatButton(PROJECTS), 'The format button'));
+    await user.selectOptions(present(select(PROJECTS, 'style')), 'PERCENT');
+    await reads('1,234,567.9%');
+    expect((await savedVisuals(mock, user))[0]?.formats).toEqual([
+      { figure: PROJECTS_FIGURE, style: 'PERCENT' },
+    ]);
+    await screen.findByText(en('dashboards.designer.saved'));
+
+    // The saved design is the designer's again: the figure reads as it was saved, and its format is there to change.
+    await reads('1,234,567.9%');
+    await editCard(user);
+    const button = present(formatButton(PROJECTS), 'The format button');
+    expect(button.getAttribute('aria-label')).toBe(
+      en('dashboards.designer.figureFormat.labelSet', { field: PROJECTS }),
+    );
+    if (formatPanel(PROJECTS) === null) {
+      await user.click(button);
+    }
+    await user.selectOptions(present(select(PROJECTS, 'decimals')), '2');
+    await reads('1,234,567.89%');
+    expect((await savedVisuals(mock, user, 2))[0]?.formats).toEqual([
+      { figure: PROJECTS_FIGURE, style: 'PERCENT', decimals: 2 },
+    ]);
   });
 });
