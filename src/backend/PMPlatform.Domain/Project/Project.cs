@@ -113,7 +113,7 @@ public sealed class Project : AuditedEntity, IDeletable
     /// <summary>Where the row came from when a seed or a fixture made it (<see cref="DemoSeedSource"/>); null for real data. The reset command deletes by it.</summary>
     public string? SeedSource { get; set; }
 
-    /// <summary>The project import batch that created the project, which labels it Imported (R3-4).</summary>
+    /// <summary>The project import batch that created the project (R3-4); no screen labels the project for it (13 Dec 2026).</summary>
     public Guid? ProjectImportBatchId { get; set; }
 
     /// <summary>The permanent intake marker: set once by the intake path, never cleared (ADR-014, TASK-104).</summary>

@@ -10,7 +10,7 @@ namespace PMPlatform.Domain.Project;
 /// </summary>
 public sealed class ProjectImportBatch : AuditedEntity
 {
-    /// <summary>The batch's number, shown on its projects' Imported label: 1, 2, 3 …</summary>
+    /// <summary>The batch's number, as the list of batches and the batch's own page show it: 1, 2, 3 …</summary>
     public int BatchNo { get; set; }
 
     public ProjectImportBatchStatus Status { get; set; }

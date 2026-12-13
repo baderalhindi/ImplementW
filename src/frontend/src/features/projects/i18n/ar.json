@@ -313,10 +313,6 @@
     "ACTION_OVERDUE": "إجراء متأخر عن موعده",
     "OPEN_OBSTACLE": "معوق قائم"
   },
-  "imported": {
-    "label": "مستورد",
-    "title": "أنشأته دفعة استيراد"
-  },
   "followUp": {
     "title": "المتابعة",
     "onPlan": "مؤشر الالتزام بالخطة",

@@ -103,6 +103,21 @@ describe('SCR-025 Project Register', () => {
     expect(within(museum as HTMLElement).getByText(en('projects.legacyIntake'))).toBeTruthy();
   });
 
+  test('a project an import batch created is listed with its status alone, no label for the import (13 Dec 2026)', async () => {
+    openRegister('/projects', reviewerSession(), [
+      projectSummary({
+        id: '4d4d4d4d-0000-4000-8000-000000000004',
+        title: { text: 'Harbour road', language: 'EN' },
+        status: 'ACTIVE',
+        projectImportBatchId: '5e5e5e5e-0000-4000-8000-000000000001',
+      }),
+    ]);
+
+    const row = (await screen.findByRole('link', { name: 'Harbour road' })).closest('tr');
+    expect(within(row as HTMLElement).getByText(en('projects.status.ACTIVE'))).toBeTruthy();
+    expect(within(row as HTMLElement).queryByText('Imported')).toBeNull();
+  });
+
   test('names people and departments through the names lookups every signed-in person may read, never the administration lists (the 24 Oct 2026 review, H1)', async () => {
     const api = openRegister('/projects', reviewerSession());
 

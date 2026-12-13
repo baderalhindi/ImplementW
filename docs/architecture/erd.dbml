@@ -714,7 +714,7 @@ Table project.project {
   funding_source varchar(50) [note: 'STRATEGY_BUDGET_FULL | STRATEGY_BUDGET_PARTIAL | NOT_STRATEGY_BUDGET']
   legacy_reference varchar(100) [unique, note: 'RPMO register number before the platform; unique where set; matches a row on re-import']
   follow_up_owner_user_id uuid [ref: > identity_access.user.id, note: 'The RPMO staff member who follows the project up (portfolio owner)']
-  project_import_batch_id uuid [ref: > project.project_import_batch.id, note: 'The import batch that created the project: its Imported label (R3-4)']
+  project_import_batch_id uuid [ref: > project.project_import_batch.id, note: 'The import batch that created the project (R3-4); no screen labels the project for it (13 Dec 2026)']
   current_obstacle text [note: 'Narrative, stored as entered (ADR-012)']
   current_obstacle_lang char(2) [note: 'Entry language of the field: ar | en (TASK-109)']
   next_action text [note: 'Narrative, stored as entered (ADR-012)']
@@ -825,7 +825,7 @@ Table project.project_stage_plan {
 
 Table project.project_import_batch {
   id uuid [pk, not null, note: 'Primary key (D-1)']
-  batch_no integer [not null, unique, note: 'Shown on the Imported label']
+  batch_no integer [not null, unique, note: 'Shown in the list of import batches and on the batch page']
   status varchar(50) [not null, note: 'SUBMITTED | APPROVED | RETURNED | ROLLED_BACK']
   file_name varchar(255) [not null, note: 'As uploaded; evidence only']
   file_sha256 char(64) [not null]
