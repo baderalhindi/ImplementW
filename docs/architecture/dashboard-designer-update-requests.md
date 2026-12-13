@@ -50,7 +50,12 @@ A gauge may now count records as well. It shows the share of a yes/no field that
 ### Settings any visual may use
 
 - **Date filter periods and months.** A date field's filter takes years (`2026`), months (`2026-03`), or a period counted back from today: `THIS_MONTH`, `LAST_THREE_MONTHS` (this month and the two before it) or `THIS_YEAR`. The design keeps the period, and only the figures resolve it (`PortfolioDesignService.WithPeriods`), so a visual moves on with the calendar. The Filters list offers the three periods, the last twelve months and the years.
-- **Row limit on a column table** (`rowLimit`, 1 to 500, like Power BI's Top N). The table shows only its first N rows, and the totals still count every row. The Columns panel calls it "Show only the first rows".
+- **Top rows on any visual drawn from groups** (`rowLimit`, 1 to 500, with `rankColumn` and `rankOrder`, like Power BI's Top N). A column table, bar, column, line, pie, donut, map or heatmap keeps only the N rows, groups or places with the highest figure (`rankOrder` `HIGHEST`, the default) or the lowest (`LOWEST`) in one of its values. `rankColumn` is that value's place, counted from 0: a table's column, otherwise one of the visual's values or, when it has none, of its Portfolio figures. A card and a gauge take no limit (`NOT_ALLOWED`).
+  - A table may leave the rank out. It then shows its first N rows in its own order. Any other visual must name the rank (`rankColumn` `REQUIRED`).
+  - The groups kept come back ranked from the chosen end. A visual grouped by a date keeps its time order.
+  - A chart with a legend ranks whole groups, before the legend splits them. A heatmap ranks whole rows by the figure of all a row's members, and builds its columns from the rows kept.
+  - A table's totals still count every row. A chart has no "others" group for what the limit leaves out, so a pie's shares are of the groups shown. A pie or donut still draws at most five slices and puts the rest of the groups kept together as "N others".
+  - The designer's box is `TopRowsField`: "Show only the top rows" on a table and a heatmap, "top groups" on a chart, "top places" on a map. The rule is in `PortfolioDesignTopRows.cs` and `topRows.ts`.
 - **Codes in their field's order.** A table's rows grouped by a CODE field now run in the order the field lists its codes, as a status or stage already did. A follow-up reason runs most urgent first, and a risk rating runs in the matrix's order (Low before High) instead of alphabetically.
 
 ## What reads differently

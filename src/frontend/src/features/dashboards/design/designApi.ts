@@ -358,11 +358,14 @@ export interface Visual {
    * off; absent or null when it is on, and on any other visual.
    */
   showCoverage?: boolean | null | undefined;
-  /** How many rows a column table shows, its first ones (12 Dec 2026, as Power BI's Top N): 1 to 500; absent or null shows them all. */
+  /**
+   * How many rows a visual shows (12 Dec 2026 on a column table, 13 Dec 2026 on a chart, line, map or heatmap; as Power BI's Top N): 1 to 500 of a
+   * table's rows, a chart's groups, a map's places or a heatmap's rows; absent or null shows them all, and on any other visual.
+   */
   rowLimit?: number | null | undefined;
   /**
-   * With a row limit, the place (from 0) of the calculated column whose figure ranks the rows before the first are kept (12 Dec 2026, Power BI's Top N);
-   * absent or null keeps them in their grouped order.
+   * With a row limit, the place (from 0) of the figure that ranks the rows before the first are kept: a table's calculated column, any other
+   * visual's value or measure. Absent or null on a table keeps its rows in the table's own order; any other visual's limit is always ranked.
    */
   rankColumn?: number | null | undefined;
   /** Which end of the ranked rows comes first: absent or null the highest figures, LOWEST the lowest. */

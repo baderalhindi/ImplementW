@@ -2336,4 +2336,42 @@ public sealed class PortfolioDesignRulesTests
         Assert.Contains("\"secondary\":true", stored, StringComparison.Ordinal);
         Assert.DoesNotContain("secondary", PortfolioDesignService.DataFieldsOf(Line()), StringComparison.Ordinal);
     }
+
+    // The 13 Dec 2026 top rows: a chart of fixed measures and a map take the column table's row limit, ranked by a measure.
+
+    /// <summary>A map with a row limit keeps the places of the highest figures, or of the lowest, from that end; the projects with no place are one place.</summary>
+    [Fact]
+    public void AMapKeepsThePlacesOfTheHighestOrLowestFigures()
+    {
+        PortfolioVisualInput map = MapOf(measures: PortfolioMeasure.ValueSar) with { RowLimit = 2, RankColumn = 0 };
+
+        Assert.Null(Issue(map));
+        Assert.Equal([(Riyadh.ToString(), 150m), (Jeddah.ToString(), 100m)], Groups(map, Places, []).Select(g => (g.Key, g.Values.Single())));
+        Assert.Equal(
+            [(null, 10m), (Dammam.ToString(), 20m)],
+            Groups(map with { RankOrder = PortfolioRankOrder.Lowest }, Places, []).Select(g => (g.Key, g.Values.Single())));
+    }
+
+    /// <summary>
+    /// A chart of fixed measures ranks by the measure its rank names, from 0. Its row limit is stored though it names no data field, and read back; a card
+    /// takes none.
+    /// </summary>
+    [Fact]
+    public void AChartOfMeasuresTakesARowLimitRankedByAMeasure()
+    {
+        PortfolioVisualInput columns = Visual(PortfolioVisualType.Column, PortfolioGroupBy.City, measures: [PortfolioMeasure.Projects, PortfolioMeasure.ValueSar]);
+        PortfolioVisualInput ranked = columns with { RowLimit = 1, RankColumn = 1, RankOrder = PortfolioRankOrder.Lowest };
+
+        Assert.Null(Issue(ranked));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.OutsideRange), Issue(ranked with { RankColumn = 2 }));
+        Assert.Equal(new FieldIssue("visuals[0].rowLimit", FieldIssue.NotAllowed), Issue(Visual(PortfolioVisualType.Card, PortfolioGroupBy.None) with { RowLimit = 1 }));
+        Assert.Equal([(null, 1m, 10m)], Groups(ranked, Places, []).Select(g => (g.Key, g.Values[0], g.Values[1])));
+        Assert.Equal([(Riyadh.ToString(), 3m, 150m)], Groups(ranked with { RankOrder = null }, Places, []).Select(g => (g.Key, g.Values[0], g.Values[1])));
+
+        Assert.Null(PortfolioDesignService.DataFieldsOf(columns));
+        PortfolioVisual saved = Saved(1, PortfolioVisualType.Column, "Projects by city");
+        saved.DataFields = PortfolioDesignService.DataFieldsOf(ranked);
+        PortfolioVisualInput read = Assert.Single(PortfolioDesignService.Nested([saved]));
+        Assert.Equal((1, 1, PortfolioRankOrder.Lowest), (read.RowLimit, read.RankColumn, read.RankOrder));
+    }
 }

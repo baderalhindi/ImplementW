@@ -49,7 +49,7 @@ public enum PortfolioRecordSource
     FollowUp = 4,
 }
 
-/// <summary>Which end of a column table's ranked rows it keeps (12 Dec 2026, as Power BI's Top N): the highest figures first, or the lowest.</summary>
+/// <summary>Which end of a visual's ranked rows it keeps (12 Dec 2026, as Power BI's Top N): the highest figures first, or the lowest.</summary>
 public enum PortfolioRankOrder
 {
     Highest = 1,
@@ -186,9 +186,10 @@ public sealed record PortfolioHeatmapLabels(IReadOnlyList<PortfolioHeatmapLabel>
 /// (1 Dec 2026); it is kept on no other visual. Those, and a column, bar or line chart, put their legend at <paramref name="LegendPosition"/> (9 Dec 2026);
 /// null is Auto. A <see cref="PortfolioVisualType.Card"/> or <see cref="PortfolioVisualType.Gauge"/> writes its coverage note under its figure ("1 of 177 projects
 /// have a value") unless <paramref name="ShowCoverage"/> is false (11 Dec 2026); it is kept on no other visual. A column table shows only its first
-/// <paramref name="RowLimit"/> rows (12 Dec 2026, 1 to 500, as Power BI's Top N); null shows them all; it is kept on no other visual. With a row limit, a
-/// column table may rank its rows by the figure of its calculated column at <paramref name="RankColumn"/> (from 0), the <paramref name="RankOrder"/> end
-/// first (null: the highest), before it keeps its first rows; without one its rows run in their grouped order.
+/// <paramref name="RowLimit"/> rows (12 Dec 2026, 1 to 500, as Power BI's Top N), and a chart, line, map or heatmap only that many of its groups (13 Dec
+/// 2026; a heatmap of its rows); null shows them all; any other visual takes none. With a row limit, the visual ranks its rows by one of its figures — a
+/// column table's calculated column, any other visual's value or measure — at <paramref name="RankColumn"/> (from 0), the <paramref name="RankOrder"/>
+/// end first (null: the highest), before it keeps its first rows; a column table may name none, its rows then running in their grouped order.
 /// </summary>
 public sealed record PortfolioVisualInput(
     BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
@@ -246,8 +247,9 @@ public sealed record PortfolioVisualGroup(
 /// other visual. A visual of risks echoes its <c>Source</c> (null for a visual of projects, however it was sent). A top-level visual carries its
 /// <c>Page</c>, from 1 (the 1 Dec 2026 pages); a child carries null, being on its container's page. A pie or donut whose legend is off echoes
 /// <c>ShowLegend</c> false; null otherwise, and on any other visual. A visual that keeps a legend position echoes its <c>LegendPosition</c> (null for Auto).
-/// A card or gauge whose coverage note is off echoes <c>ShowCoverage</c> false; null otherwise, and on any other visual. A column table echoes its
-/// <c>RowLimit</c>, null when it shows every row, and its <c>RankColumn</c> and <c>RankOrder</c>, null when its rows run in their grouped order.
+/// A card or gauge whose coverage note is off echoes <c>ShowCoverage</c> false; null otherwise, and on any other visual. A column table, chart, line, map
+/// or heatmap echoes its <c>RowLimit</c>, null when it shows every row, and its <c>RankColumn</c> and <c>RankOrder</c>, null when a table's rows run in
+/// their grouped order.
 public sealed record PortfolioVisualResult(
     BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
     decimal LayoutHeight, IReadOnlyList<PortfolioVisualGroup>? Groups, PortfolioSection? Section = null, IReadOnlyList<PortfolioFieldValue>? Values = null,
@@ -766,8 +768,7 @@ internal sealed partial class PortfolioDesignService(
                 ?? SecondaryAxisIssue(v)
                 ?? WidgetCodeIssue(v, widgetCodes))
             ?? HiddenColumnsIssue(v)
-            ?? (v.RowLimit is not null && !IsColumnTable(v) ? new FieldIssue("rowLimit", FieldIssue.NotAllowed) : null)
-            ?? ((v.RankColumn is not null || v.RankOrder is not null) && !IsColumnTable(v) ? new FieldIssue("rankColumn", FieldIssue.NotAllowed) : null);
+            ?? TopRowsIssue(v, catalogue);
     }
 
     /// <summary>
@@ -958,7 +959,7 @@ internal sealed partial class PortfolioDesignService(
 
         if (v.Columns is { Count: > 0 } columns)
         {
-            return ColumnsIssue(v, columns, catalogue) ?? RowLimitIssue(v) ?? RankIssue(v, columns, catalogue) ?? FiltersIssue(v, catalogue);
+            return ColumnsIssue(v, columns, catalogue) ?? FiltersIssue(v, catalogue);
         }
 
         FieldIssue? drawn = v.Values is { Count: > 0 } values
@@ -1358,7 +1359,7 @@ internal sealed partial class PortfolioDesignService(
             v.Title, v.VisualType, v.Measures, v.GroupBy, Shortest(v.LayoutColumn), Shortest(v.LayoutRow), Shortest(v.LayoutWidth), Shortest(v.LayoutHeight),
             groupsOf(v), null, v.Values, v.GroupField, v.Filters, ValueTypesOf(v, types), v.GroupDateUnit, v.Axes, Map: MapOptionsOf(v), Source: SourceOf(v),
             ColumnField: v.ColumnField, Labels: HeatmapLabelsOf(v), ShowLegend: ShowLegendOf(v), LegendPosition: LegendPositionOf(v),
-            ShowCoverage: ShowCoverageOf(v));
+            ShowCoverage: ShowCoverageOf(v), RowLimit: v.RowLimit, RankColumn: v.RankColumn, RankOrder: v.RankOrder);
 
     /// <summary>A heatmap's names as stored and echoed: trimmed, null when it names none; null on any other visual.</summary>
     internal static PortfolioHeatmapLabels? HeatmapLabelsOf(PortfolioVisualInput v) =>
@@ -1428,6 +1429,8 @@ internal sealed partial class PortfolioDesignService(
     /// (<see cref="Aggregate"/>); <see cref="PortfolioVisualGroup.Measured"/> and <see cref="PortfolioVisualGroup.ValueEntered"/> are then the rows (projects
     /// or snapshots) whose first value is revealed, and <see cref="PortfolioVisualGroup.Projects"/> the distinct projects. A visual of risks (the 20 Nov 2026
     /// record sources) is calculated over its projects' <paramref name="records"/> instead, its filters narrowing the risks; a group by an item names it.
+    /// A row limit (13 Dec 2026, <see cref="TopRows"/>) keeps the groups of the highest or lowest figure, which then run from that end — a date's groups
+    /// stay in time order; a chart split by a Legend keeps whole groups, ranked by their figure before the split, and a heatmap whole rows.
     /// </summary>
     internal static IReadOnlyList<PortfolioVisualGroup> Groups(
         PortfolioVisualInput visual, IReadOnlyList<PortfolioProjectRow> rows, ProjectStageSet? stages, bool amounts, OnPlanThresholds thresholds,
@@ -1465,14 +1468,16 @@ internal sealed partial class PortfolioDesignService(
 
         if (visual.VisualType == PortfolioVisualType.Heatmap && visual.GroupField is { } rowField && visual.ColumnField is { } columnField)
         {
-            return Cells(members, FieldOf(rowField), rowField, FieldOf(columnField), columnField, records, GroupOf);
+            return Cells(visual, members, FieldOf(rowField), rowField, FieldOf(columnField), columnField, records, GroupOf);
         }
 
+        bool byDate = false;
         IEnumerable<(string? Key, BilingualLabel? Label, List<FieldRow> Members)> byRow;
         if (visual.GroupField is { } field)
         {
             // A date's groups run in time order; any other field's from the largest group. The rows whose value is not revealed come last.
             PortfolioFieldDescriptor? descriptor = FieldOf(field);
+            byDate = descriptor?.IsDate() == true;
             List<IGrouping<string?, FieldRow>> byValue = [.. members.GroupBy(m => GroupKeyOf(descriptor, visual.GroupDateUnit, m.Cell(field)))];
             IEnumerable<IGrouping<string?, FieldRow>> ordered = descriptor?.IsDate() == true
                 ? byValue.OrderBy(g => g.Key is null).ThenBy(g => g.Key, StringComparer.Ordinal)
@@ -1493,21 +1498,24 @@ internal sealed partial class PortfolioDesignService(
             byRow = scaled.Select(g => (g.Key, visual.GroupBy == PortfolioGroupBy.Stage && g.Key is { } code ? stages?.Find(code)?.Name : null, (List<FieldRow>)[.. g]));
         }
 
+        // The row limit keeps whole groups: a chart split by a Legend ranks each group by its figure before the split.
         return visual.ColumnField is { } legendField && LegendTypes.Contains(visual.VisualType)
-            ? Series([.. byRow], members, FieldOf(legendField), legendField, records, GroupOf)
-            : [.. byRow.Select(r => GroupOf(r.Key, r.Label, r.Members))];
+            ? Series(
+                TopRows(visual, [.. byRow], (r, at) => GroupOf(r.Key, r.Label, r.Members).Values[at], byDate), FieldOf(legendField), legendField, records, GroupOf)
+            : TopRows(visual, [.. byRow.Select(r => GroupOf(r.Key, r.Label, r.Members))], (group, at) => group.Values[at], byDate);
     }
 
     /// <summary>
     /// A chart's groups split by its Legend (the 8 Dec 2026 field wells): for each of its groups in order, one per value of the Legend field, every value even
     /// when none of the group's members has it (a count of 0, an average not available), so each group has the same series. The series run as a heatmap's
-    /// columns do (<see cref="AxisOf"/>); each carries its value in <see cref="PortfolioVisualGroup.ColumnKey"/>.
+    /// columns do (<see cref="AxisOf"/>), over the members of <paramref name="rows"/> — the groups a row limit kept; each carries its value in
+    /// <see cref="PortfolioVisualGroup.ColumnKey"/>.
     /// </summary>
     private static List<PortfolioVisualGroup> Series(
-        List<(string? Key, BilingualLabel? Label, List<FieldRow> Members)> rows, List<FieldRow> members, PortfolioFieldDescriptor? legend, string legendKey,
+        List<(string? Key, BilingualLabel? Label, List<FieldRow> Members)> rows, PortfolioFieldDescriptor? legend, string legendKey,
         PortfolioRecords? records, Func<string?, BilingualLabel?, IReadOnlyList<FieldRow>, PortfolioVisualGroup> groupOf)
     {
-        List<string?> series = AxisOf(members, legend, legendKey);
+        List<string?> series = AxisOf([.. rows.SelectMany(r => r.Members)], legend, legendKey);
         BilingualLabel? LabelOf(string? key) =>
             key is { } named && legend?.Type == PortfolioFieldType.Item ? records?.Labels.GetValueOrDefault(named) : null;
         return [.. rows.SelectMany(r => series.Select(c => groupOf(
@@ -1519,18 +1527,22 @@ internal sealed partial class PortfolioDesignService(
     /// A heatmap's cells (the 22 Nov 2026 heatmap): one per pair of a row value and a column value, every pair of the fields' values even when none of the
     /// members has it (its figure is then that of no member: a count of 0, an average not available), so the matrix is whole. Each axis runs in its field's own
     /// order when the field lists its values (a risk's probability and impact levels), else from the largest group; the members with no value come last.
+    /// A row limit (13 Dec 2026, <see cref="TopRows"/>) keeps whole rows, ranked by the figure of all a row's members, and the columns are those of the
+    /// rows kept.
     /// </summary>
     private static List<PortfolioVisualGroup> Cells(
-        List<FieldRow> members, PortfolioFieldDescriptor? row, string rowKey, PortfolioFieldDescriptor? column, string columnKey, PortfolioRecords? records,
-        Func<string?, BilingualLabel?, IReadOnlyList<FieldRow>, PortfolioVisualGroup> groupOf)
+        PortfolioVisualInput visual, List<FieldRow> members, PortfolioFieldDescriptor? row, string rowKey, PortfolioFieldDescriptor? column, string columnKey,
+        PortfolioRecords? records, Func<string?, BilingualLabel?, IReadOnlyList<FieldRow>, PortfolioVisualGroup> groupOf)
     {
-        List<string?> rows = AxisOf(members, row, rowKey);
-        List<string?> columns = AxisOf(members, column, columnKey);
+        string? RowOf(FieldRow member) => GroupKeyOf(row, null, member.Cell(rowKey));
+        List<string?> rows = TopRows(visual, AxisOf(members, row, rowKey), (r, at) => groupOf(r, null, [.. members.Where(m => RowOf(m) == r)]).Values[at]);
+        List<FieldRow> kept = [.. members.Where(m => rows.Contains(RowOf(m)))];
+        List<string?> columns = AxisOf(kept, column, columnKey);
         BilingualLabel? LabelOf(PortfolioFieldDescriptor? field, string? key) =>
             key is { } named && field?.Type == PortfolioFieldType.Item ? records?.Labels.GetValueOrDefault(named) : null;
         return [.. rows.SelectMany(r => columns.Select(c => groupOf(
                 r, LabelOf(row, r),
-                [.. members.Where(m => GroupKeyOf(row, null, m.Cell(rowKey)) == r && GroupKeyOf(column, null, m.Cell(columnKey)) == c)])
+                [.. kept.Where(m => RowOf(m) == r && GroupKeyOf(column, null, m.Cell(columnKey)) == c)])
             with { ColumnKey = c, ColumnLabel = LabelOf(column, c) }))];
     }
 
@@ -1769,8 +1781,8 @@ internal sealed partial class PortfolioDesignService(
 
     /// <summary>
     /// What <c>data_fields</c> holds for a visual that names any data field, for every map (its options), for a pie or donut whose legend is off and for a
-    /// visual whose legend has a set position or whose coverage note is off; null for
-    /// one that names none (fixed measures, a section, a container).
+    /// visual whose legend has a set position, whose coverage note is off or that has a row limit (13 Dec 2026: a chart of fixed measures may have one);
+    /// null for one that names none (fixed measures, a section, a container).
     /// </summary>
     internal static string? DataFieldsOf(PortfolioVisualInput v) =>
         v.Values is { Count: > 0 } || v.GroupField is not null || v.ColumnField is not null || v.Filters is { Count: > 0 } || v.GroupDateUnit is not null
@@ -1779,12 +1791,13 @@ internal sealed partial class PortfolioDesignService(
             || ShowLegendOf(v) is not null
             || LegendPositionOf(v) is not null
             || ShowCoverageOf(v) is not null
+            || (TakesRowLimit(v) && v.RowLimit is not null)
             ? JsonSerializer.Serialize(
                 new PortfolioVisualDataFields(
                     v.Values, v.GroupField, v.Filters, v.GroupDateUnit, IsColumnTable(v) ? v.Columns : null, IsColumnTable(v) ? v.ShowTotals : null, MapOptionsOf(v),
                     SourceOf(v), v.VisualType == PortfolioVisualType.Heatmap || LegendTypes.Contains(v.VisualType) ? v.ColumnField : null, HeatmapLabelsOf(v),
-                    ShowLegendOf(v), LegendPositionOf(v), ShowCoverageOf(v), IsColumnTable(v) ? v.RowLimit : null,
-                    IsColumnTable(v) ? v.RankColumn : null, IsColumnTable(v) ? v.RankOrder : null),
+                    ShowLegendOf(v), LegendPositionOf(v), ShowCoverageOf(v), TakesRowLimit(v) ? v.RowLimit : null,
+                    TakesRowLimit(v) ? v.RankColumn : null, TakesRowLimit(v) ? v.RankOrder : null),
                 StoredJson)
             : null;
 

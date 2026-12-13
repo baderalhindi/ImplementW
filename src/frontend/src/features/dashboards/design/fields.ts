@@ -411,7 +411,8 @@ export const NO_FIELD_DATA = {
 /**
  * A visual as it is compared and sent: its field data and widget code only where it has some, so a design read back equals the one sent; its axes as the API
  * takes them, null for the defaults (axes.ts); a table section's hidden columns, null when none (sectionColumns.ts); a column table's columns and
- * totals choice (tableColumns.ts); a container's children, each so; a text box's words, only on a text box; a map's options, only on a map.
+ * totals choice (tableColumns.ts); its row limit and rank where its type takes them (takesTopRows); a container's children, each so; a text
+ * box's words, only on a text box; a map's options, only on a map.
  */
 export function normalized<T extends Visual>(visual: T): T {
   const {
@@ -483,11 +484,12 @@ export function normalized<T extends Visual>(visual: T): T {
     columns === null ||
     columns.length === 0
       ? {}
+      : { columns, showTotals: visual.showTotals !== false }),
+    // Its row limit, with its rank and order, only where its type takes one and it has one: a design saved before reads back equal.
+    ...(!takesTopRows(visual) || rowLimit === undefined || rowLimit === null
+      ? {}
       : {
-          columns,
-          showTotals: visual.showTotals !== false,
-          // Its row limit only where it has one: a design saved before reads back equal.
-          ...(rowLimit === undefined || rowLimit === null ? {} : { rowLimit }),
+          rowLimit,
           ...(rankColumn === undefined || rankColumn === null ? {} : { rankColumn }),
           ...(rankOrder === undefined || rankOrder === null ? {} : { rankOrder }),
         }),
@@ -512,6 +514,30 @@ export function takesCoverage(visual: Pick<Visual, 'visualType' | 'section'>): b
     (visual.visualType === 'CARD' || visual.visualType === 'GAUGE') &&
     (visual.section === undefined || visual.section === null)
   );
+}
+
+/** The visuals drawn from groups (13 Dec 2026): the charts, a line, a map and a heatmap. */
+const GROUPED_TYPES: ReadonlySet<VisualType> = new Set([
+  'BAR',
+  'COLUMN',
+  'LINE',
+  'PIE',
+  'DONUT',
+  'MAP',
+  'HEATMAP',
+]);
+
+/**
+ * Whether a visual's rows can be cut to its top N (topRows.ts), as the API takes a row limit: a table drawn from columns, and every visual drawn
+ * from groups; not a card or a gauge, which draw one figure, nor a section.
+ */
+export function takesTopRows(visual: Pick<Visual, 'visualType' | 'columns' | 'section'>): boolean {
+  if (visual.section !== undefined && visual.section !== null) {
+    return false;
+  }
+  return visual.visualType === 'TABLE'
+    ? (visual.columns?.length ?? 0) > 0
+    : GROUPED_TYPES.has(visual.visualType);
 }
 
 /** The most filters a visual takes, and the most values one filter tests (contract rule 5). */

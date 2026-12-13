@@ -373,7 +373,7 @@ describe('the Columns of a table', () => {
 
     // Ticked: the top 10 by the first calculated column, Projects.
     await user.click(
-      within(settings()).getByRole('checkbox', { name: en('dashboards.designer.topRows') }),
+      within(settings()).getByRole('checkbox', { name: en('dashboards.designer.topRows.ROWS') }),
     );
     await previewedLast(mock, { rowLimit: 10, rankColumn: 1 });
     expect(lastPreviewed(mock).at(-1)).not.toHaveProperty('rankOrder');
@@ -394,7 +394,7 @@ describe('the Columns of a table', () => {
     await previewedLast(mock, { rowLimit: 10, rankColumn: 2, rankOrder: 'LOWEST' });
 
     const count = within(settings()).getByRole('spinbutton', {
-      name: en('dashboards.designer.topRowsCount'),
+      name: en('dashboards.designer.topRowsCount.ROWS'),
     });
     await user.clear(count);
     await user.type(count, '5');
@@ -433,7 +433,7 @@ describe('the Columns of a table', () => {
 
     // Unticked: every row.
     await user.click(
-      within(settings()).getByRole('checkbox', { name: en('dashboards.designer.topRows') }),
+      within(settings()).getByRole('checkbox', { name: en('dashboards.designer.topRows.ROWS') }),
     );
     await waitFor(() => {
       const sent = lastPreviewed(mock).at(-1);

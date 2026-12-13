@@ -35,6 +35,7 @@ import {
   NO_FIELD_DATA,
   onAxes,
   sourceName,
+  takesTopRows,
   withFilter,
 } from './fields.ts';
 import { ColumnsWell } from './ColumnsWell.tsx';
@@ -46,6 +47,8 @@ import { groupBysOf, sourceOf, takesSource } from './recordSources.ts';
 import { withRatingLegend } from './riskFields.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { SourceSelect } from './SourceSelect.tsx';
+import { rankFigures, topRowsKind, topRowsOf, withTopRows } from './topRows.ts';
+import { TopRowsField } from './TopRowsField.tsx';
 import {
   firstGrouping,
   GROUP_BYS,
@@ -472,6 +475,19 @@ export function DataPanel({
     <>
       {sourceSelect}
       <div className="designer-field-wells">{wells.map(box)}</div>
+      {/* A visual drawn from groups may show only its top or bottom N, by one of its figures (13 Dec 2026), as a table its rows. */}
+      {takesTopRows(visual) && (
+        <TopRowsField
+          id={`${id}-top-rows`}
+          kind={topRowsKind(type)}
+          figures={rankFigures(visual)}
+          ownOrder={false}
+          rows={topRowsOf(visual)}
+          onChange={(rows) => {
+            onChange(withTopRows(visual, rows));
+          }}
+        />
+      )}
       {/* Every visual filters its projects, whether it draws fields or Portfolio figures (11 Dec 2026). */}
       <FiltersEditor visual={visual} catalogue={catalogue} onChange={onChange} />
     </>

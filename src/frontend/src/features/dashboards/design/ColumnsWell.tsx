@@ -5,7 +5,6 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import {
   type FieldDescriptor,
-  type RankOrder,
   type TableColumn,
   type TableColumnKind,
   type Visual,
@@ -15,19 +14,18 @@ import { CalculationMenu, FieldGroup, RemoveButton } from './FieldList.tsx';
 import {
   addedColumn,
   asColumnTable,
-  columnHeading,
   columnId,
   columnName,
   columnsOf,
   freeAggregations,
   MAX_COLUMNS,
   movedColumn,
-  rankAfter,
-  ranks,
   tableDimensionsFor,
   tableMeasuresFor,
 } from './tableColumns.ts';
 import { sourceOf } from './recordSources.ts';
+import { rankFigures, topRowsOf, withTopRows } from './topRows.ts';
+import { TopRowsField } from './TopRowsField.tsx';
 import { measureHint } from './visuals.ts';
 
 const DETAILS = 'DETAILS';
@@ -68,14 +66,9 @@ export function ColumnsWell({
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const [dragged, setDragged] = useState<number | null>(null);
 
+  // A row limit's rank follows its column when the columns change, where every change of the visual passes (VisualSettings, topRows.ts).
   const change = (next: TableColumn[]) => {
-    // The rank follows its column when columns move, and goes when its column does (12 Dec 2026).
-    const rankColumn = rankAfter(columns, next, visual.rankColumn);
-    onChange({
-      ...asColumnTable(visual, next, catalogue),
-      rankColumn,
-      rankOrder: rankColumn === null ? null : (visual.rankOrder ?? null),
-    });
+    onChange(asColumnTable(visual, next, catalogue));
   };
   const move = (from: number, to: number) => {
     change(movedColumn(columns, from, to));
@@ -352,162 +345,14 @@ export function ColumnsWell({
       </label>
       <TopRowsField
         id={`${id}-top-rows`}
-        columns={columns}
-        rows={{
-          limit: visual.rowLimit ?? null,
-          rankColumn: visual.rankColumn ?? null,
-          rankOrder: visual.rankOrder ?? null,
-        }}
+        kind="ROWS"
+        figures={rankFigures({ ...visual, columns })}
+        ownOrder
+        rows={topRowsOf(visual)}
         onChange={(rows) => {
-          onChange({
-            ...asColumnTable(visual, columns, catalogue),
-            rowLimit: rows.limit,
-            rankColumn: rows.rankColumn,
-            rankOrder: rows.rankOrder,
-          });
+          onChange(withTopRows(asColumnTable(visual, columns, catalogue), rows));
         }}
       />
     </fieldset>
-  );
-}
-
-/** The most rows a table may be limited to, as the API takes it. */
-export const MAX_ROW_LIMIT = 500;
-
-/** Which rows a table shows: all (limit null), or its first `limit`, ranked by the figure of its column at `rankColumn` when one is chosen. */
-interface TopRows {
-  limit: number | null;
-  rankColumn: number | null;
-  rankOrder: RankOrder | null;
-}
-
-const DEFAULT_TOP_ROWS = 10;
-
-/**
- * "Show only the top rows" (12 Dec 2026, as Power BI's Top N): ticked, the table shows its Top (or Bottom) N rows by one of its calculated columns,
- * the first such column at first, 10 rows; "Table order" keeps its first N rows in their grouped order instead. Unticked it shows them all.
- */
-function TopRowsField({
-  id,
-  columns,
-  rows,
-  onChange,
-}: {
-  id: string;
-  columns: readonly TableColumn[];
-  rows: TopRows;
-  onChange: (next: TopRows) => void;
-}): ReactElement {
-  const { t, language } = useI18n();
-  const [typed, setTyped] = useState(rows.limit === null ? '' : String(rows.limit));
-  const ranked = columns.flatMap((column, at) =>
-    ranks(column) ? [{ at, heading: columnHeading(column, language) }] : [],
-  );
-  const byColumn = ranked.find((option) => option.at === rows.rankColumn);
-  const lowest = byColumn !== undefined && rows.rankOrder === 'LOWEST';
-  const count = rows.limit ?? DEFAULT_TOP_ROWS;
-  const summary =
-    byColumn === undefined
-      ? t('dashboards.designer.topRowsSummaryTableOrder', { count })
-      : t(
-          lowest
-            ? 'dashboards.designer.topRowsSummaryLowest'
-            : 'dashboards.designer.topRowsSummaryHighest',
-          { count, column: byColumn.heading },
-        );
-  const order = (next: RankOrder) => {
-    onChange({ ...rows, rankOrder: next === 'LOWEST' ? 'LOWEST' : null });
-  };
-  return (
-    <div className="designer-top-rows">
-      <label className="field__checkbox">
-        <input
-          type="checkbox"
-          checked={rows.limit !== null}
-          onChange={(event) => {
-            if (!event.target.checked) {
-              onChange({ limit: null, rankColumn: null, rankOrder: null });
-              return;
-            }
-            const limit = Number(typed) || DEFAULT_TOP_ROWS;
-            setTyped(String(limit));
-            onChange({ limit, rankColumn: ranked[0]?.at ?? null, rankOrder: null });
-          }}
-        />
-        {t('dashboards.designer.topRows')}
-      </label>
-      {rows.limit !== null && (
-        <div className="designer-top-rows__box" aria-describedby={`${id}-summary`}>
-          <span className="designer-top-rows__label" id={`${id}-show`}>
-            {t('dashboards.designer.topRowsShow')}
-          </span>
-          <div className="designer-top-rows__show">
-            <div className="designer-toggles" role="group" aria-labelledby={`${id}-show`}>
-              <button
-                type="button"
-                className="designer-toggle"
-                aria-pressed={!lowest}
-                onClick={() => {
-                  order('HIGHEST');
-                }}
-              >
-                {t('dashboards.designer.topRowsTop')}
-              </button>
-              <button
-                type="button"
-                className="designer-toggle"
-                aria-pressed={lowest}
-                disabled={byColumn === undefined}
-                onClick={() => {
-                  order('LOWEST');
-                }}
-              >
-                {t('dashboards.designer.topRowsBottom')}
-              </button>
-            </div>
-            <input
-              id={id}
-              className="field__input designer-top-rows__count"
-              type="number"
-              inputMode="numeric"
-              aria-label={t('dashboards.designer.topRowsCount')}
-              min={1}
-              max={MAX_ROW_LIMIT}
-              step={1}
-              value={typed}
-              onChange={(event) => {
-                setTyped(event.target.value);
-                const next = Number(event.target.value);
-                if (Number.isInteger(next) && next >= 1 && next <= MAX_ROW_LIMIT) {
-                  onChange({ ...rows, limit: next });
-                }
-              }}
-            />
-          </div>
-          <label className="designer-top-rows__label" htmlFor={`${id}-by`}>
-            {t('dashboards.designer.topRowsBy')}
-          </label>
-          <select
-            id={`${id}-by`}
-            className="field__input"
-            value={byColumn === undefined ? '' : String(byColumn.at)}
-            onChange={(event) => {
-              const at = event.target.value === '' ? null : Number(event.target.value);
-              onChange({ ...rows, rankColumn: at, rankOrder: at === null ? null : rows.rankOrder });
-            }}
-          >
-            {ranked.map((option) => (
-              <option key={option.at} value={String(option.at)}>
-                {option.heading}
-              </option>
-            ))}
-            <option value="">{t('dashboards.designer.topRowsTableOrder')}</option>
-          </select>
-          <p id={`${id}-summary`} className="field__hint designer-top-rows__summary">
-            {summary} {t('dashboards.designer.topRowsRange', { count: MAX_ROW_LIMIT })}
-          </p>
-        </div>
-      )}
-    </div>
   );
 }

@@ -33,6 +33,7 @@ import { LEGEND_POSITIONS } from './legendPosition.ts';
 import { mapOptionsOf } from './mapVisual.ts';
 import { TextBoxSettings } from './TextBoxSettings.tsx';
 import { sourceOf, typesFor } from './recordSources.ts';
+import { withTopRowsKept } from './topRows.ts';
 import { asLine, MAX_HEIGHT, retitled, tenth, withType } from './visuals.ts';
 
 /** The sizes a visual may take where it is: a container's least size, and a child's columns (its container's width). */
@@ -391,9 +392,10 @@ export function VisualSettings({
   const isText = visual.visualType === 'TEXT';
   // A map is a map: it changes its figure, places, filters and options, not its type.
   const isMap = visual.visualType === 'MAP';
-  // A change of type, values or grouping renames the visual while its titles are still the automatic ones.
+  // A change of type, values or grouping renames the visual while its titles are still the automatic ones; its row limit's rank follows its
+  // figure, and goes with a type that takes no limit (topRows.ts).
   const change = (next: Visual) => {
-    onChange(retitled(visual, next));
+    onChange(retitled(visual, withTopRowsKept(visual, next)));
   };
 
   return (

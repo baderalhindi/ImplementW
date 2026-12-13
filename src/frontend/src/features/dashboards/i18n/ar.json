@@ -924,16 +924,32 @@
       "LAST_THREE_MONTHS": "آخر 3 أشهر",
       "THIS_YEAR": "هذا العام"
     },
-    "topRows": "عرض الصفوف الأعلى فقط",
+    "topRows": {
+      "ROWS": "عرض الصفوف الأعلى فقط",
+      "GROUPS": "عرض المجموعات الأعلى فقط",
+      "PLACES": "عرض المواقع الأعلى فقط"
+    },
     "topRowsShow": "عرض",
     "topRowsTop": "الأعلى",
     "topRowsBottom": "الأدنى",
-    "topRowsCount": "عدد الصفوف",
+    "topRowsCount": {
+      "ROWS": "عدد الصفوف",
+      "GROUPS": "عدد المجموعات",
+      "PLACES": "عدد المواقع"
+    },
     "topRowsBy": "حسب",
     "topRowsTableOrder": "ترتيب الجدول",
-    "topRowsSummaryHighest": "الصفوف الـ{count} ذات أعلى قيمة في «{column}».",
-    "topRowsSummaryLowest": "الصفوف الـ{count} ذات أدنى قيمة في «{column}».",
+    "topRowsSummaryHighest": {
+      "ROWS": "الصفوف الـ{count} ذات أعلى قيمة في «{column}».",
+      "GROUPS": "المجموعات الـ{count} ذات أعلى قيمة في «{column}».",
+      "PLACES": "المواقع الـ{count} ذات أعلى قيمة في «{column}»."
+    },
+    "topRowsSummaryLowest": {
+      "ROWS": "الصفوف الـ{count} ذات أدنى قيمة في «{column}».",
+      "GROUPS": "المجموعات الـ{count} ذات أدنى قيمة في «{column}».",
+      "PLACES": "المواقع الـ{count} ذات أدنى قيمة في «{column}»."
+    },
     "topRowsSummaryTableOrder": "أول {count} صفوف بترتيب الجدول: حسب أول عمود يجمعها، ثم الذي يليه.",
-    "topRowsRange": "من 1 إلى {count} صفًا."
+    "topRowsRange": "من 1 إلى {count}."
   }
 }

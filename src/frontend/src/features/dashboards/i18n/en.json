@@ -924,16 +924,32 @@
       "LAST_THREE_MONTHS": "Last 3 months",
       "THIS_YEAR": "This year"
     },
-    "topRows": "Show only the top rows",
+    "topRows": {
+      "ROWS": "Show only the top rows",
+      "GROUPS": "Show only the top groups",
+      "PLACES": "Show only the top places"
+    },
     "topRowsShow": "Show",
     "topRowsTop": "Top",
     "topRowsBottom": "Bottom",
-    "topRowsCount": "Number of rows",
+    "topRowsCount": {
+      "ROWS": "Number of rows",
+      "GROUPS": "Number of groups",
+      "PLACES": "Number of places"
+    },
     "topRowsBy": "By",
     "topRowsTableOrder": "Table order",
-    "topRowsSummaryHighest": "The {count} rows with the highest {column}.",
-    "topRowsSummaryLowest": "The {count} rows with the lowest {column}.",
+    "topRowsSummaryHighest": {
+      "ROWS": "The {count} rows with the highest {column}.",
+      "GROUPS": "The {count} groups with the highest {column}.",
+      "PLACES": "The {count} places with the highest {column}."
+    },
+    "topRowsSummaryLowest": {
+      "ROWS": "The {count} rows with the lowest {column}.",
+      "GROUPS": "The {count} groups with the lowest {column}.",
+      "PLACES": "The {count} places with the lowest {column}."
+    },
     "topRowsSummaryTableOrder": "The first {count} rows in the table’s order: by the first column that groups them, then the next.",
-    "topRowsRange": "From 1 to {count} rows."
+    "topRowsRange": "From 1 to {count}."
   }
 }

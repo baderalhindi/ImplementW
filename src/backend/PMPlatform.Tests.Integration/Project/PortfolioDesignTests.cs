@@ -25,7 +25,8 @@ namespace PMPlatform.Tests.Integration.Project;
 /// Visuals of risks (the 20 Nov 2026 record sources) over two risks of an approved project — the number of risks, a bar by status and a table of their titles —
 /// preview, save and read back, local.r02 holding RISK_VIEW at ALL; the risk fields are listed; a gauge of risks is refused and saves nothing. A design's
 /// named pages (the 1 Dec 2026 pages) are saved with their visuals, each visual on its page, a child on its container's, and read back in order; a visual on a
-/// page the design does not have is refused; a reset leaves one unnamed page.
+/// page the design does not have is refused; a reset leaves one unnamed page. A bar's row limit (13 Dec 2026, top rows on every grouped visual) is saved,
+/// read back and keeps the group of the lowest figure; a chart's limit with no rank, and a card's limit, are refused.
 /// </summary>
 [Collection(ProjectSuite.Name)]
 public sealed class PortfolioDesignTests(ProjectTestHost host)
@@ -848,6 +849,58 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
     }
 
+    /// <summary>
+    /// A chart's row limit (13 Dec 2026): a bar by status ranked by its projects, the lowest first, keeps that one group; it is stored in
+    /// <c>data_fields</c> though the bar names no data field, and read back with its rank and order. A chart's limit with no rank (only a table has an
+    /// order of its own), and a card's limit, are refused and save nothing.
+    /// </summary>
+    [Fact]
+    public async Task AChartsRowLimitIsSavedAndReadBackWithTheGroupsItKeeps()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInAsync()).Approver;
+        object design = DesignOf(
+            Visual("Every status", "BAR", 0, 0, 6, 5, measures: ["PROJECTS"], groupBy: "STATUS"),
+            Visual("Fewest projects", "BAR", 6, 0, 6, 5, measures: ["PROJECTS"], groupBy: "STATUS", rowLimit: 1, rankColumn: 0, rankOrder: "LOWEST"));
+
+        using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using (HttpResponseMessage read = await client.GetAsync(Design, manager))
+        {
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            JsonArray visuals = (await read.ReadObjectAsync())["visuals"]!.AsArray();
+            Assert.Null(visuals[0]!["rowLimit"]);
+            Assert.Equal((1, 0, "LOWEST"), (Int(visuals[1]!, "rowLimit"), Int(visuals[1]!, "rankColumn"), visuals[1]!["rankOrder"]!.GetValue<string>()));
+
+            // Of every status's group, the one of the fewest projects (the first of them, where two have as few) is the group kept.
+            IEnumerable<string?> fewest = visuals[0]!["groups"]!.AsArray()
+                .OrderBy(g => g!["values"]![0]!.GetValue<decimal>())
+                .Take(1)
+                .Select(g => g!["key"]?.GetValue<string>());
+            Assert.Equal(fewest, visuals[1]!["groups"]!.AsArray().Select(g => g!["key"]?.GetValue<string>()));
+        }
+
+        Assert.Equal(["1::", "2:1:0:LOWEST"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || coalesce(data_fields->>'rowLimit' || ':' || (data_fields->>'rankColumn') || ':' || (data_fields->>'rankOrder'), ':') "
+            + "FROM project.portfolio_visual ORDER BY sort_order"));
+
+        (object Design, string Field, string Code)[] refused =
+        [
+            (DesignOf(Visual("Unranked", "BAR", 0, 0, 6, 5, measures: ["PROJECTS"], groupBy: "STATUS", rowLimit: 5)), "visuals[0].rankColumn", "REQUIRED"),
+            (DesignOf(Visual("Card", "CARD", 0, 0, 3, 2, measures: ["PROJECTS"], rowLimit: 5, rankColumn: 0)), "visuals[0].rowLimit", "NOT_ALLOWED"),
+        ];
+        foreach ((object broken, string field, string code) in refused)
+        {
+            using HttpResponseMessage preview = await client.PostAsync($"{Design}/preview", manager, broken);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, preview.StatusCode);
+            JsonNode error = (await preview.ReadObjectAsync())["errors"]![0]!;
+            Assert.Equal((field, code), (error["field"]!.GetValue<string>(), error["code"]!.GetValue<string>()));
+        }
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
     [Fact]
     public async Task TwoMapsWithDifferentFiltersAreSavedAndReadBackWithTheirGroups()
     {
@@ -1066,7 +1119,8 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
     private static object Visual(
         string title, string type, decimal column, decimal row, decimal width, decimal height, string[]? measures = null, string groupBy = "NONE", object[]? values = null,
         object? axes = null, string? section = null, string? widgetCode = null, object[]? children = null, string[]? hiddenColumns = null, object[]? columns = null,
-        object? text = null, object[]? filters = null, object? map = null, string? groupField = null, string? source = null, bool? showLegend = null) =>
+        object? text = null, object[]? filters = null, object? map = null, string? groupField = null, string? source = null, bool? showLegend = null,
+        int? rowLimit = null, int? rankColumn = null, string? rankOrder = null) =>
         new
         {
             title = new { ar = $"عنوان {title}", en = title },
@@ -1090,5 +1144,8 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
             groupField,
             source,
             showLegend,
+            rowLimit,
+            rankColumn,
+            rankOrder,
         };
 }
