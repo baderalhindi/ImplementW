@@ -4557,9 +4557,11 @@ select.field__input {
 }
 
 .donut__value {
-  font-size: 1.75rem;
+  /* 1.75rem, or less for a long figure (177.00%), so it stays inside the ring on one line (13 Dec 2026). */
+  font-size: min(1.75rem, calc(10.5rem * 0.9 / var(--centre-chars, 1)));
   font-weight: 700;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .donut__label {
@@ -10146,12 +10148,14 @@ tr[data-flagged='true'] {
 
 /* A ring made larger writes its total larger too, in the same proportion (1.75rem at its usual 10.5rem). */
 .distribution--donut[style*='--donut-size'] .donut__value {
-  /* A sixth of the ring, or less for a long figure, so it fits the hole on one line (9 Dec 2026). */
+  /*
+   * A sixth of the ring, or less for a long figure, so it stays inside the ring on one line (9 Dec 2026). The hole is two thirds of the ring
+   * across and narrower where the figure sits, above its word; 0.9 keeps a figure of digits and a sign to about half the ring (13 Dec 2026).
+   */
   font-size: min(
     calc(var(--donut-size) / 6),
-    calc(var(--donut-size) * 1.15 / var(--centre-chars, 1))
+    calc(var(--donut-size) * 0.9 / var(--centre-chars, 1))
   );
-  white-space: nowrap;
 }
 
 .distribution--donut[style*='--donut-size'] .donut__label {
