@@ -189,7 +189,8 @@ public sealed record PortfolioHeatmapLabels(IReadOnlyList<PortfolioHeatmapLabel>
 /// <paramref name="RowLimit"/> rows (12 Dec 2026, 1 to 500, as Power BI's Top N), and a chart, line, map or heatmap only that many of its groups (13 Dec
 /// 2026; a heatmap of its rows); null shows them all; any other visual takes none. With a row limit, the visual ranks its rows by one of its figures — a
 /// column table's calculated column, any other visual's value or measure — at <paramref name="RankColumn"/> (from 0), the <paramref name="RankOrder"/>
-/// end first (null: the highest), before it keeps its first rows; a column table may name none, its rows then running in their grouped order.
+/// end first (null: the highest), before it keeps its first rows; a column table may name none, its rows then running in their grouped order. A visual
+/// that draws figures may say how each is written in <paramref name="Formats"/> (13 Dec 2026, the figure format): its style, decimal places and units.
 /// </summary>
 public sealed record PortfolioVisualInput(
     BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
@@ -198,7 +199,8 @@ public sealed record PortfolioVisualInput(
     IReadOnlyList<PortfolioVisualInput>? Children = null, IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null,
     bool? ShowTotals = null, PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
     PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null,
-    bool? ShowCoverage = null, int? RowLimit = null, int? RankColumn = null, PortfolioRankOrder? RankOrder = null);
+    bool? ShowCoverage = null, int? RowLimit = null, int? RankColumn = null, PortfolioRankOrder? RankOrder = null,
+    IReadOnlyList<PortfolioFigureFormat>? Formats = null);
 
 /// <summary>
 /// One page of a design (the 1 Dec 2026 pages): the names its designer gave it in Arabic and English (2 Dec 2026), trimmed, or null for an unnamed page,
@@ -249,7 +251,8 @@ public sealed record PortfolioVisualGroup(
 /// <c>ShowLegend</c> false; null otherwise, and on any other visual. A visual that keeps a legend position echoes its <c>LegendPosition</c> (null for Auto).
 /// A card or gauge whose coverage note is off echoes <c>ShowCoverage</c> false; null otherwise, and on any other visual. A column table, chart, line, map
 /// or heatmap echoes its <c>RowLimit</c>, null when it shows every row, and its <c>RankColumn</c> and <c>RankOrder</c>, null when a table's rows run in
-/// their grouped order.
+/// their grouped order. A visual that draws figures echoes the <c>Formats</c> it keeps (<see cref="PortfolioDesignService.FormatsOf"/>), null when it
+/// has none: its figures are the same numbers with or without them.
 public sealed record PortfolioVisualResult(
     BilingualLabel? Title, PortfolioVisualType VisualType, IReadOnlyList<PortfolioMeasure> Measures, PortfolioGroupBy GroupBy, decimal LayoutColumn, decimal LayoutRow, decimal LayoutWidth,
     decimal LayoutHeight, IReadOnlyList<PortfolioVisualGroup>? Groups, PortfolioSection? Section = null, IReadOnlyList<PortfolioFieldValue>? Values = null,
@@ -258,7 +261,8 @@ public sealed record PortfolioVisualResult(
     IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null, bool? ShowTotals = null, PortfolioTableResult? Table = null,
     PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
     PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null,
-    bool? ShowCoverage = null, int? RowLimit = null, int? RankColumn = null, PortfolioRankOrder? RankOrder = null);
+    bool? ShowCoverage = null, int? RowLimit = null, int? RankColumn = null, PortfolioRankOrder? RankOrder = null,
+    IReadOnlyList<PortfolioFigureFormat>? Formats = null);
 
 /// <summary>
 /// The Portfolio dashboard's design with its figures. <see cref="IsStandard"/> is true while nobody has saved a design. <see cref="Pages"/> lists the design's
@@ -768,7 +772,8 @@ internal sealed partial class PortfolioDesignService(
                 ?? SecondaryAxisIssue(v)
                 ?? WidgetCodeIssue(v, widgetCodes))
             ?? HiddenColumnsIssue(v)
-            ?? TopRowsIssue(v, catalogue);
+            ?? TopRowsIssue(v, catalogue)
+            ?? FormatsIssue(v);
     }
 
     /// <summary>
@@ -1359,7 +1364,7 @@ internal sealed partial class PortfolioDesignService(
             v.Title, v.VisualType, v.Measures, v.GroupBy, Shortest(v.LayoutColumn), Shortest(v.LayoutRow), Shortest(v.LayoutWidth), Shortest(v.LayoutHeight),
             groupsOf(v), null, v.Values, v.GroupField, v.Filters, ValueTypesOf(v, types), v.GroupDateUnit, v.Axes, Map: MapOptionsOf(v), Source: SourceOf(v),
             ColumnField: v.ColumnField, Labels: HeatmapLabelsOf(v), ShowLegend: ShowLegendOf(v), LegendPosition: LegendPositionOf(v),
-            ShowCoverage: ShowCoverageOf(v), RowLimit: v.RowLimit, RankColumn: v.RankColumn, RankOrder: v.RankOrder);
+            ShowCoverage: ShowCoverageOf(v), RowLimit: v.RowLimit, RankColumn: v.RankColumn, RankOrder: v.RankOrder, Formats: FormatsOf(v));
 
     /// <summary>A heatmap's names as stored and echoed: trimmed, null when it names none; null on any other visual.</summary>
     internal static PortfolioHeatmapLabels? HeatmapLabelsOf(PortfolioVisualInput v) =>
@@ -1400,7 +1405,7 @@ internal sealed partial class PortfolioDesignService(
     private static PortfolioVisualResult ColumnTableResultOf(PortfolioVisualInput v, PortfolioTableResult? table) =>
         new(v.Title, v.VisualType, [], PortfolioGroupBy.None, Shortest(v.LayoutColumn), Shortest(v.LayoutRow), Shortest(v.LayoutWidth), Shortest(v.LayoutHeight),
             table is null ? null : [], Filters: v.Filters, Columns: v.Columns, ShowTotals: v.ShowTotals, Table: table, Source: SourceOf(v), RowLimit: v.RowLimit,
-            RankColumn: v.RankColumn, RankOrder: v.RankOrder);
+            RankColumn: v.RankColumn, RankOrder: v.RankOrder, Formats: FormatsOf(v));
 
     /// <summary>
     /// A layout number as the API writes it (the 20 Nov 2026 decimal layout): a whole number without a decimal place (<c>4</c>, not the <c>4.0</c>
@@ -1777,7 +1782,8 @@ internal sealed partial class PortfolioDesignService(
             Columns: data?.Columns, ShowTotals: data?.ShowTotals,
             Text: v.TextBox is { } text ? JsonSerializer.Deserialize<PortfolioTextBox>(text, StoredJson) : null, Map: data?.Map, Source: data?.Source,
             ColumnField: data?.ColumnField, Labels: data?.Labels, ShowLegend: data?.ShowLegend, LegendPosition: data?.LegendPosition,
-            ShowCoverage: data?.ShowCoverage, RowLimit: data?.RowLimit, RankColumn: data?.RankColumn, RankOrder: data?.RankOrder);
+            ShowCoverage: data?.ShowCoverage, RowLimit: data?.RowLimit, RankColumn: data?.RankColumn, RankOrder: data?.RankOrder,
+            Formats: data?.Formats);
     }
 
     /// <summary>A table section's hidden columns as saved and echoed: null when it hides none (an empty list or null), so a design reads back as it was drawn.</summary>
@@ -1785,8 +1791,8 @@ internal sealed partial class PortfolioDesignService(
 
     /// <summary>
     /// What <c>data_fields</c> holds for a visual that names any data field, for every map (its options), for a pie or donut whose legend is off and for a
-    /// visual whose legend has a set position, whose coverage note is off or that has a row limit (13 Dec 2026: a chart of fixed measures may have one);
-    /// null for one that names none (fixed measures, a section, a container).
+    /// visual whose legend has a set position, whose coverage note is off, that has a row limit (13 Dec 2026: a chart of fixed measures may have one) or
+    /// that keeps a figure format (13 Dec 2026); null for one that names none (fixed measures, a section, a container).
     /// </summary>
     internal static string? DataFieldsOf(PortfolioVisualInput v) =>
         v.Values is { Count: > 0 } || v.GroupField is not null || v.ColumnField is not null || v.Filters is { Count: > 0 } || v.GroupDateUnit is not null
@@ -1796,12 +1802,13 @@ internal sealed partial class PortfolioDesignService(
             || LegendPositionOf(v) is not null
             || ShowCoverageOf(v) is not null
             || (TakesRowLimit(v) && v.RowLimit is not null)
+            || FormatsOf(v) is not null
             ? JsonSerializer.Serialize(
                 new PortfolioVisualDataFields(
                     v.Values, v.GroupField, v.Filters, v.GroupDateUnit, IsColumnTable(v) ? v.Columns : null, IsColumnTable(v) ? v.ShowTotals : null, MapOptionsOf(v),
                     SourceOf(v), v.VisualType == PortfolioVisualType.Heatmap || LegendTypes.Contains(v.VisualType) ? v.ColumnField : null, HeatmapLabelsOf(v),
                     ShowLegendOf(v), LegendPositionOf(v), ShowCoverageOf(v), TakesRowLimit(v) ? v.RowLimit : null,
-                    TakesRowLimit(v) ? v.RankColumn : null, TakesRowLimit(v) ? v.RankOrder : null),
+                    TakesRowLimit(v) ? v.RankColumn : null, TakesRowLimit(v) ? v.RankOrder : null, FormatsOf(v)),
                 StoredJson)
             : null;
 
@@ -1894,7 +1901,8 @@ internal sealed partial class PortfolioDesignService(
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowCoverage = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RowLimit = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RankColumn = null,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioRankOrder? RankOrder = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioRankOrder? RankOrder = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PortfolioFigureFormat>? Formats = null);
 
     /// <summary>A row a visual of fields calculates over: a project, or one published snapshot of it; <see cref="Cell"/> reads a field key's revealed value.</summary>
     private sealed record FieldRow(PortfolioProjectRow Project, Func<string, string?> Cell);

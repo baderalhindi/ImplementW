@@ -1304,7 +1304,8 @@ public sealed class PortfolioDesignRulesTests
 
         Assert.Equal(new PortfolioTableCell(null, null, null), table.Totals![0]);
         Assert.Equal([3m, 130m, all.AveragePlannedPercent, 100m], table.Totals.Skip(1).Select(c => c.Value));
-        Assert.Equal([33.3m, 66.7m], table.Rows.Select(r => r.Cells[4].Value));
+        // The share to two places, as an average and a yes share are (13 Dec 2026): a figure written with two decimal places shows what was calculated.
+        Assert.Equal([33.33m, 66.67m], table.Rows.Select(r => r.Cells[4].Value));
         Assert.Null(Table(ColumnTable(Dim("SECTOR"), Msr("PROJECTS")) with { ShowTotals = false }, rows).Totals);
     }
 
@@ -2393,5 +2394,102 @@ public sealed class PortfolioDesignRulesTests
         Assert.Equal(
             [("APPROVED_PLANNED", 2m), ("ACTIVE", 1m)],
             Groups(bar with { RankOrder = PortfolioRankOrder.Lowest }, rows, []).Select(g => (g.Key, g.Values.Single())));
+    }
+
+    private static PortfolioFigureFormat Format(
+        PortfolioTableColumn figure, PortfolioFigureFormatStyle? style = null, int? decimals = null, PortfolioDisplayUnits? units = null) =>
+        new(figure, style, decimals, units);
+
+    /// <summary>
+    /// The 13 Dec 2026 figure format (dashboard-designer-figure-format.md): a format names one of the visual's figures as a table column does — a measure,
+    /// a field value with its calculation, a table's column — with a style, 0 to 2 decimal places and units; a whole number takes no decimal places, and only
+    /// a whole number, a decimal number or an amount takes units; no two formats name the same figure.
+    /// </summary>
+    [Fact]
+    public void AFigureFormatNamesAFigureWithItsStyleDecimalPlacesAndUnits()
+    {
+        PortfolioTableColumn projects = Msr("PROJECTS"), spend = Fld(Spend, PortfolioTableAggregation.Sum);
+        PortfolioVisualInput card = Visual(PortfolioVisualType.Card, PortfolioGroupBy.None, measures: [PortfolioMeasure.Projects, PortfolioMeasure.ValueSar]);
+
+        Assert.Null(Issue(card with { Formats = [Format(projects, PortfolioFigureFormatStyle.WholeNumber, units: PortfolioDisplayUnits.Thousands)] }));
+        Assert.Null(Issue(card with { Formats = [Format(Msr("VALUE_SAR"), PortfolioFigureFormatStyle.Currency, 2, PortfolioDisplayUnits.Millions), Format(projects, decimals: 0)] }));
+        Assert.Null(Issue(Drawing() with { Formats = [Format(spend, PortfolioFigureFormatStyle.DecimalNumber, 1, PortfolioDisplayUnits.None)] }));
+        Assert.Null(Issue(Drawing() with { Formats = [Format(spend, PortfolioFigureFormatStyle.Percent, 0)] }));
+        Assert.Null(Issue(ColumnTable(Dim("SECTOR"), Msr("AVERAGE_PLANNED")) with { Formats = [Format(Msr("AVERAGE_PLANNED"), decimals: 2)] }));
+
+        Assert.Equal(new FieldIssue("visuals[0].formats[0].decimals", FieldIssue.OutsideRange), Issue(card with { Formats = [Format(projects, decimals: 3)] }));
+        Assert.Equal(new FieldIssue("visuals[0].formats[0].decimals", FieldIssue.OutsideRange), Issue(card with { Formats = [Format(projects, decimals: -1)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats[0].decimals", FieldIssue.NotAllowed),
+            Issue(card with { Formats = [Format(projects, PortfolioFigureFormatStyle.WholeNumber, 0)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats[0].units", FieldIssue.NotAllowed),
+            Issue(card with { Formats = [Format(projects, PortfolioFigureFormatStyle.Percent, units: PortfolioDisplayUnits.Millions)] }));
+        Assert.Equal(new FieldIssue("visuals[0].formats[0].units", FieldIssue.NotAllowed), Issue(card with { Formats = [Format(projects, units: PortfolioDisplayUnits.None)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats[0].units", FieldIssue.NotAllowed),
+            Issue(card with { Formats = [Format(projects, PortfolioFigureFormatStyle.Currency, units: (PortfolioDisplayUnits)9)] }));
+        Assert.Equal(new FieldIssue("visuals[0].formats[0].style", FieldIssue.NotAllowed), Issue(card with { Formats = [Format(projects, (PortfolioFigureFormatStyle)9)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats[0].figure", FieldIssue.NotAllowed),
+            Issue(card with { Formats = [Format(new PortfolioTableColumn((PortfolioTableColumnKind)9, "PROJECTS", null), decimals: 1)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats[1]", FieldIssue.Duplicate),
+            Issue(card with { Formats = [Format(projects, decimals: 1), Format(projects, PortfolioFigureFormatStyle.Percent)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats", FieldIssue.OutsideRange),
+            Issue(card with { Formats = [.. Enumerable.Range(0, PortfolioDesignService.MaxTableColumns + 1).Select(i => Format(Msr($"FIGURE_{i}"), decimals: 1))] }));
+    }
+
+    /// <summary>
+    /// A visual keeps the formats of the figures it draws, in the order sent: one for a figure it does not draw, or that sets nothing, is dropped and never an
+    /// error, so a figure taken off a visual leaves nothing to put right. A measure and a table's measure column are the same figure, as a field value and a
+    /// table's field column of the same calculation are. A section, a container and a text box draw no figure of their own and keep none.
+    /// </summary>
+    [Fact]
+    public void AVisualKeepsTheFormatsOfTheFiguresItDraws()
+    {
+        PortfolioFigureFormat value = Format(Msr("VALUE_SAR"), PortfolioFigureFormatStyle.Currency, 2, PortfolioDisplayUnits.Millions);
+        PortfolioFigureFormat spend = Format(Fld(Spend, PortfolioTableAggregation.Sum), PortfolioFigureFormatStyle.DecimalNumber, 1);
+        PortfolioVisualInput card = Visual(PortfolioVisualType.Card, PortfolioGroupBy.None, measures: [PortfolioMeasure.Projects, PortfolioMeasure.ValueSar]) with
+        {
+            Formats = [Format(Msr("AVERAGE_PLANNED"), decimals: 2), value, Format(Msr("PROJECTS")), spend],
+        };
+
+        Assert.Null(Issue(card));
+        Assert.Equal([value], PortfolioDesignService.FormatsOf(card));
+        Assert.Equal([spend], PortfolioDesignService.FormatsOf(Drawing() with { Formats = [value, spend] }));
+        Assert.Null(PortfolioDesignService.FormatsOf(Drawing(values: Value(Spend, PortfolioFieldAggregation.Average)) with { Formats = [spend] }));
+        Assert.Equal([value, spend], PortfolioDesignService.FormatsOf(ColumnTable(Dim("SECTOR"), Fld(Spend, PortfolioTableAggregation.Sum), Msr("VALUE_SAR")) with { Formats = [value, spend] }));
+        Assert.Null(PortfolioDesignService.FormatsOf(Visual(PortfolioVisualType.Container, PortfolioGroupBy.None) with { Formats = [Format(Msr("PROJECTS"), decimals: 1)] }));
+        Assert.Null(PortfolioDesignService.FormatsOf(card with { Section = PortfolioSection.SectorTable }));
+    }
+
+    /// <summary>The formats a visual keeps are stored with it, read back and echoed; a visual of fixed measures with none stores nothing, as before.</summary>
+    [Fact]
+    public void AVisualsFormatsAreStoredAndEchoed()
+    {
+        PortfolioFigureFormat value = Format(Msr("VALUE_SAR"), PortfolioFigureFormatStyle.Currency, 2, PortfolioDisplayUnits.Millions);
+        PortfolioVisualInput plain = Visual(PortfolioVisualType.Card, PortfolioGroupBy.None, measures: [PortfolioMeasure.ValueSar]);
+        PortfolioVisualInput card = plain with { Formats = [value, Format(Msr("PROJECTS"), decimals: 1)] };
+        Dictionary<string, PortfolioFieldType> types = Catalogue.ToDictionary(f => f.Key, f => f.Type, StringComparer.Ordinal);
+
+        Assert.Null(PortfolioDesignService.DataFieldsOf(plain));
+        string stored = PortfolioDesignService.DataFieldsOf(card)!;
+        Assert.Contains(
+            "\"formats\":[{\"figure\":{\"kind\":\"MEASURE\",\"key\":\"VALUE_SAR\",\"aggregation\":null},\"style\":\"CURRENCY\",\"decimals\":2,\"units\":\"MILLIONS\"}]",
+            stored, StringComparison.Ordinal);
+
+        PortfolioVisual saved = Saved(1, PortfolioVisualType.Card, "Value");
+        saved.Measures = ["VALUE_SAR"];
+        saved.DataFields = stored;
+        Assert.Equal([value], Assert.Single(PortfolioDesignService.Nested([saved])).Formats);
+
+        Assert.Equal([value], PortfolioDesignService.ResultOf(card, _ => [], types).Formats);
+        Assert.Null(PortfolioDesignService.ResultOf(plain, _ => [], types).Formats);
+        PortfolioFigureFormat share = Format(Msr("PROJECT_SHARE"), PortfolioFigureFormatStyle.Percent, 2);
+        PortfolioVisualInput table = ColumnTable(Dim("SECTOR"), Msr("PROJECT_SHARE")) with { Formats = [share] };
+        Assert.Equal([share], PortfolioDesignService.ResultOf(table, _ => [], types).Formats);
+        Assert.Contains("\"style\":\"PERCENT\"", PortfolioDesignService.DataFieldsOf(table)!, StringComparison.Ordinal);
     }
 }

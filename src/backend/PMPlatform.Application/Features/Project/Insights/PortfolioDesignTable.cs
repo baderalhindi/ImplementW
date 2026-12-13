@@ -423,7 +423,7 @@ internal sealed partial class PortfolioDesignService
         TableMeasure.ValueSar => amounts ? new(null, null, ValueOf(PortfolioMeasure.ValueSar, figures, members)) : new(null, null, null, Masked: true),
         TableMeasure.Measured => new(null, null, figures.Measured),
         TableMeasure.OnPlan => new(figures.OnPlan is { } onPlan ? Code(onPlan) : null, null, null),
-        TableMeasure.ProjectShare => new(null, null, allProjects == 0 ? null : decimal.Round(figures.Projects * 100m / allProjects, 1)),
+        TableMeasure.ProjectShare => new(null, null, allProjects == 0 ? null : decimal.Round(figures.Projects * 100m / allProjects, 2, MidpointRounding.AwayFromZero)),
         TableMeasure.Projects => new(null, null, ValueOf(PortfolioMeasure.Projects, figures, members)),
         TableMeasure.InProgress => new(null, null, ValueOf(PortfolioMeasure.InProgress, figures, members)),
         TableMeasure.AveragePlanned => new(null, null, ValueOf(PortfolioMeasure.AveragePlanned, figures, members)),

@@ -114,7 +114,8 @@ public sealed record PortfolioVisualRequest(
     bool? ShowCoverage = null,
     int? RowLimit = null,
     int? RankColumn = null,
-    PortfolioRankOrder? RankOrder = null)
+    PortfolioRankOrder? RankOrder = null,
+    IReadOnlyList<PortfolioFigureFormatRequest?>? Formats = null)
 {
     internal void Validate(string at, List<FieldError> errors)
     {
@@ -167,6 +168,14 @@ public sealed record PortfolioVisualRequest(
             }
         }
 
+        for (int i = 0; i < (Formats?.Count ?? 0); i++)
+        {
+            if (Formats![i] is not { Figure: { Kind: not null, Key: not null } })
+            {
+                errors.Add(new FieldError($"{at}.formats[{i}]", FieldError.Required));
+            }
+        }
+
         Axes?.Validate($"{at}.axes", errors);
         Labels?.Validate($"{at}.labels", errors);
         Text?.Validate($"{at}.text", errors);
@@ -189,7 +198,8 @@ public sealed record PortfolioVisualRequest(
             Filters?.Select(f => new PortfolioFieldFilter(f!.Field!, f.Values!)).ToList(), GroupDateUnit, Axes?.ToAxes(), WidgetCode,
             Children?.Select(c => c!.ToInput()).ToList(), HiddenColumns?.Select(c => c!).ToList(),
             Columns?.Select(c => new PortfolioTableColumn(c!.Kind!.Value, c.Key!, c.Aggregation)).ToList(), ShowTotals, Text?.ToTextBox(),
-            Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels(), Page, ShowLegend, LegendPosition, ShowCoverage, RowLimit, RankColumn, RankOrder);
+            Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels(), Page, ShowLegend, LegendPosition, ShowCoverage, RowLimit, RankColumn, RankOrder,
+            Formats?.Select(f => new PortfolioFigureFormat(new PortfolioTableColumn(f!.Figure!.Kind!.Value, f.Figure.Key!, f.Figure.Aggregation), f.Style, f.Decimals, f.Units)).ToList());
 
     /// <summary>No title: none sent, or both languages blank.</summary>
     private static bool IsUntitled(BilingualLabelRequest? title) =>
@@ -286,6 +296,13 @@ public sealed record PortfolioFieldValueRequest(string? Field, PortfolioFieldAgg
 /// by the service.
 /// </summary>
 public sealed record PortfolioTableColumnRequest(PortfolioTableColumnKind? Kind, string? Key, PortfolioTableAggregation? Aggregation = null);
+
+/// <summary>
+/// How one of a visual's figures is written (13 Dec 2026, the figure format): the figure, named as a table column is, with its style, its decimal places
+/// (0 to 2) and its units, each optional. Which go together is checked by the service.
+/// </summary>
+public sealed record PortfolioFigureFormatRequest(
+    PortfolioTableColumnRequest? Figure, PortfolioFigureFormatStyle? Style = null, int? Decimals = null, PortfolioDisplayUnits? Units = null);
 
 /// <summary>A visual's filter: a CODE field key or a dimension key, and the values that pass; their shape is checked by the service.</summary>
 public sealed record PortfolioFieldFilterRequest(string? Field, IReadOnlyList<string>? Values);

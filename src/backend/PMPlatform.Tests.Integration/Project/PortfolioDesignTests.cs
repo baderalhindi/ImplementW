@@ -901,6 +901,74 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
     }
 
+    /// <summary>
+    /// A figure's format (13 Dec 2026): a card's value written as an amount in millions with two decimal places, and a table's share as a percentage with
+    /// two, are stored in <c>data_fields</c> and read back, the figure itself the same number with or without one. A format for a figure the visual does
+    /// not draw is dropped, not refused; three decimal places, decimal places on a whole number, and a format that names no figure are refused and save nothing.
+    /// </summary>
+    [Fact]
+    public async Task AFiguresFormatIsSavedAndReadBackWithTheSameFigures()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInAsync()).Approver;
+        object valueFigure = new { kind = "MEASURE", key = "VALUE_SAR", aggregation = (string?)null };
+        object value = new { figure = valueFigure, style = "CURRENCY", decimals = 2, units = "MILLIONS" };
+        object stale = new { figure = new { kind = "MEASURE", key = "AVERAGE_PLANNED", aggregation = (string?)null }, decimals = 1 };
+        object share = new { figure = new { kind = "MEASURE", key = "PROJECT_SHARE", aggregation = (string?)null }, style = "PERCENT", decimals = 2 };
+        object[] columns =
+        [
+            new { kind = "DIMENSION", key = "STATUS", aggregation = "NONE" },
+            new { kind = "MEASURE", key = "PROJECT_SHARE", aggregation = (string?)null },
+        ];
+        object design = DesignOf(
+            Visual("Value", "CARD", 0, 0, 3, 2, measures: ["VALUE_SAR"]),
+            Visual("Value in millions", "CARD", 3, 0, 3, 2, measures: ["VALUE_SAR"], formats: [value, stale]),
+            Visual("Share by status", "TABLE", 0, 2, 12, 5, columns: columns, formats: [share]));
+
+        using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using (HttpResponseMessage read = await client.GetAsync(Design, manager))
+        {
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            JsonArray visuals = (await read.ReadObjectAsync())["visuals"]!.AsArray();
+            Assert.Null(visuals[0]!["formats"]);
+            JsonNode kept = Assert.Single(visuals[1]!["formats"]!.AsArray())!;
+            Assert.Equal(
+                ("MEASURE", "VALUE_SAR", "CURRENCY", 2, "MILLIONS"),
+                (kept["figure"]!["kind"]!.GetValue<string>(), kept["figure"]!["key"]!.GetValue<string>(), kept["style"]!.GetValue<string>(), Int(kept, "decimals"),
+                    kept["units"]!.GetValue<string>()));
+            // The same figure, formatted or not: the API calculates nothing differently for a format.
+            Assert.Equal(visuals[0]!["groups"]!.ToJsonString(), visuals[1]!["groups"]!.ToJsonString());
+            JsonNode percent = Assert.Single(visuals[2]!["formats"]!.AsArray())!;
+            Assert.Equal(("PROJECT_SHARE", "PERCENT", 2), (percent["figure"]!["key"]!.GetValue<string>(), percent["style"]!.GetValue<string>(), Int(percent, "decimals")));
+            Assert.Null(percent["units"]);
+        }
+
+        Assert.Equal(["1:0:", "2:1:CURRENCY", "3:1:PERCENT"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || coalesce(jsonb_array_length(data_fields->'formats'), 0) || ':' || coalesce(data_fields->'formats'->0->>'style', '') "
+            + "FROM project.portfolio_visual ORDER BY sort_order"));
+
+        (object Design, HttpStatusCode Status, string Field, string Code)[] refused =
+        [
+            (DesignOf(Visual("Three places", "CARD", 0, 0, 3, 2, measures: ["VALUE_SAR"], formats: [new { figure = valueFigure, decimals = 3 }])),
+                HttpStatusCode.UnprocessableEntity, "visuals[0].formats[0].decimals", "OUTSIDE_RANGE"),
+            (DesignOf(Visual("Whole", "CARD", 0, 0, 3, 2, measures: ["VALUE_SAR"], formats: [new { figure = valueFigure, style = "WHOLE_NUMBER", decimals = 0 }])),
+                HttpStatusCode.UnprocessableEntity, "visuals[0].formats[0].decimals", "NOT_ALLOWED"),
+            (DesignOf(Visual("No figure", "CARD", 0, 0, 3, 2, measures: ["VALUE_SAR"], formats: [new { style = "PERCENT" }])),
+                HttpStatusCode.BadRequest, "visuals[0].formats[0]", "REQUIRED"),
+        ];
+        foreach ((object broken, HttpStatusCode status, string field, string code) in refused)
+        {
+            using HttpResponseMessage preview = await client.PostAsync($"{Design}/preview", manager, broken);
+            Assert.Equal(status, preview.StatusCode);
+            JsonNode error = (await preview.ReadObjectAsync())["errors"]![0]!;
+            Assert.Equal((field, code), (error["field"]!.GetValue<string>(), error["code"]!.GetValue<string>()));
+        }
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
     [Fact]
     public async Task TwoMapsWithDifferentFiltersAreSavedAndReadBackWithTheirGroups()
     {
@@ -1120,7 +1188,7 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         string title, string type, decimal column, decimal row, decimal width, decimal height, string[]? measures = null, string groupBy = "NONE", object[]? values = null,
         object? axes = null, string? section = null, string? widgetCode = null, object[]? children = null, string[]? hiddenColumns = null, object[]? columns = null,
         object? text = null, object[]? filters = null, object? map = null, string? groupField = null, string? source = null, bool? showLegend = null,
-        int? rowLimit = null, int? rankColumn = null, string? rankOrder = null) =>
+        int? rowLimit = null, int? rankColumn = null, string? rankOrder = null, object[]? formats = null) =>
         new
         {
             title = new { ar = $"عنوان {title}", en = title },
@@ -1147,5 +1215,6 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
             rowLimit,
             rankColumn,
             rankOrder,
+            formats,
         };
 }

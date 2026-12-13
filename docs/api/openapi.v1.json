@@ -38321,6 +38321,15 @@
         },
         "description": "The Portfolio dashboard's design with its figures. bool PortfolioDesignView.IsStandard is true while nobody has saved a design. IReadOnlyList&lt;PortfolioDesignPage&gt; PortfolioDesignView.Pages lists the design's\npages in order, at least one (the 1 Dec 2026 pages). bool PortfolioDesignView.IsPersonal is true for the caller's own design (2 Dec 2026), which only they see."
       },
+      "PortfolioDisplayUnits": {
+        "enum": [
+          "NONE",
+          "THOUSANDS",
+          "MILLIONS",
+          "BILLIONS",
+          null
+        ]
+      },
       "PortfolioFieldAggregation": {
         "enum": [
           "COUNT",
@@ -38504,6 +38513,104 @@
           }
         },
         "description": "A value a visual draws: a field key of the data catalogue and its aggregation, and for a line whether it is on the secondary y-axis (true; false or null is\nthe primary); how they fit the visual is checked by the service."
+      },
+      "PortfolioFigureFormat": {
+        "required": [
+          "figure"
+        ],
+        "type": "object",
+        "properties": {
+          "figure": {
+            "$ref": "#/components/schemas/PortfolioTableColumn"
+          },
+          "style": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioFigureFormatStyle"
+              }
+            ]
+          },
+          "decimals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "units": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioDisplayUnits"
+              }
+            ]
+          }
+        },
+        "description": "How one of a visual's figures is written (13 Dec 2026, dashboard-designer-figure-format.md). Figure names the figure as a table column\ndoes: a column table's column, any other visual's field value (PortfolioTableColumnKind.Field with its calculation) or measure\n(PortfolioTableColumnKind.Measure by its code, with no calculation). Style dresses the number; null writes it as its type\nsays. Decimals is its decimal places, 0 to int PortfolioFigureFormat.MaxDecimals; null is the style's own (a decimal number and an amount two, a\npercentage one), and a whole number takes none. Units is the unit a whole number, a decimal number or an amount is counted in; null is\nautomatic, and no other figure takes one. The API stores and echoes a format and calculates no figure differently for it."
+      },
+      "PortfolioFigureFormatRequest": {
+        "required": [
+          "figure"
+        ],
+        "type": "object",
+        "properties": {
+          "figure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioTableColumnRequest"
+              }
+            ]
+          },
+          "style": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioFigureFormatStyle"
+              }
+            ]
+          },
+          "decimals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "units": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioDisplayUnits"
+              }
+            ]
+          }
+        },
+        "description": "How one of a visual's figures is written (13 Dec 2026, the figure format): the figure, named as a table column is, with its style, its decimal places\n(0 to 2) and its units, each optional. Which go together is checked by the service."
+      },
+      "PortfolioFigureFormatStyle": {
+        "enum": [
+          "WHOLE_NUMBER",
+          "DECIMAL_NUMBER",
+          "PERCENT",
+          "CURRENCY",
+          null
+        ]
       },
       "PortfolioFollowUpReasons": {
         "required": [
@@ -40063,6 +40170,15 @@
                 "$ref": "#/components/schemas/PortfolioRankOrder"
               }
             ]
+          },
+          "formats": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioFigureFormatRequest"
+            }
           }
         }
       },
@@ -40359,6 +40475,15 @@
                 "$ref": "#/components/schemas/PortfolioRankOrder"
               }
             ]
+          },
+          "formats": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioFigureFormat"
+            }
           }
         },
         "description": "A visual with its figures; IReadOnlyList&lt;PortfolioVisualGroup&gt;? PortfolioVisualResult.Groups is null when the caller holds no permission for its grouping, and the dashboard leaves it out."
