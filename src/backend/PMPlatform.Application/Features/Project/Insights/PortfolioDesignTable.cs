@@ -128,12 +128,6 @@ internal sealed partial class PortfolioDesignService
         return [.. grouping.Concat(own.OfType<string>()).Distinct(StringComparer.Ordinal)];
     }
 
-    /// <summary>
-    /// What is wrong with a column table, or null (its field relative to the visual): 1 to 12 columns, each a known key of its kind with a calculation it takes
-    /// — a dimension none, a count or a distinct count; a field none, a distinct count or its type's own; a measure none at all — no two alike; and the visual's
-    /// own measures, values, grouping and grouping field left empty. A table of risks (the 20 Nov 2026 record sources) takes no portfolio figure: its fields
-    /// carry the figures.
-    /// </summary>
     /// <summary>The record fields whose rows are one project's each: a record's project, a risk's title (the 20 Nov 2026 record sources).</summary>
     private static readonly HashSet<string> RecordProjectKeys = new(StringComparer.Ordinal)
     {
@@ -147,6 +141,12 @@ internal sealed partial class PortfolioDesignService
     private static bool Ranks(PortfolioTableColumn column, IReadOnlyDictionary<string, PortfolioFieldDescriptor> catalogue) =>
         column.Aggregation != PortfolioTableAggregation.None && ColumnTypeOf(column, catalogue) != PortfolioTableColumnType.OnPlan;
 
+    /// <summary>
+    /// What is wrong with a column table, or null (its field relative to the visual): 1 to 12 columns, each a known key of its kind with a calculation it takes
+    /// — a dimension none, a count or a distinct count; a field none, a distinct count or its type's own; a measure none at all — no two alike; and the visual's
+    /// own measures, values, grouping and grouping field left empty. A table of risks (the 20 Nov 2026 record sources) takes no portfolio figure: its fields
+    /// carry the figures.
+    /// </summary>
     private static FieldIssue? ColumnsIssue(PortfolioVisualInput v, IReadOnlyList<PortfolioTableColumn> columns, Dictionary<string, PortfolioFieldDescriptor> catalogue)
     {
         if (columns.Count > MaxTableColumns)
