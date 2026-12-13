@@ -1429,8 +1429,9 @@ internal sealed partial class PortfolioDesignService(
     /// (<see cref="Aggregate"/>); <see cref="PortfolioVisualGroup.Measured"/> and <see cref="PortfolioVisualGroup.ValueEntered"/> are then the rows (projects
     /// or snapshots) whose first value is revealed, and <see cref="PortfolioVisualGroup.Projects"/> the distinct projects. A visual of risks (the 20 Nov 2026
     /// record sources) is calculated over its projects' <paramref name="records"/> instead, its filters narrowing the risks; a group by an item names it.
-    /// A row limit (13 Dec 2026, <see cref="TopRows"/>) keeps the groups of the highest or lowest figure, which then run from that end — a date's groups
-    /// stay in time order; a chart split by a Legend keeps whole groups, ranked by their figure before the split, and a heatmap whole rows.
+    /// A row limit (13 Dec 2026, <see cref="TopRows"/>) keeps the groups of the highest or lowest figure, which then run from that end — groups that run
+    /// in an order of their own, a date's in time or a scale's, stay in it; a chart split by a Legend keeps whole groups, ranked by their figure before the
+    /// split, and a heatmap whole rows.
     /// </summary>
     internal static IReadOnlyList<PortfolioVisualGroup> Groups(
         PortfolioVisualInput visual, IReadOnlyList<PortfolioProjectRow> rows, ProjectStageSet? stages, bool amounts, OnPlanThresholds thresholds,
@@ -1471,15 +1472,16 @@ internal sealed partial class PortfolioDesignService(
             return Cells(visual, members, FieldOf(rowField), rowField, FieldOf(columnField), columnField, records, GroupOf);
         }
 
-        bool byDate = false;
+        // Whether the groups run in an order of their own, not from the largest: a date's in time, a scale's in its order. A row limit keeps it.
+        bool ownOrder = false;
         IEnumerable<(string? Key, BilingualLabel? Label, List<FieldRow> Members)> byRow;
         if (visual.GroupField is { } field)
         {
             // A date's groups run in time order; any other field's from the largest group. The rows whose value is not revealed come last.
             PortfolioFieldDescriptor? descriptor = FieldOf(field);
-            byDate = descriptor?.IsDate() == true;
+            ownOrder = descriptor?.IsDate() == true;
             List<IGrouping<string?, FieldRow>> byValue = [.. members.GroupBy(m => GroupKeyOf(descriptor, visual.GroupDateUnit, m.Cell(field)))];
-            IEnumerable<IGrouping<string?, FieldRow>> ordered = descriptor?.IsDate() == true
+            IEnumerable<IGrouping<string?, FieldRow>> ordered = ownOrder
                 ? byValue.OrderBy(g => g.Key is null).ThenBy(g => g.Key, StringComparer.Ordinal)
                 : byValue.OrderBy(g => g.Key is null).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
             byRow = ordered.Select(g => (g.Key, g.Key is { } named && descriptor?.Type == PortfolioFieldType.Item ? records?.Labels.GetValueOrDefault(named) : null, (List<FieldRow>)[.. g]));
@@ -1492,7 +1494,8 @@ internal sealed partial class PortfolioDesignService(
         {
             List<IGrouping<string?, FieldRow>> groups = [.. members.GroupBy(m => KeyOf(visual.GroupBy, m.Project))];
             // A scale keeps its own order; anything else runs from the largest group. The projects with no value come last.
-            IEnumerable<IGrouping<string?, FieldRow>> scaled = visual.GroupBy is PortfolioGroupBy.Stage or PortfolioGroupBy.Status or PortfolioGroupBy.OnPlan
+            ownOrder = visual.GroupBy is PortfolioGroupBy.Stage or PortfolioGroupBy.Status or PortfolioGroupBy.OnPlan;
+            IEnumerable<IGrouping<string?, FieldRow>> scaled = ownOrder
                 ? groups.OrderBy(g => g.Key is null).ThenBy(g => ScaleOrder(visual.GroupBy, g.First().Project, stages))
                 : groups.OrderBy(g => g.Key is null).ThenByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
             byRow = scaled.Select(g => (g.Key, visual.GroupBy == PortfolioGroupBy.Stage && g.Key is { } code ? stages?.Find(code)?.Name : null, (List<FieldRow>)[.. g]));
@@ -1501,8 +1504,8 @@ internal sealed partial class PortfolioDesignService(
         // The row limit keeps whole groups: a chart split by a Legend ranks each group by its figure before the split.
         return visual.ColumnField is { } legendField && LegendTypes.Contains(visual.VisualType)
             ? Series(
-                TopRows(visual, [.. byRow], (r, at) => GroupOf(r.Key, r.Label, r.Members).Values[at], byDate), FieldOf(legendField), legendField, records, GroupOf)
-            : TopRows(visual, [.. byRow.Select(r => GroupOf(r.Key, r.Label, r.Members))], (group, at) => group.Values[at], byDate);
+                TopRows(visual, [.. byRow], (r, at) => GroupOf(r.Key, r.Label, r.Members).Values[at], ownOrder), FieldOf(legendField), legendField, records, GroupOf)
+            : TopRows(visual, [.. byRow.Select(r => GroupOf(r.Key, r.Label, r.Members))], (group, at) => group.Values[at], ownOrder);
     }
 
     /// <summary>
@@ -1528,14 +1531,15 @@ internal sealed partial class PortfolioDesignService(
     /// members has it (its figure is then that of no member: a count of 0, an average not available), so the matrix is whole. Each axis runs in its field's own
     /// order when the field lists its values (a risk's probability and impact levels), else from the largest group; the members with no value come last.
     /// A row limit (13 Dec 2026, <see cref="TopRows"/>) keeps whole rows, ranked by the figure of all a row's members, and the columns are those of the
-    /// rows kept.
+    /// rows kept; rows whose field lists its values stay in that order.
     /// </summary>
     private static List<PortfolioVisualGroup> Cells(
         PortfolioVisualInput visual, List<FieldRow> members, PortfolioFieldDescriptor? row, string rowKey, PortfolioFieldDescriptor? column, string columnKey,
         PortfolioRecords? records, Func<string?, BilingualLabel?, IReadOnlyList<FieldRow>, PortfolioVisualGroup> groupOf)
     {
         string? RowOf(FieldRow member) => GroupKeyOf(row, null, member.Cell(rowKey));
-        List<string?> rows = TopRows(visual, AxisOf(members, row, rowKey), (r, at) => groupOf(r, null, [.. members.Where(m => RowOf(m) == r)]).Values[at]);
+        List<string?> rows = TopRows(
+            visual, AxisOf(members, row, rowKey), (r, at) => groupOf(r, null, [.. members.Where(m => RowOf(m) == r)]).Values[at], keepOrder: row is { Values.Count: > 0 });
         List<FieldRow> kept = [.. members.Where(m => rows.Contains(RowOf(m)))];
         List<string?> columns = AxisOf(kept, column, columnKey);
         BilingualLabel? LabelOf(PortfolioFieldDescriptor? field, string? key) =>

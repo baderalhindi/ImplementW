@@ -1018,4 +1018,22 @@ public sealed class PortfolioDesignRiskTests
         PortfolioVisualResult echoed = PortfolioDesignService.ResultOf(ranked, _ => [], RiskFields.ToDictionary(f => f.Key, f => f.Type, StringComparer.Ordinal));
         Assert.Equal((10, 0, PortfolioRankOrder.Lowest), (echoed.RowLimit, echoed.RankColumn, echoed.RankOrder));
     }
+
+    /// <summary>
+    /// A heatmap's rows whose field lists its values stay in that order under a row limit, which then only chooses them: the two probability levels of
+    /// the most risks, or of the fewest, as the scale runs.
+    /// </summary>
+    [Fact]
+    public void AHeatmapsListedRowsKeepTheirOrderUnderARowLimit()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(
+            null, Risk(a, probability: "3", impact: "1"), Risk(a, probability: "3", impact: "1"), Risk(a, probability: "3", impact: "2"),
+            Risk(a, probability: "1", impact: "1"), Risk(a, probability: "1", impact: "1"), Risk(a, probability: "2", impact: "1"));
+        PortfolioVisualInput heatmap = Heatmap() with { RowLimit = 2, RankColumn = 0 };
+
+        Assert.Equal(["1", "2", "3"], Groups(heatmap with { RowLimit = null }, [a], records).Select(c => c.Key).Distinct());
+        Assert.Equal(["1", "3"], Groups(heatmap, [a], records).Select(c => c.Key).Distinct());
+        Assert.Equal(["1", "2"], Groups(heatmap with { RankOrder = PortfolioRankOrder.Lowest }, [a], records).Select(c => c.Key).Distinct());
+    }
 }

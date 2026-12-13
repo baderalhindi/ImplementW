@@ -52,7 +52,7 @@ internal sealed partial class PortfolioDesignService
     /// The rows a visual's ranked row limit keeps of <paramref name="rows"/>, which run in the visual's own order: all of them when it has none; else the N
     /// whose figure (<paramref name="figureOf"/>: a row's figure at the rank's place) is the highest — the lowest, when its order says so — a row with no
     /// figure last, rows of the same figure in their own order. The rows kept run from the chosen end, or stay in their own order where
-    /// <paramref name="keepOrder"/> says it means something (a date's groups run in time).
+    /// <paramref name="keepOrder"/> says it is not by size (a date's groups run in time, a scale's in its order).
     /// </summary>
     private static List<T> TopRows<T>(PortfolioVisualInput visual, IReadOnlyList<T> rows, Func<T, int, decimal?> figureOf, bool keepOrder = false)
     {

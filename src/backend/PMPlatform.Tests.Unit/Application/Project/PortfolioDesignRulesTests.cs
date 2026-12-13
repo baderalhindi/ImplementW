@@ -2374,4 +2374,24 @@ public sealed class PortfolioDesignRulesTests
         PortfolioVisualInput read = Assert.Single(PortfolioDesignService.Nested([saved]));
         Assert.Equal((1, 1, PortfolioRankOrder.Lowest), (read.RowLimit, read.RankColumn, read.RankOrder));
     }
+
+    /// <summary>
+    /// A scale's groups stay in the scale's order under a row limit, which then only chooses them: the two statuses of the most projects, or of the
+    /// fewest, as the lifecycle runs.
+    /// </summary>
+    [Fact]
+    public void AScaleKeepsItsOrderUnderARowLimit()
+    {
+        IReadOnlyList<PortfolioProjectRow> rows =
+        [
+            Row(ProjectLifecycleState.ApprovedPlanned), Row(ProjectLifecycleState.ApprovedPlanned), Row(), Row(ProjectLifecycleState.Suspended),
+            Row(ProjectLifecycleState.Suspended), Row(ProjectLifecycleState.Suspended),
+        ];
+        PortfolioVisualInput bar = Visual(groupBy: PortfolioGroupBy.Status) with { RowLimit = 2, RankColumn = 0 };
+
+        Assert.Equal([("APPROVED_PLANNED", 2m), ("SUSPENDED", 3m)], Groups(bar, rows, []).Select(g => (g.Key, g.Values.Single())));
+        Assert.Equal(
+            [("APPROVED_PLANNED", 2m), ("ACTIVE", 1m)],
+            Groups(bar with { RankOrder = PortfolioRankOrder.Lowest }, rows, []).Select(g => (g.Key, g.Values.Single())));
+    }
 }
