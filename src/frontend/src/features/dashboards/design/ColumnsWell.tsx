@@ -10,10 +10,13 @@ import {
   type Visual,
 } from './designApi.ts';
 import { fieldName, sourceName } from './fields.ts';
+import { formatOf, takesFormat, withFormat } from './figureFormat.ts';
+import { FigureFormatField } from './FigureFormatField.tsx';
 import { CalculationMenu, FieldGroup, RemoveButton } from './FieldList.tsx';
 import {
   addedColumn,
   asColumnTable,
+  columnHeading,
   columnId,
   columnName,
   columnsOf,
@@ -45,8 +48,9 @@ interface Offer {
 /**
  * A table's Columns (20 Nov 2026, docs/architecture/dashboard-designer-power-table.md), as Power BI's: an ordered list, each column with its
  * calculation ("Don't summarize" groups the rows by it), moved by dragging (12 Dec 2026: no arrows) and removed by its ×; Add column opens the field
- * list (Project details, Portfolio figures, then each data source), searched as the Data panel's; and Show totals. A table saved with measures
- * or field values shows them as columns, and becomes a column table at its first change.
+ * list (Project details, Portfolio figures, then each data source), searched as the Data panel's; and Show totals. A column of numbers has its
+ * number format on its chip (13 Dec 2026, figureFormat.ts). A table saved with measures or field values shows them as columns, and becomes a
+ * column table at its first change.
  */
 export function ColumnsWell({
   visual,
@@ -230,6 +234,15 @@ export function ColumnsWell({
                         at === index ? { ...other, aggregation } : other,
                       ),
                     );
+                  }}
+                />
+              )}
+              {takesFormat(column, catalogue) && (
+                <FigureFormatField
+                  name={columnHeading(column, language)}
+                  choice={formatOf(visual, column)}
+                  onChange={(choice) => {
+                    onChange(withFormat(asColumnTable(visual, columns, catalogue), column, choice));
                   }}
                 />
               )}

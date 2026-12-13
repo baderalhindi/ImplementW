@@ -188,6 +188,9 @@
   },
   "units": {
     "days": "{value} يومًا",
+    "thousand": "{value} ألف",
+    "million": "{value} مليون",
+    "billion": "{value} مليار",
     "sar": "{amount} ريال سعودي"
   },
   "trend": {
@@ -950,6 +953,29 @@
       "PLACES": "المواقع الـ{count} ذات أدنى قيمة في «{column}»."
     },
     "topRowsSummaryTableOrder": "أول {count} صفوف بترتيب الجدول: حسب أول عمود يجمعها، ثم الذي يليه.",
-    "topRowsRange": "من 1 إلى {count}."
+    "topRowsRange": "من 1 إلى {count}.",
+    "figureFormat": {
+      "label": "تنسيق أرقام {field}",
+      "labelSet": "تنسيق أرقام {field} (معدَّل)",
+      "style": "التنسيق",
+      "automatic": "تلقائي",
+      "styles": {
+        "WHOLE_NUMBER": "عدد صحيح",
+        "DECIMAL_NUMBER": "عدد عشري",
+        "PERCENT": "نسبة مئوية",
+        "CURRENCY": "عملة (ريال)"
+      },
+      "decimals": "المنازل العشرية",
+      "units": "وحدات العرض",
+      "auto": "تلقائي",
+      "unitsOptions": {
+        "NONE": "بدون",
+        "THOUSANDS": "آلاف",
+        "MILLIONS": "ملايين",
+        "BILLIONS": "مليارات"
+      },
+      "percentHint": "يُكتب الرقم بعلامة النسبة المئوية، ولا يُضرب في 100.",
+      "unitsHint": "الخيار التلقائي يكتب المليون فأكثر بالملايين أو المليارات."
+    }
   }
 }

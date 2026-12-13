@@ -188,6 +188,9 @@
   },
   "units": {
     "days": "{value} days",
+    "thousand": "{value} thousand",
+    "million": "{value} million",
+    "billion": "{value} billion",
     "sar": "SAR {amount}"
   },
   "trend": {
@@ -950,6 +953,29 @@
       "PLACES": "The {count} places with the lowest {column}."
     },
     "topRowsSummaryTableOrder": "The first {count} rows in the table’s order: by the first column that groups them, then the next.",
-    "topRowsRange": "From 1 to {count}."
+    "topRowsRange": "From 1 to {count}.",
+    "figureFormat": {
+      "label": "Number format of {field}",
+      "labelSet": "Number format of {field} (changed)",
+      "style": "Format",
+      "automatic": "Automatic",
+      "styles": {
+        "WHOLE_NUMBER": "Whole number",
+        "DECIMAL_NUMBER": "Decimal number",
+        "PERCENT": "Percentage",
+        "CURRENCY": "Currency (SAR)"
+      },
+      "decimals": "Decimal places",
+      "units": "Display units",
+      "auto": "Auto",
+      "unitsOptions": {
+        "NONE": "None",
+        "THOUSANDS": "Thousands",
+        "MILLIONS": "Millions",
+        "BILLIONS": "Billions"
+      },
+      "percentHint": "The figure is written with a percent sign. It is not multiplied by 100.",
+      "unitsHint": "Auto writes a million or more in millions or billions."
+    }
   }
 }

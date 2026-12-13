@@ -19,6 +19,7 @@ import {
   type TableRow,
   type Visual,
 } from './designApi.ts';
+import { type FigureUnit, type FormatChoice, isAutomatic, writtenFigure } from './figureFormat.ts';
 import {
   codeText,
   fieldName,
@@ -444,9 +445,25 @@ function groupWords(
   }
 }
 
+/** What a column's figures count (figureFormat.ts), by its type; null for a date and for any cell that is not a number, which take no format. */
+export function columnFigureUnit(type: string | undefined): FigureUnit | null {
+  switch (type) {
+    case 'SAR':
+    case 'PERCENT':
+    case 'POINTS':
+    case 'DAYS':
+      return type;
+    case 'COUNT':
+      return 'NUMBER';
+    default:
+      return null;
+  }
+}
+
 /**
  * A cell in words, as the dashboard's tables write it: an amount compact ("5.7 مليار ريال"), a percentage, ±points, days, a date, a count, or
- * its group's words; "not available" for a missing or withheld figure. An On plan cell's badge is drawn from its key (ColumnTable).
+ * its group's words; "not available" for a missing or withheld figure. An On plan cell's badge is drawn from its key (ColumnTable). With the
+ * column's `format` (13 Dec 2026, figureFormat.ts) a number is written as it says.
  */
 export function cellText(
   column: TableColumn,
@@ -455,6 +472,7 @@ export function cellText(
   names: CellNames,
   t: Translate,
   language: Language,
+  format: FormatChoice | null = null,
 ): string {
   if (type === 'ON_PLAN') {
     // A row's on-plan status, of the attribute or the figure alike: "Not measured" when it has none.
@@ -470,6 +488,10 @@ export function cellText(
   const value = cell.value;
   if (value === null) {
     return t('dashboards.insights.notAvailable');
+  }
+  const unit = columnFigureUnit(type);
+  if (unit !== null && format !== null && !isAutomatic(format)) {
+    return writtenFigure(value, unit, format, t);
   }
   switch (type) {
     case 'SAR':

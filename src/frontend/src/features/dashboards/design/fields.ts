@@ -8,6 +8,13 @@ import { type SelectOption } from '@/shared/ui/FormFields.tsx';
 
 import { labelOfValue } from '../presentation.ts';
 import { sentAxes } from './axes.ts';
+import {
+  type FigureUnit,
+  type FormatChoice,
+  isAutomatic,
+  sentFormats,
+  writtenFigure,
+} from './figureFormat.ts';
 import { sentHiddenColumns } from './sectionColumns.ts';
 import {
   type DateUnit,
@@ -110,10 +117,6 @@ export function formatDayNumber(day: number, language: Language): string {
   }).format(new Date(day * DAY_MS));
 }
 
-/**
- * A field value as a card, a chart and a table write it: a count as a count, a yes/no share as a percentage, a date's earliest or latest as a
- * date, else by the field's type; "not available" for null.
- */
 /** Whether a calculation counts (projects, different values or yeses), whatever the field's type. */
 export function isCounted(aggregation: FieldAggregation): boolean {
   return (
@@ -121,15 +124,38 @@ export function isCounted(aggregation: FieldAggregation): boolean {
   );
 }
 
+/** What a field value counts (figureFormat.ts): a count, a yes/no share in %, its field's own unit; null for a date, which takes no format. */
+export function fieldFigureUnit(aggregation: FieldAggregation, type: FieldType): FigureUnit | null {
+  if (isCounted(aggregation)) {
+    return 'NUMBER';
+  }
+  if (aggregation === 'SHARE_TRUE') {
+    return 'PERCENT';
+  }
+  if (isDateType(type)) {
+    return null;
+  }
+  return type === 'SAR' || type === 'PERCENT' || type === 'DAYS' ? type : 'NUMBER';
+}
+
+/**
+ * A field value as a card, a chart and a table write it: a count as a count, a yes/no share as a percentage, a date's earliest or latest as a
+ * date, else by the field's type; "not available" for null. With a `format` (13 Dec 2026, figureFormat.ts) a number is written as it says.
+ */
 export function formatFieldValue(
   aggregation: FieldAggregation,
   type: FieldType,
   figure: number | null,
   t: Translate,
   language: Language,
+  format: FormatChoice | null = null,
 ): string {
   if (figure === null) {
     return t('dashboards.insights.notAvailable');
+  }
+  const unit = fieldFigureUnit(aggregation, type);
+  if (unit !== null && format !== null && !isAutomatic(format)) {
+    return writtenFigure(figure, unit, format, t);
   }
   if (isCounted(aggregation)) {
     return String(figure);
@@ -411,8 +437,8 @@ export const NO_FIELD_DATA = {
 /**
  * A visual as it is compared and sent: its field data and widget code only where it has some, so a design read back equals the one sent; its axes as the API
  * takes them, null for the defaults (axes.ts); a table section's hidden columns, null when none (sectionColumns.ts); a column table's columns and
- * totals choice (tableColumns.ts); its row limit and rank where its type takes them (takesTopRows); a container's children, each so; a text
- * box's words, only on a text box; a map's options, only on a map.
+ * totals choice (tableColumns.ts); its row limit and rank where its type takes them (takesTopRows); the formats of the figures it draws
+ * (figureFormat.ts); a container's children, each so; a text box's words, only on a text box; a map's options, only on a map.
  */
 export function normalized<T extends Visual>(visual: T): T {
   const {
@@ -435,11 +461,13 @@ export function normalized<T extends Visual>(visual: T): T {
     rowLimit,
     rankColumn,
     rankOrder,
+    formats: _formats,
     text,
     map,
     ...rest
   } = visual;
   const hiddenColumns = sentHiddenColumns(visual);
+  const formats = sentFormats(visual);
   return {
     ...rest,
     // The record source only where it is not the projects, so a design saved before reads back equal.
@@ -493,6 +521,8 @@ export function normalized<T extends Visual>(visual: T): T {
           ...(rankColumn === undefined || rankColumn === null ? {} : { rankColumn }),
           ...(rankOrder === undefined || rankOrder === null ? {} : { rankOrder }),
         }),
+    // Its figures' formats only where a figure it draws has one: a design saved before reads back equal.
+    ...(formats === null ? {} : { formats }),
     // Only on a pie, a donut or a widget section (whose widget may draw a donut), and only when its legend is off: a design saved before
     // reads back equal.
     ...((visual.visualType === 'PIE' ||

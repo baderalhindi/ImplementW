@@ -8947,6 +8947,84 @@ tr[data-flagged='true'] {
   text-align: center;
 }
 
+/*
+ * A figure's number format (13 Dec 2026): the "123" on its chip opens the format's fields inside the chip, under its row — named in a column of
+ * their own, as the top rows box names its. The button carries a dot while the figure is not written as its type says.
+ */
+.figure-format__button {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.figure-format__button:hover,
+.figure-format__button[aria-expanded='true'] {
+  background: var(--color-primary-tint);
+  color: var(--color-primary);
+}
+
+.figure-format__button.is-set {
+  color: var(--color-primary);
+}
+
+.figure-format__button.is-set::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0.125rem;
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.figure-format__button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.designer-data__value:has(.figure-format__panel) {
+  flex-wrap: wrap;
+}
+
+.figure-format__panel {
+  display: grid;
+  flex: 0 0 100%;
+  order: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-start: var(--space-1);
+  padding-block: var(--space-2) var(--space-1);
+  padding-inline-end: var(--space-2);
+  border-block-start: 1px solid var(--color-border-subtle);
+  cursor: default;
+}
+
+.figure-format__label {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.figure-format__hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .designer-data__remove {
   display: inline-grid;
   flex: none;

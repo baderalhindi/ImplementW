@@ -119,6 +119,29 @@ describe('a heatmap of risks by probability and impact', () => {
     expect(within(grid).getAllByRole('rowheader')).toHaveLength(5);
   });
 
+  test("each cell writes its number as the figure's format says (13 Dec 2026)", () => {
+    render(
+      withMatrix(
+        <VisualBody
+          visual={{
+            ...heatmap('RISK.PROBABILITY', 'RISK.IMPACT', { '4:4': 2 }),
+            formats: [
+              {
+                figure: { kind: 'FIELD', key: 'RISK.RISK', aggregation: 'COUNT' },
+                style: 'DECIMAL_NUMBER',
+                decimals: 1,
+              },
+            ],
+          }}
+        />,
+      ),
+    );
+
+    const grid = screen.getByRole('table');
+    expect(grid.querySelector('[data-cell="4:4"]')?.textContent).toContain('2.0');
+    expect(grid.querySelector('[data-cell="1:1"]')?.textContent).toBe('Low: 0.0');
+  });
+
   test('any other two fields keep the shaded matrix', () => {
     render(withMatrix(<VisualBody visual={heatmap('RISK.STATUS', 'RISK.RATING', { '1:1': 1 })} />));
 

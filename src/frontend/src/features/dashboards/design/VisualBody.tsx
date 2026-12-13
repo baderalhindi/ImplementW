@@ -17,6 +17,7 @@ import { DonutWithLegend } from '../components/DonutWithLegend.tsx';
 import { drawnAxes, valueScale } from './axes.ts';
 import { AxisBarChart, AxisColumnChart, type AxisProps, SeriesLegend } from './AxisCharts.tsx';
 import { ColumnTable } from './ColumnTable.tsx';
+import { formatAt, formatKey, isAutomatic } from './figureFormat.ts';
 import { HeatmapChart } from './HeatmapChart.tsx';
 import {
   heatmapLabel,
@@ -81,7 +82,10 @@ interface Series {
   text: string;
   format: (value: number | null) => string;
   percent: boolean;
-  /** What its figures are, so a value axis writes its ticks as they read where every series reads alike: PERCENT, SAR, DATE, a count... */
+  /**
+   * What its figures are and how they are written (its format's key), so a value axis writes its ticks as they read where every series reads
+   * alike: PERCENT, SAR, DATE, a count...
+   */
   unit: string;
   /** The figure's exact amount, for a card's tooltip; undefined where the short form is exact. */
   exact: (value: number) => string | undefined;
@@ -144,6 +148,7 @@ export function VisualBody({
         columns={visual.columns ?? []}
         table={table}
         showTotals={visual.showTotals !== false}
+        formats={visual.formats}
         filters={filters}
       />
     );
@@ -165,13 +170,15 @@ export function VisualBody({
   const figureSeries: Series[] = onFields
     ? fieldValues.map((value, index) => {
         const type = valueTypeOf(visual, index, fields);
+        // Its format (13 Dec 2026, figureFormat.ts): the figure is written as it says wherever the visual writes it.
+        const format = formatAt(visual, index);
         return {
           key: `${value.field}:${value.aggregation}`,
           text: fieldValueText(value, language),
           format: (figure: number | null) =>
-            formatFieldValue(value.aggregation, type, figure, t, language),
+            formatFieldValue(value.aggregation, type, figure, t, language, format),
           percent: isPercentValue(value.aggregation, type),
-          unit: fieldUnit(value.aggregation, type),
+          unit: `${fieldUnit(value.aggregation, type)}${formatKey(format)}`,
           exact: (figure: number) =>
             !isCounted(value.aggregation) && type === 'SAR'
               ? sarExactLabel(String(figure), t)
@@ -179,12 +186,12 @@ export function VisualBody({
           drill: () => undefined,
         };
       })
-    : visual.measures.map((measure) => ({
+    : visual.measures.map((measure, index) => ({
         key: measure,
         text: t(`dashboards.designer.measure.${measure}`),
-        format: (figure) => formatValue(measure, figure, t),
+        format: (figure) => formatValue(measure, figure, t, formatAt(visual, index)),
         percent: isPercent(measure),
-        unit: isPercent(measure) ? 'PERCENT' : measure,
+        unit: `${isPercent(measure) ? 'PERCENT' : measure}${formatKey(formatAt(visual, index))}`,
         exact: (figure) => (measure === 'VALUE_SAR' ? sarExactLabel(String(figure), t) : undefined),
         drill: (key) =>
           filters === undefined ? undefined : drillPath(measure, visual.groupBy, key, filters),
@@ -580,6 +587,7 @@ export function VisualBody({
                   : cells.cell(String(impact), String(probability))
                 )?.values[0] ?? 0
               }
+              countText={isAutomatic(formatAt(visual, 0)) ? undefined : first.format}
               probabilityName={(level) =>
                 heatmapLabel(visual, byProbability ? 'rows' : 'columns', String(level))
               }

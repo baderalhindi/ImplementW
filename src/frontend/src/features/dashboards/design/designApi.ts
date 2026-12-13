@@ -256,6 +256,30 @@ export interface TableResult {
   truncated: boolean;
 }
 
+/**
+ * How a figure's number is dressed (13 Dec 2026, as Power BI's Format): a whole number, a decimal number, a percentage (the figure with a
+ * percent sign, never multiplied) or an amount in riyals.
+ */
+export type FigureFormatStyle = 'WHOLE_NUMBER' | 'DECIMAL_NUMBER' | 'PERCENT' | 'CURRENCY';
+
+/** The unit a number or an amount is counted in, as Power BI's display units: in full, or in thousands, millions or billions. */
+export type DisplayUnits = 'NONE' | 'THOUSANDS' | 'MILLIONS' | 'BILLIONS';
+
+/**
+ * How one of a visual's figures is written (13 Dec 2026, docs/architecture/dashboard-designer-figure-format.md; figureFormat.ts). `figure`
+ * names it as a table column does: a table's column, any other visual's field value (`FIELD` with its calculation) or Portfolio figure
+ * (`MEASURE`, no calculation).
+ */
+export interface FigureFormat {
+  figure: TableColumn;
+  /** Absent or null writes the figure as its type says: a count, a percentage, an amount, days. */
+  style?: FigureFormatStyle | null | undefined;
+  /** Its decimal places, 0 to 2; absent or null is the style's own, and a whole number takes none. */
+  decimals?: number | null | undefined;
+  /** Only with a whole number, a decimal number or an amount; absent or null is Auto: a million or more in millions or billions. */
+  units?: DisplayUnits | null | undefined;
+}
+
 /** A value a visual draws from a field: the field's key and the calculation over each group's projects. */
 export interface FieldValue {
   field: string;
@@ -370,6 +394,11 @@ export interface Visual {
   rankColumn?: number | null | undefined;
   /** Which end of the ranked rows comes first: absent or null the highest figures, LOWEST the lowest. */
   rankOrder?: RankOrder | null | undefined;
+  /**
+   * How the visual's figures are written (13 Dec 2026), one entry for each figure that is not written as its type says; absent or null when
+   * every figure is, and on a visual that draws none (a section, a container, a text box).
+   */
+  formats?: FigureFormat[] | null | undefined;
   /** A TEXT visual's words; absent or null on any other visual. */
   text?: TextBox | null | undefined;
   /** A MAP visual's options; absent or null on any other visual, and on a map that shows both. */

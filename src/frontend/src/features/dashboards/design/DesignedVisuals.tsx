@@ -18,6 +18,7 @@ import {
 import { emptyPortfolioReason, hasNoData } from '../presentation.ts';
 import { childrenOf, innerGridPlace, isContainer, withoutEmptyInnerRows } from './containers.ts';
 import { designApi, type Measure, type VisualGroup, type VisualResult } from './designApi.ts';
+import { type FormatChoice, formatAt } from './figureFormat.ts';
 import { VisualBodyBox } from './FitToBox.tsx';
 import { onPage, pageFromParam, pagesOf } from './pages.ts';
 import { PageTabs } from './PageTabs.tsx';
@@ -63,15 +64,16 @@ function drillHint(
   });
 }
 
-/** A figure as its tooltip writes it: an amount in full ("64,605,250,000 SAR"), any other as the card does. */
+/** A figure as its tooltip writes it: an amount in full ("64,605,250,000 SAR"), any other as the card does, in the card's format. */
 function fullFigure(
   measure: Measure | undefined,
   value: number,
   t: ReturnType<typeof useI18n>['t'],
+  format: FormatChoice,
 ): string {
   return measure === 'VALUE_SAR'
     ? sarExactLabel(String(value), t)
-    : formatValue(measure ?? 'PROJECTS', value, t);
+    : formatValue(measure ?? 'PROJECTS', value, t, format);
 }
 
 /**
@@ -99,7 +101,7 @@ function fullFieldFigure(
   const type = valueTypeOf(visual, 0, []);
   return !isCounted(aggregation) && type === 'SAR'
     ? sarExactLabel(String(value), t)
-    : formatFieldValue(aggregation, type, value, t, language);
+    : formatFieldValue(aggregation, type, value, t, language, formatAt(visual, 0));
 }
 
 /** One visual on the dashboard: its title over its figures. A card's or gauge's title opens the records its figure counts, as a headline card's did. */
@@ -145,7 +147,7 @@ function VisualFrame({
         ? undefined
         : projectField
           ? fullFieldFigure(visual, lead, t, language)
-          : fullFigure(allRisks ? 'PROJECTS' : visual.measures[0], lead, t),
+          : fullFigure(allRisks ? 'PROJECTS' : visual.measures[0], lead, t, formatAt(visual, 0)),
     detail: hint,
   });
   return (

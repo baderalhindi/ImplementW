@@ -28,6 +28,7 @@ import {
   withHeatmapLabel,
 } from './heatmap.ts';
 import { fieldName, takesCoverage } from './fields.ts';
+import { withFormatsKept } from './figureFormat.ts';
 import { legendOf } from './legend.ts';
 import { LEGEND_POSITIONS } from './legendPosition.ts';
 import { mapOptionsOf } from './mapVisual.ts';
@@ -393,9 +394,9 @@ export function VisualSettings({
   // A map is a map: it changes its figure, places, filters and options, not its type.
   const isMap = visual.visualType === 'MAP';
   // A change of type, values or grouping renames the visual while its titles are still the automatic ones; its row limit's rank follows its
-  // figure, and goes with a type that takes no limit (topRows.ts).
+  // figure, and goes with a type that takes no limit (topRows.ts); each figure's format stays with its figure (figureFormat.ts).
   const change = (next: Visual) => {
-    onChange(retitled(visual, withTopRowsKept(visual, next)));
+    onChange(retitled(visual, withFormatsKept(visual, withTopRowsKept(visual, next))));
   };
 
   return (

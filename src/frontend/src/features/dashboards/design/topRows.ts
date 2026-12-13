@@ -1,5 +1,6 @@
 import { type RankOrder, type TableColumn, type Visual, type VisualType } from './designApi.ts';
 import { takesTopRows } from './fields.ts';
+import { figuresOf } from './figureFormat.ts';
 import { columnId, ranks } from './tableColumns.ts';
 
 // "Show only the top rows" (12 Dec 2026 on a table, 13 Dec 2026 on every visual drawn from groups; as Power BI's Top N): a visual shows its Top or
@@ -52,15 +53,12 @@ export interface RankFigure {
 
 type Figures = Pick<Visual, 'visualType' | 'columns' | 'values' | 'measures'>;
 
-/** A visual's figures in the API's order for `rankColumn`: a table's columns, else its field values, else its Portfolio figures. */
+/**
+ * A visual's figures in the API's order for `rankColumn`: a table's columns, else its field values, else its Portfolio figures (figuresOf). A
+ * table ranks by its columns alone: one still drawn from measures has none until its first change makes it a column table.
+ */
 function figureColumns(visual: Figures): TableColumn[] {
-  if (visual.visualType === 'TABLE') {
-    return visual.columns ?? [];
-  }
-  const values = visual.values ?? [];
-  return values.length > 0
-    ? values.map((value) => ({ kind: 'FIELD', key: value.field, aggregation: value.aggregation }))
-    : visual.measures.map((measure) => ({ kind: 'MEASURE', key: measure, aggregation: null }));
+  return visual.visualType === 'TABLE' ? (visual.columns ?? []) : figuresOf(visual);
 }
 
 /** The figures a visual's rows may be ranked by: every figure of a chart, a map or a heatmap; a table's calculated columns. */

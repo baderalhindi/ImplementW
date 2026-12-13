@@ -14,15 +14,18 @@ import { useRowSelection } from '@/shared/ui/useRowSelection.ts';
 
 import { type PortfolioFilters } from '../api/dashboardsApi.ts';
 import {
+  type FigureFormat,
   type GroupBy,
   type TableCell,
   type TableColumn,
   type TableResult,
   type TableRow,
 } from './designApi.ts';
+import { formatOf, isAutomatic } from './figureFormat.ts';
 import {
   cellExact,
   cellText,
+  columnFigureUnit,
   columnHeading,
   groupsRows,
   isFigureType,
@@ -42,19 +45,23 @@ const UNSORTED = { key: '', direction: 'ascending' as SortDirection };
  * A column table as the dashboard's section tables draw theirs (20 Nov 2026): a selection column with export, the columns' headings (each sorts
  * the drawn rows, for the viewer only), cells formatted by their column's type (an amount compact with its full figure on hover, n%, ±points, a
  * date, the On plan badge), the grouping cells opening the projects under them and a title the project, the totals row, and the note when the
- * rows were cut at 500. With `filters` (on the dashboard) the cells link; in the designer they do not.
+ * rows were cut at 500. With `filters` (on the dashboard) the cells link; in the designer they do not. A column with a format (13 Dec 2026,
+ * figureFormat.ts) writes its numbers as that says.
  */
 export function ColumnTable({
   caption,
   columns,
   table,
   showTotals,
+  formats,
   filters,
 }: {
   caption: string;
   columns: readonly TableColumn[];
   table: TableResult;
   showTotals: boolean;
+  /** The table's figure formats, each for one of its columns; absent or null when every column is written as its type says. */
+  formats?: readonly FigureFormat[] | null | undefined;
   filters: PortfolioFilters | undefined;
 }): ReactElement {
   const { t, language } = useI18n();
@@ -66,7 +73,9 @@ export function ColumnTable({
   const types = table.columnTypes;
   const textOf = (cell: TableCell, at: number) => {
     const column = columns[at];
-    return column === undefined ? '' : cellText(column, types[at], cell, names, t, language);
+    return column === undefined
+      ? ''
+      : cellText(column, types[at], cell, names, t, language, formatOf({ formats }, column));
   };
   const order: TableSort | null =
     sort.key === '' ? null : { column: Number(sort.key), direction: sort.direction };
@@ -125,6 +134,13 @@ export function ColumnTable({
       return cell.value === null ? (
         <td key={at}>
           <span className="value--unavailable">{words}</span>
+        </td>
+      ) : columnFigureUnit(type) !== null && !isAutomatic(formatOf({ formats }, column)) ? (
+        <td key={at}>
+          {/* A formatted figure reads in its own words' order: a bare number left to right, an amount or a unit's word in the language's. */}
+          <span dir="auto" className="value--nowrap" {...hintTip(cellExact(type, cell, t))}>
+            {words}
+          </span>
         </td>
       ) : type === 'COUNT' ? (
         <td key={at} dir="ltr" className="cell--ltr">

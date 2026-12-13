@@ -39,6 +39,8 @@ import {
   withFilter,
 } from './fields.ts';
 import { ColumnsWell } from './ColumnsWell.tsx';
+import { figuresOf, formatOf, takesFormat, withFormat } from './figureFormat.ts';
+import { FigureFormatField } from './FigureFormatField.tsx';
 import { type DataWell, wellsOf } from './dataWells.ts';
 import { legendFieldsFor, legendOf, takesLegend, withLegend } from './legend.ts';
 import { CalculationMenu, FieldRow, RemoveButton } from './FieldList.tsx';
@@ -187,6 +189,21 @@ export function DataPanel({
     }
   };
 
+  // A figure's number format (13 Dec 2026, figureFormat.ts): the "123" on the chip of each figure that is a number.
+  const drawn = figuresOf(visual);
+  const formatField = (index: number, name: string) => {
+    const figure = drawn[index];
+    return figure === undefined || !takesFormat(figure, catalogue) ? null : (
+      <FigureFormatField
+        name={name}
+        choice={formatOf(visual, figure)}
+        onChange={(choice) => {
+          onChange(withFormat(visual, figure, choice));
+        }}
+      />
+    );
+  };
+
   const setAggregation = (at: number, aggregation: FieldAggregation) => {
     onChange({
       ...visual,
@@ -258,6 +275,7 @@ export function DataPanel({
         <li className="designer-data__value" data-menu-anchor="">
           {chipName(name, value?.aggregation ?? null)}
           {value !== undefined && calculation(value, 0)}
+          {formatField(0, name)}
           <RemoveButton
             label={t('dashboards.designer.replaceValue', { field: name })}
             disabled={false}
@@ -281,6 +299,7 @@ export function DataPanel({
               <li key={value.field} className="designer-data__value" data-menu-anchor="">
                 {chipName(name, value.aggregation)}
                 {calculation(value, index)}
+                {formatField(index, name)}
                 <RemoveButton
                   label={t('dashboards.designer.removeValue', { field: name })}
                   // The primary axis keeps one value.
@@ -294,11 +313,12 @@ export function DataPanel({
           })
         : secondary
           ? []
-          : visual.measures.map((measure) => {
+          : visual.measures.map((measure, index) => {
               const name = t(`dashboards.designer.measure.${measure}`);
               return (
                 <li key={measure} className="designer-data__value">
                   {chipName(name, null)}
+                  {formatField(index, name)}
                   <RemoveButton
                     label={t('dashboards.designer.removeValue', { field: name })}
                     disabled={visual.measures.length === 1}

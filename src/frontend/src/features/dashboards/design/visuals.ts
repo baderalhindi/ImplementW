@@ -40,6 +40,7 @@ import {
   NO_FIELD_DATA,
   valuesFor,
 } from './fields.ts';
+import { type FigureUnit, type FormatChoice, isAutomatic, writtenFigure } from './figureFormat.ts';
 import { asHeatmap, heatmapTitle, heatmapVisual } from './heatmap.ts';
 import { MAP_PLACES, mapVisual } from './mapVisual.ts';
 import { isRecordsSource, recordFigures } from './recordFields.ts';
@@ -619,10 +620,36 @@ export function rowsOf(visuals: Box[]): number {
   return tenth(visuals.reduce((most, box) => Math.max(most, box.layoutRow + box.layoutHeight), 0));
 }
 
-/** A measure's figure as a card, a chart and a table write it; "not available" when it cannot be calculated or may not be seen. */
-export function formatValue(measure: Measure, value: number | null, t: Translate): string {
+/** What a measure counts (figureFormat.ts): the value an amount, the averages percentages, the gap points, any other a count. */
+export function measureFigureUnit(measure: Measure): FigureUnit {
+  switch (measure) {
+    case 'VALUE_SAR':
+      return 'SAR';
+    case 'AVERAGE_PLANNED':
+    case 'AVERAGE_ACTUAL':
+      return 'PERCENT';
+    case 'GAP_POINTS':
+      return 'POINTS';
+    default:
+      return 'NUMBER';
+  }
+}
+
+/**
+ * A measure's figure as a card, a chart and a table write it; "not available" when it cannot be calculated or may not be seen. With a `format`
+ * (13 Dec 2026, figureFormat.ts) it is written as that says.
+ */
+export function formatValue(
+  measure: Measure,
+  value: number | null,
+  t: Translate,
+  format: FormatChoice | null = null,
+): string {
   if (value === null) {
     return t('dashboards.insights.notAvailable');
+  }
+  if (format !== null && !isAutomatic(format)) {
+    return writtenFigure(value, measureFigureUnit(measure), format, t);
   }
   switch (measure) {
     case 'VALUE_SAR':
