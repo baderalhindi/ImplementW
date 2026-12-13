@@ -190,9 +190,9 @@ export function DataPanel({
   };
 
   // A figure's number format (13 Dec 2026, figureFormat.ts): the "123" on the chip of each figure that is a number.
-  const drawn = figuresOf(visual);
+  const drawnFigures = figuresOf(visual);
   const formatField = (index: number, name: string) => {
-    const figure = drawn[index];
+    const figure = drawnFigures[index];
     return figure === undefined || !takesFormat(figure, catalogue) ? null : (
       <FigureFormatField
         name={name}

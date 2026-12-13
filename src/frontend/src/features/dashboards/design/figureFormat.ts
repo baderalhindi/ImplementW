@@ -328,9 +328,21 @@ export function writtenFigure(
   }
 }
 
-/** A key for a format, so two figures written alike can be told from two that are not; empty for Automatic. */
-export function formatKey(choice: FormatChoice): string {
-  return isAutomatic(choice)
-    ? ''
-    : `${choice.style ?? ''}:${String(choice.decimals ?? '')}:${choice.units ?? ''}`;
+/**
+ * What a figure reads as beside others on one value axis: its style's kind whatever it counts (a count styled as a percentage reads as a
+ * percentage), else what it counts (`unit`). Decimal places and display units alone do not set two figures apart: the axis is written by the
+ * first one's format.
+ */
+export function readsAs(unit: string, choice: FormatChoice): string {
+  switch (choice.style) {
+    case 'WHOLE_NUMBER':
+    case 'DECIMAL_NUMBER':
+      return 'NUMBER';
+    case 'PERCENT':
+      return 'PERCENT';
+    case 'CURRENCY':
+      return 'SAR';
+    case null:
+      return unit;
+  }
 }

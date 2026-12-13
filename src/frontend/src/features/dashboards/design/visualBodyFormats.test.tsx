@@ -149,6 +149,41 @@ describe("a chart's figures", () => {
   });
 });
 
+describe("a column chart's value axis", () => {
+  const PLANNED: TableColumn = { kind: 'MEASURE', key: 'AVERAGE_PLANNED', aggregation: null };
+  const columns = (formats?: FigureFormat[]): VisualResult =>
+    visual({
+      visualType: 'COLUMN',
+      measures: ['AVERAGE_PLANNED', 'AVERAGE_ACTUAL'],
+      groupBy: 'SECTOR',
+      layoutWidth: 6,
+      layoutHeight: 5,
+      groups: [group('Health', [62.5, 48.25]), group('Transport', [40, 31.5])],
+      ...(formats === undefined ? {} : { formats }),
+    });
+  const ticks = () =>
+    Array.from(document.querySelectorAll('.axis-chart__tick')).map((tick) =>
+      plain(tick.textContent),
+    );
+
+  test('is written as its figures read: two percentages in %', () => {
+    draw(<VisualBody visual={columns()} />);
+    expect(ticks()).toContain('100%');
+  });
+
+  test("keeps its % when one figure only changes its decimal places, and takes the first figure's places", () => {
+    draw(<VisualBody visual={columns([{ figure: PLANNED, decimals: 2 }])} />);
+    expect(ticks()).toContain('100.00%');
+    expect(ticks()).not.toContain('100');
+  });
+
+  test('is in plain numbers once its figures no longer read alike', () => {
+    draw(<VisualBody visual={columns([{ figure: PLANNED, style: 'DECIMAL_NUMBER' }])} />);
+    expect(ticks()).toContain('100');
+    expect(ticks()).not.toContain('100%');
+  });
+});
+
 describe("a table's cells", () => {
   const SECTOR: TableColumn = { kind: 'DIMENSION', key: 'SECTOR', aggregation: 'NONE' };
   const table = (formats?: FigureFormat[]): VisualResult =>

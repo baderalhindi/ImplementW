@@ -9025,6 +9025,11 @@ tr[data-flagged='true'] {
   margin: 0;
 }
 
+/* A table column's chip starts nearer its edge, for its grip: its format's fields keep the other chips' inset. */
+.designer-columns-well__column .figure-format__panel {
+  padding-inline-start: var(--space-2);
+}
+
 .designer-data__remove {
   display: inline-grid;
   flex: none;

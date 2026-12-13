@@ -137,6 +137,11 @@ Wherever a visual writes the figure: a card's figure and its second figure, a ga
 value axis and tooltips, a pie's or donut's legend and total, a line's points, a map's places, a heatmap's cells, the risk matrix's cells
 (`RiskMatrixVisual.countText`), a table's cells and totals (and so its export, which reads the cells), and the dashboard's hover over a card.
 
+A chart's value axis is written by its first figure's format wherever its figures read alike (`readsAs`): a figure reads as its style says
+(a count styled as a percentage reads as a percentage), else as what it counts. Two percentages therefore keep a `%` axis whatever their
+decimal places, and the axis takes the first one's places; a percentage beside a figure styled as a number gives an axis in plain numbers,
+as two figures of different kinds always did.
+
 Not changed by a format:
 
 - the hover over an amount, which still gives the full figure to the halala;

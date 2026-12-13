@@ -11,10 +11,10 @@ import {
   fitted,
   fixedNumber,
   formatAt,
-  formatKey,
   formatOf,
   type FormatChoice,
   isAutomatic,
+  readsAs,
   sentFormats,
   takesFormat,
   withFormat,
@@ -211,8 +211,16 @@ describe('a choice as its style takes it', () => {
   test('nothing set is Automatic', () => {
     expect(isAutomatic(AUTOMATIC)).toBe(true);
     expect(isAutomatic(choice({ decimals: 0 }))).toBe(false);
-    expect(formatKey(AUTOMATIC)).toBe('');
-    expect(formatKey(CURRENCY_MILLIONS)).not.toBe(formatKey(choice({ style: 'CURRENCY' })));
+  });
+
+  test('a figure reads as its style says beside others on an axis, else as what it counts', () => {
+    expect(readsAs('PERCENT', AUTOMATIC)).toBe('PERCENT');
+    // Places and units alone do not set two figures apart.
+    expect(readsAs('PERCENT', choice({ decimals: 0 }))).toBe('PERCENT');
+    expect(readsAs('PROJECTS', choice({ style: 'PERCENT', decimals: 2 }))).toBe('PERCENT');
+    expect(readsAs('PERCENT', choice({ style: 'DECIMAL_NUMBER' }))).toBe('NUMBER');
+    expect(readsAs('COUNT', choice({ style: 'WHOLE_NUMBER', units: 'THOUSANDS' }))).toBe('NUMBER');
+    expect(readsAs('COUNT', CURRENCY_MILLIONS)).toBe('SAR');
   });
 });
 

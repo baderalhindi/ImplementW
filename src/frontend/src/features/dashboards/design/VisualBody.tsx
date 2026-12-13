@@ -17,7 +17,7 @@ import { DonutWithLegend } from '../components/DonutWithLegend.tsx';
 import { drawnAxes, valueScale } from './axes.ts';
 import { AxisBarChart, AxisColumnChart, type AxisProps, SeriesLegend } from './AxisCharts.tsx';
 import { ColumnTable } from './ColumnTable.tsx';
-import { formatAt, formatKey, isAutomatic } from './figureFormat.ts';
+import { formatAt, isAutomatic, readsAs } from './figureFormat.ts';
 import { HeatmapChart } from './HeatmapChart.tsx';
 import {
   heatmapLabel,
@@ -83,8 +83,8 @@ interface Series {
   format: (value: number | null) => string;
   percent: boolean;
   /**
-   * What its figures are and how they are written (its format's key), so a value axis writes its ticks as they read where every series reads
-   * alike: PERCENT, SAR, DATE, a count...
+   * What its figures read as (figureFormat.ts `readsAs`: its format's style, else what it counts), so a value axis writes its ticks as its
+   * first series does where every series reads alike: PERCENT, SAR, DATE, a count...
    */
   unit: string;
   /** The figure's exact amount, for a card's tooltip; undefined where the short form is exact. */
@@ -170,6 +170,7 @@ export function VisualBody({
   const figureSeries: Series[] = onFields
     ? fieldValues.map((value, index) => {
         const type = valueTypeOf(visual, index, fields);
+        const counted = fieldUnit(value.aggregation, type);
         // Its format (13 Dec 2026, figureFormat.ts): the figure is written as it says wherever the visual writes it.
         const format = formatAt(visual, index);
         return {
@@ -178,7 +179,8 @@ export function VisualBody({
           format: (figure: number | null) =>
             formatFieldValue(value.aggregation, type, figure, t, language, format),
           percent: isPercentValue(value.aggregation, type),
-          unit: `${fieldUnit(value.aggregation, type)}${formatKey(format)}`,
+          // A date takes no format.
+          unit: counted === 'DATE' ? counted : readsAs(counted, format),
           exact: (figure: number) =>
             !isCounted(value.aggregation) && type === 'SAR'
               ? sarExactLabel(String(figure), t)
@@ -191,7 +193,7 @@ export function VisualBody({
         text: t(`dashboards.designer.measure.${measure}`),
         format: (figure) => formatValue(measure, figure, t, formatAt(visual, index)),
         percent: isPercent(measure),
-        unit: `${isPercent(measure) ? 'PERCENT' : measure}${formatKey(formatAt(visual, index))}`,
+        unit: readsAs(isPercent(measure) ? 'PERCENT' : measure, formatAt(visual, index)),
         exact: (figure) => (measure === 'VALUE_SAR' ? sarExactLabel(String(figure), t) : undefined),
         drill: (key) =>
           filters === undefined ? undefined : drillPath(measure, visual.groupBy, key, filters),
