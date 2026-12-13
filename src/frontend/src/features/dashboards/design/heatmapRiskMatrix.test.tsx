@@ -88,6 +88,37 @@ describe('a heatmap of risks by probability and impact', () => {
     );
   });
 
+  test('under a row limit only the probability levels kept are drawn, none as zeros (13 Dec 2026)', () => {
+    const whole = heatmap('RISK.PROBABILITY', 'RISK.IMPACT', { '4:4': 2, '2:5': 1 });
+    const kept = (whole.groups ?? []).filter((group) => group.key === '4' || group.key === '2');
+    render(
+      withMatrix(<VisualBody visual={{ ...whole, rowLimit: 2, rankColumn: 0, groups: kept }} />),
+    );
+
+    const grid = screen.getByRole('table');
+    const levels = within(grid)
+      .getAllByRole('rowheader')
+      .map((header) => header.textContent.slice(0, 3));
+    expect(levels).toEqual(['(4)', '(2)']);
+    expect(grid.querySelector('[data-cell="4:4"]')?.textContent).toContain('2');
+    expect(grid.querySelector('[data-cell="5:1"]')).toBeNull();
+    // Every impact level still runs along the bottom.
+    expect(grid.querySelector('[data-cell="2:1"]')).not.toBeNull();
+  });
+
+  test('under a row limit on impact rows only those impact levels are drawn', () => {
+    const whole = heatmap('RISK.IMPACT', 'RISK.PROBABILITY', { '4:2': 3 });
+    const kept = (whole.groups ?? []).filter((group) => group.key === '4' || group.key === '5');
+    render(
+      withMatrix(<VisualBody visual={{ ...whole, rowLimit: 2, rankColumn: 0, groups: kept }} />),
+    );
+
+    const grid = screen.getByRole('table');
+    expect(grid.querySelector('[data-cell="2:4"]')?.textContent).toContain('3');
+    expect(grid.querySelector('[data-cell="2:1"]')).toBeNull();
+    expect(within(grid).getAllByRole('rowheader')).toHaveLength(5);
+  });
+
   test('any other two fields keep the shaded matrix', () => {
     render(withMatrix(<VisualBody visual={heatmap('RISK.STATUS', 'RISK.RATING', { '1:1': 1 })} />));
 

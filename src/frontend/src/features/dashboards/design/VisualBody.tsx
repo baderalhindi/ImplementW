@@ -18,7 +18,13 @@ import { drawnAxes, valueScale } from './axes.ts';
 import { AxisBarChart, AxisColumnChart, type AxisProps, SeriesLegend } from './AxisCharts.tsx';
 import { ColumnTable } from './ColumnTable.tsx';
 import { HeatmapChart } from './HeatmapChart.tsx';
-import { heatmapLabel, heatmapMatrix, RISK_HEATMAP_COLUMNS, RISK_HEATMAP_ROWS } from './heatmap.ts';
+import {
+  heatmapLabel,
+  heatmapMatrix,
+  RISK_HEATMAP_COLUMNS,
+  RISK_HEATMAP_ROWS,
+  riskMatrixKept,
+} from './heatmap.ts';
 import { legendGroups, legendOf } from './legend.ts';
 import { useLegendSide } from './legendPosition.ts';
 import { LineChart } from './LineChart.tsx';
@@ -566,7 +572,7 @@ export function VisualBody({
         return (
           <div className="visual__risk-matrix">
             <RiskMatrixVisual
-              matrix={riskMatrix}
+              matrix={riskMatrixKept(riskMatrix, visual, cells.rows)}
               caption={visualName(visual, language)}
               countAt={(probability, impact) =>
                 (byProbability
