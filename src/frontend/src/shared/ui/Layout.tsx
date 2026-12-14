@@ -5,6 +5,7 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 import { exportCheckedRows } from './exportTableRows.ts';
 import { HelpTip } from './HelpTip.tsx';
 import { SelectionBar } from './rowSelection.tsx';
+import { useCellLabels } from './tableCardLabels.ts';
 import { type RowSelection } from './useRowSelection.ts';
 
 interface PageHeaderProps {
@@ -68,7 +69,8 @@ interface TableContainerProps {
 
 /**
  * A table that scrolls sideways on a narrow screen instead of the page. The scroll region is focusable and named so
- * a keyboard user can reach the columns off-screen.
+ * a keyboard user can reach the columns off-screen. On a phone each row is drawn as a card, each value under its column's
+ * name (14 Dec 2026; the labels come from the headings, tableCardLabels.ts).
  */
 export function TableContainer({
   caption,
@@ -78,6 +80,7 @@ export function TableContainer({
   const { t } = useI18n();
   const captionId = useId();
   const tableRef = useRef<HTMLTableElement>(null);
+  useCellLabels(tableRef);
   return (
     <>
       {selection !== undefined && (
@@ -97,7 +100,7 @@ export function TableContainer({
         </SelectionBar>
       )}
       <div className="table-container" role="region" aria-labelledby={captionId} tabIndex={0}>
-        <table className="table" ref={tableRef}>
+        <table className="table table--cards" ref={tableRef}>
           <caption id={captionId} className="visually-hidden">
             {caption}
           </caption>
