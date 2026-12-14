@@ -176,6 +176,17 @@ export function groupsRows(column: TableColumn): boolean {
   return column.aggregation === 'NONE';
 }
 
+/**
+ * The projects listed one per row (14 Dec 2026): the Projects figure "not summarized", as Power BI lists a name column. Its title column counts the
+ * projects again when it is set back to Count.
+ */
+export const PROJECT_ROWS: TableColumn = { kind: 'DIMENSION', key: 'TITLE', aggregation: 'NONE' };
+
+/** Whether a column is the Projects figure, whose ⌄ offers Count or the projects one per row. */
+export function isProjectsCount(column: TableColumn): boolean {
+  return column.kind === 'MEASURE' && column.key === 'PROJECTS';
+}
+
 export function sameColumn(a: TableColumn, b: TableColumn): boolean {
   return a.kind === b.kind && a.key === b.key && a.aggregation === b.aggregation;
 }

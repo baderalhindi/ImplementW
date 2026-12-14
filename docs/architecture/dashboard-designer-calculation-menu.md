@@ -47,3 +47,7 @@ Average planned, Average actual and Gap (points) are averages of each project's 
 - The API offers the field source `PROJECT.OVERALL_PROGRESS` with `PLANNED_PERCENT`, `ACTUAL_PERCENT` and `GAP_POINTS` (PERCENT, project grain). Each value comes from the population's rows (`ProjectIndicators.Progress`, `GapPoints`), and only for projects with a gap: the projects those figures average. Average of the field equals the figure (checked on localhost by portfolio: 59.97/48.22, 26.67/14.77, … identical).
 - Choosing another calculation on a figure chip replaces the visual's figures by their fields (`measureFields.ts`), the chosen one with its new calculation; a figure's number format moves to the field drawn in its place. Choosing Average again leaves the figures as they are.
 - The menu shows only when every figure of the visual has a field (a visual with Projects beside Average planned has none). No migration and no OpenAPI change: the fields are catalogue entries.
+
+## Projects: Count or Don't summarize (14 Dec 2026)
+
+A table's Projects column has the ⌄ too: Count (the figure) or Don't summarize, which replaces the column by Project title with Don't summarize (`PROJECT_ROWS` in tableColumns.ts) — one row per project, as Power BI lists a name column. Set back to Count, the title column counts the projects (the same number as the figure). Don't summarize is not offered while the table already lists the titles. Frontend only.

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type Visual } from './designApi.ts';
 import { measureField, measuresAsValues, withMeasureFormatsMoved } from './measureFields.ts';
+import { isProjectsCount, PROJECT_ROWS } from './tableColumns.ts';
 
 describe('measureFields', () => {
   it('names the field each averaged figure is, and none for a count', () => {
@@ -43,5 +44,13 @@ describe('measureFields', () => {
         decimals: 0,
       },
     ]);
+  });
+});
+
+describe('the Projects column', () => {
+  it('is the Projects figure, and not summarized it lists the projects by title', () => {
+    expect(isProjectsCount({ kind: 'MEASURE', key: 'PROJECTS', aggregation: null })).toBe(true);
+    expect(isProjectsCount({ kind: 'MEASURE', key: 'IN_PROGRESS', aggregation: null })).toBe(false);
+    expect(PROJECT_ROWS).toEqual({ kind: 'DIMENSION', key: 'TITLE', aggregation: 'NONE' });
   });
 });

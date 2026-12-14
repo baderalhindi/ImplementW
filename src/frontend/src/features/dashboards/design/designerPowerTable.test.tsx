@@ -16,7 +16,7 @@ import {
   standardDesignOf,
 } from '@/test/portfolioInsightFixtures.ts';
 import { withProjectLookups } from '@/test/projectFixtures.ts';
-import { calculationButtons, calculationsOf, chooseCalculation } from '@/test/calculationMenu.ts';
+import { calculationsOf, chooseCalculation } from '@/test/calculationMenu.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
 import {
@@ -236,7 +236,7 @@ describe('a new table from the gallery', () => {
     expect(sent.groupField ?? null).toBeNull();
     expect(sent.showTotals).toBe(true);
     expect(plain(sent.title.en)).toBe('Projects by Sector');
-    // The Columns list names them in order; a figure has no calculation to choose.
+    // The Columns list names them in order; Projects is counted, or listed one per row (14 Dec 2026).
     const items = listedColumns().map((item) => plain(item.textContent));
     expect(items).toHaveLength(2);
     expect(present(items[0])).toContain(en('dashboards.designer.groupBy.SECTOR'));
@@ -245,9 +245,8 @@ describe('a new table from the gallery', () => {
       await calculationsOf(user, calculationFor(en('dashboards.designer.groupBy.SECTOR'))),
     ).toContain('NONE');
     expect(
-      calculationButtons(present(listedColumns()[1])),
-      'a figure takes no calculation',
-    ).toEqual([]);
+      await calculationsOf(user, calculationFor(en('dashboards.designer.measure.PROJECTS'))),
+    ).toEqual(['COUNT', 'NONE']);
   });
 });
 

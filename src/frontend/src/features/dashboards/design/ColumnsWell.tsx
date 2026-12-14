@@ -21,8 +21,11 @@ import {
   columnName,
   columnsOf,
   freeAggregations,
+  isProjectsCount,
   MAX_COLUMNS,
   movedColumn,
+  PROJECT_ROWS,
+  sameColumn,
   tableDimensionsFor,
   tableMeasuresFor,
 } from './tableColumns.ts';
@@ -236,6 +239,32 @@ export function ColumnsWell({
                     );
                   }}
                 />
+              )}
+              {isProjectsCount(column) && (
+                <>
+                  <span className="designer-data__value-calculation">
+                    {t('dashboards.designer.aggregation.COUNT')}
+                  </span>
+                  <CalculationMenu
+                    label={t('dashboards.designer.columnAggregationLabel', { column: name })}
+                    chosen="COUNT"
+                    options={(['COUNT', 'NONE'] as const)
+                      .filter(
+                        (aggregation) =>
+                          aggregation === 'COUNT' ||
+                          !columns.some((other) => sameColumn(other, PROJECT_ROWS)),
+                      )
+                      .map((aggregation) => ({
+                        value: aggregation,
+                        label: t(`dashboards.designer.aggregation.${aggregation}`),
+                      }))}
+                    onChoose={(aggregation) => {
+                      if (aggregation === 'NONE') {
+                        change(columns.map((other, at) => (at === index ? PROJECT_ROWS : other)));
+                      }
+                    }}
+                  />
+                </>
               )}
               {takesFormat(column, catalogue) && (
                 <FigureFormatField
