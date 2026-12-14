@@ -43,6 +43,7 @@ import { figuresOf, formatOf, takesFormat, withFormat } from './figureFormat.ts'
 import { FigureFormatField } from './FigureFormatField.tsx';
 import { type DataWell, wellsOf } from './dataWells.ts';
 import { legendFieldsFor, legendOf, takesLegend, withLegend } from './legend.ts';
+import { measureField, measuresAsValues, withMeasureFormatsMoved } from './measureFields.ts';
 import { CalculationMenu, FieldRow, RemoveButton } from './FieldList.tsx';
 import { isRecordsSource } from './recordFields.ts';
 import { groupBysOf, sourceOf, takesSource } from './recordSources.ts';
@@ -247,6 +248,42 @@ export function DataPanel({
       />
     );
   };
+  // A figure's calculation (14 Dec 2026): Average planned, Average actual and Gap are the average of a field, so their ⌄ lists that field's other
+  // calculations; choosing one draws the visual's figures as their fields, the chosen one with its new calculation.
+  const measureCalculation = (measure: Measure, index: number) => {
+    const value = measureField(measure);
+    const field = value === null ? undefined : descriptor(value.field);
+    if (
+      value === null ||
+      field === undefined ||
+      measuresAsValues(visual.measures, index, value.aggregation) === null
+    ) {
+      return null;
+    }
+    return (
+      <CalculationMenu
+        label={t('dashboards.designer.aggregationLabel', {
+          field: t(`dashboards.designer.measure.${measure}`),
+        })}
+        chosen={value.aggregation}
+        options={aggregationsFor(field, type).map((aggregation) => ({
+          value: aggregation,
+          label: t(`dashboards.designer.aggregation.${aggregation}`),
+        }))}
+        onChoose={(aggregation) => {
+          const values = measuresAsValues(visual.measures, index, aggregation);
+          const next =
+            aggregation === value.aggregation || values === null
+              ? null
+              : withValues(visual, type, values, catalogue);
+          if (next !== null) {
+            setReplaced(null);
+            onChange(withMeasureFormatsMoved(visual, next));
+          }
+        }}
+      />
+    );
+  };
   // A chip's name and, for a field value, its calculation in force beside it.
   const chipName = (name: string, aggregation: FieldAggregation | null) => (
     <>
@@ -275,6 +312,7 @@ export function DataPanel({
         <li className="designer-data__value" data-menu-anchor="">
           {chipName(name, value?.aggregation ?? null)}
           {value !== undefined && calculation(value, 0)}
+          {measure !== undefined && measureCalculation(measure, 0)}
           {formatField(0, name)}
           <RemoveButton
             label={t('dashboards.designer.replaceValue', { field: name })}
@@ -316,8 +354,9 @@ export function DataPanel({
           : visual.measures.map((measure, index) => {
               const name = t(`dashboards.designer.measure.${measure}`);
               return (
-                <li key={measure} className="designer-data__value">
+                <li key={measure} className="designer-data__value" data-menu-anchor="">
                   {chipName(name, null)}
+                  {measureCalculation(measure, index)}
                   {formatField(index, name)}
                   <RemoveButton
                     label={t('dashboards.designer.removeValue', { field: name })}

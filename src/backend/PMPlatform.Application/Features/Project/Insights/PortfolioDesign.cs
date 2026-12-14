@@ -450,7 +450,7 @@ internal sealed partial class PortfolioDesignService(
         Guid callerId, PortfolioDesignInput design, PortfolioInsightFilters filters, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(design);
-        return Issue(design, fieldReader.Fields, await RecordFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue
+        return Issue(design, ProjectFields, await RecordFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue
             ? AdministrationError.Rule(ProjectErrorCodes.PortfolioDesignInvalid, issue)
             : await ViewAsync(callerId, design.Visuals, PagesOf(design), filters, isStandard: false, updatedAt: null, cancellationToken).ConfigureAwait(false);
     }
@@ -459,7 +459,7 @@ internal sealed partial class PortfolioDesignService(
     {
         ArgumentNullException.ThrowIfNull(design);
         design = design.Visuals is null ? design : design with { Visuals = WithoutSections(design.Visuals) };
-        if (Issue(design, fieldReader.Fields, await RecordFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue)
+        if (Issue(design, ProjectFields, await RecordFieldsAsync(design.Visuals, cancellationToken).ConfigureAwait(false)) is { } issue)
         {
             return AdministrationError.Rule(ProjectErrorCodes.PortfolioDesignInvalid, issue);
         }
@@ -531,10 +531,13 @@ internal sealed partial class PortfolioDesignService(
 
     public Task DeleteOwnAsync(Guid callerId, CancellationToken cancellationToken) => repository.ReplaceAsync(callerId, [], [], cancellationToken);
 
+    /// <summary>The projects' data fields: the register's, with each project's overall progress (PortfolioOverallProgressFields).</summary>
+    private IReadOnlyList<PortfolioFieldDescriptor> ProjectFields => PortfolioOverallProgressFields.With(fieldReader.Fields);
+
     public async Task<PortfolioDesignFields> GetFieldsAsync(PortfolioRecordSource? source, CancellationToken cancellationToken) =>
         ReaderOf(source) is { } reader
             ? new(await reader.FieldsAsync(timeProvider.GetUtcNow(), cancellationToken).ConfigureAwait(false))
-            : new(fieldReader.Fields);
+            : new(ProjectFields);
 
     /// <summary>The reader of a record source's records; null for projects, which the data catalogue reads.</summary>
     private IPortfolioRecordReader? ReaderOf(PortfolioRecordSource? source) => source switch
@@ -1278,7 +1281,9 @@ internal sealed partial class PortfolioDesignService(
         List<Guid> projectIds = [.. rowsByPermission.Values.OfType<IReadOnlyList<PortfolioProjectRow>>().SelectMany(rows => rows).Select(r => r.Project.Id).Distinct()];
         IReadOnlyDictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<PortfolioFieldCell>>> cells = keys.Count == 0 || projectIds.Count == 0
             ? new Dictionary<Guid, IReadOnlyDictionary<string, IReadOnlyList<PortfolioFieldCell>>>()
-            : await fieldReader.ReadAsync(callerId, projectIds, keys, now, cancellationToken).ConfigureAwait(false);
+            : PortfolioOverallProgressFields.WithCells(
+                await fieldReader.ReadAsync(callerId, projectIds, [.. keys.Where(k => !PortfolioOverallProgressFields.IsOwn(k))], now, cancellationToken).ConfigureAwait(false),
+                rowsByPermission.Values.OfType<IReadOnlyList<PortfolioProjectRow>>().SelectMany(rows => rows), keys);
 
         // The record sources (the 20 Nov 2026 record sources): one read of each named source's records of the population the caller may see, for every
         // visual of that source (risks under RISK_VIEW, update requests under EXTERNAL_REQUEST_VIEW).
@@ -1291,7 +1296,7 @@ internal sealed partial class PortfolioDesignService(
                 : PortfolioRecords.Empty;
         }
 
-        Catalogues catalogues = Catalogues.Of(fieldReader.Fields, recordFields);
+        Catalogues catalogues = Catalogues.Of(ProjectFields, recordFields);
         Dictionary<string, PortfolioFieldType> types = catalogues.Projects.Concat(catalogues.Risks).Concat(catalogues.UpdateRequests).Concat(catalogues.FollowUp)
             .ToDictionary(f => f.Key, f => f.Value.Type, StringComparer.Ordinal);
         IReadOnlyDictionary<string, BilingualLabel> labels = await TableLabelsAsync(

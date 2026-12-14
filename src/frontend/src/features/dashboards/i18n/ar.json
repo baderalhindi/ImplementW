@@ -557,6 +557,7 @@
       "SCHEDULE_SCHEDULE_HEALTH_STATUS": "الجدول الزمني (مباشر)",
       "SUSPENSION_OPEN_REQUESTS": "طلبات التعليق",
       "PROJECT_PROJECT_PROFILE": "سجل المشروع",
+      "PROJECT_OVERALL_PROGRESS": "التقدم العام",
       "PROGRESS_PUBLISHED_PROGRESS_HISTORY": "سجل التقدم المنشور",
       "RISK": "المخاطر",
       "UPDATE_REQUEST": "طلبات التحديث",
@@ -630,6 +631,11 @@
       },
       "SUSPENSION_OPEN_REQUESTS": {
         "OPEN_REQUESTS": "طلبات التعليق المفتوحة"
+      },
+      "PROJECT_OVERALL_PROGRESS": {
+        "PLANNED_PERCENT": "نسبة الإنجاز المخططة العامة",
+        "ACTUAL_PERCENT": "نسبة الإنجاز الفعلية العامة",
+        "GAP_POINTS": "فارق التقدم العام (نقاط)"
       },
       "PROJECT_PROJECT_PROFILE": {
         "REGISTRATION_BUDGET": "ميزانية التسجيل",

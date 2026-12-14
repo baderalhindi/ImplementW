@@ -39,3 +39,11 @@ Each chosen value is a chip: its name, the calculation in force in muted text, a
   and choose another value") shows the box's picker in the chip's place, focused; picking a value replaces the old one, leaving the picker
   without picking brings the chip back unchanged.
 - A table's Columns use the same chip menu for their calculation.
+
+## Portfolio figures take the menu too (14 Dec 2026)
+
+Average planned, Average actual and Gap (points) are averages of each project's overall progress figure, so their chips carry the same ⌄ menu, placed before the number format button.
+
+- The API offers the field source `PROJECT.OVERALL_PROGRESS` with `PLANNED_PERCENT`, `ACTUAL_PERCENT` and `GAP_POINTS` (PERCENT, project grain). Each value comes from the population's rows (`ProjectIndicators.Progress`, `GapPoints`), and only for projects with a gap: the projects those figures average. Average of the field equals the figure (checked on localhost by portfolio: 59.97/48.22, 26.67/14.77, … identical).
+- Choosing another calculation on a figure chip replaces the visual's figures by their fields (`measureFields.ts`), the chosen one with its new calculation; a figure's number format moves to the field drawn in its place. Choosing Average again leaves the figures as they are.
+- The menu shows only when every figure of the visual has a field (a visual with Projects beside Average planned has none). No migration and no OpenAPI change: the fields are catalogue entries.

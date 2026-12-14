@@ -557,6 +557,7 @@
       "SCHEDULE_SCHEDULE_HEALTH_STATUS": "Schedule (live)",
       "SUSPENSION_OPEN_REQUESTS": "Suspensions",
       "PROJECT_PROJECT_PROFILE": "Project record",
+      "PROJECT_OVERALL_PROGRESS": "Overall progress",
       "PROGRESS_PUBLISHED_PROGRESS_HISTORY": "Published progress history",
       "RISK": "Risks",
       "UPDATE_REQUEST": "Update requests",
@@ -630,6 +631,11 @@
       },
       "SUSPENSION_OPEN_REQUESTS": {
         "OPEN_REQUESTS": "Open suspension requests"
+      },
+      "PROJECT_OVERALL_PROGRESS": {
+        "PLANNED_PERCENT": "Overall planned progress",
+        "ACTUAL_PERCENT": "Overall actual progress",
+        "GAP_POINTS": "Overall progress gap (points)"
       },
       "PROJECT_PROJECT_PROFILE": {
         "REGISTRATION_BUDGET": "Registration budget",
