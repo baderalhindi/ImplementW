@@ -13,13 +13,22 @@ namespace PMPlatform.Api.Models.ManagementConcern;
 /// severity change only through the commands; a severity sent here is an unknown property, and ignored.
 /// </summary>
 public sealed record ConcernRequest(
-    NarrativeTextRequest? Title, NarrativeTextRequest? Description, Guid? CategoryItemId, Guid? PriorityItemId, DateOnly? TargetResolutionDate)
+    NarrativeTextRequest? Title,
+    NarrativeTextRequest? Description,
+    Guid? CategoryItemId,
+    Guid? PriorityItemId,
+    DateOnly? TargetResolutionDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null)
 {
     internal List<FieldError> Validate(out ConcernChanges? changes)
     {
         List<FieldError> errors = [];
         (NarrativeText? title, NarrativeText? description) = ValidateInputs(errors);
-        changes = errors.Count == 0 ? new ConcernChanges(title!, description!, CategoryItemId!.Value, PriorityItemId!.Value, TargetResolutionDate) : null;
+        (string? titleEn, string? descriptionEn) = EnglishInputs.Validate(TitleEn, DescriptionEn, errors);
+        changes = errors.Count == 0
+            ? new ConcernChanges(title!, description!, CategoryItemId!.Value, PriorityItemId!.Value, TargetResolutionDate, titleEn, descriptionEn)
+            : null;
         return errors;
     }
 
@@ -45,7 +54,9 @@ public sealed record ConcernCreateRequest(
     Guid? CategoryItemId,
     Guid? PriorityItemId,
     IReadOnlyList<ConcernImpactRequest>? Impacts,
-    DateOnly? TargetResolutionDate)
+    DateOnly? TargetResolutionDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null)
 {
     internal List<FieldError> Validate(out ConcernDraft? draft)
     {
@@ -64,8 +75,9 @@ public sealed record ConcernCreateRequest(
 
         (NarrativeText? title, NarrativeText? description) = new ConcernRequest(Title, Description, CategoryItemId, PriorityItemId, TargetResolutionDate).ValidateInputs(errors);
         IReadOnlyList<ConcernImpactInput> impacts = ConcernImpactRequest.Validate(Impacts, required: false, errors);
+        (string? titleEn, string? descriptionEn) = EnglishInputs.Validate(TitleEn, DescriptionEn, errors);
         draft = errors.Count == 0
-            ? new ConcernDraft(ProjectId!.Value, type!.Value, title!, description!, CategoryItemId!.Value, PriorityItemId!.Value, impacts, TargetResolutionDate)
+            ? new ConcernDraft(ProjectId!.Value, type!.Value, title!, description!, CategoryItemId!.Value, PriorityItemId!.Value, impacts, TargetResolutionDate, titleEn, descriptionEn)
             : null;
         return errors;
     }

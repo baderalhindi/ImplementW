@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using PMPlatform.Api.Authorization;
+using PMPlatform.Api.Models.IdentityAccess;
 using PMPlatform.Api.Models.Project;
 using PMPlatform.Application.Common.Authorization;
 using PMPlatform.Application.Features.Dashboards.Contracts;
@@ -67,16 +68,21 @@ public sealed class PortfolioInsightsController(
     /// The data catalogue a visual may draw, group by and filter on (the 18 Nov 2026 data fields): every project-grain field of the projection register of
     /// a type a visual calculates with, and the aggregations its type allows. A value is still read under its own projection's permission. With
     /// <c>source=RISKS</c> (the 20 Nov 2026 record sources), the risk fields instead, each read under <c>RISK_VIEW</c>. The designer's: the Portfolio Manager's
-    /// (<c>DASHBOARD_DESIGN</c>) or anyone's the Portfolio dashboard is offered to, for their own design (2 Dec 2026).
+    /// (<c>DASHBOARD_DESIGN</c>) or anyone's the Portfolio dashboard is offered to, for their own design (2 Dec 2026). <c>source</c> is read as R-19 writes
+    /// it (<c>UPDATE_REQUESTS</c>, <c>FOLLOW_UP</c>): the framework's enum binding takes only the C# names, so it refused those two (12 Dec 2026).
     /// </summary>
     [HttpGet("design/fields")]
     [AllowAnyAuthenticatedUser]
     [ProducesResponseType<PortfolioDesignFields>(StatusCodes.Status200OK, "application/json")]
     [EndpointName("Project_GetPortfolioDesignFields")]
-    public async Task<IActionResult> GetDesignFields([FromQuery] PortfolioRecordSource? source, CancellationToken cancellationToken) =>
-        await MayDesignAsync(cancellationToken)
-            ? Ok(await design.GetFieldsAsync(source, cancellationToken))
-            : Refused();
+    public async Task<IActionResult> GetDesignFields([FromQuery] string? source, CancellationToken cancellationToken)
+    {
+        List<Errors.FieldError> errors = [];
+        PortfolioRecordSource? records = QueryParameters.OneEnum<PortfolioRecordSource>(source, "source", errors);
+        return !await MayDesignAsync(cancellationToken) ? Refused()
+            : errors.Count > 0 ? ValidationFailed(errors)
+            : Ok(await design.GetFieldsAsync(records, cancellationToken));
+    }
 
     /// <summary>
     /// A design being edited, with the caller's figures, not saved: the shared one under <c>DASHBOARD_DESIGN</c>, or the caller's own as one the Portfolio dashboard

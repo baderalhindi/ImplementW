@@ -12,6 +12,7 @@ internal sealed class ScheduleActivityConfiguration : IEntityTypeConfiguration<S
         builder.HasRowVersion();
         builder.Property(e => e.WbsCode).HasMaxLength(50);
         builder.HasNarrative(e => e.Name, "name");
+        builder.Property(e => e.NameEn).HasMaxLength(2000);
         builder.Property(e => e.SortOrder).HasDatabaseDefault(0);
         builder.HasIndex(e => new { e.ProjectScheduleId, e.WbsCode }).IsUnique();
 

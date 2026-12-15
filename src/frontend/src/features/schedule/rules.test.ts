@@ -30,7 +30,13 @@ import {
   isPlanFrozen,
   needsChangeAuthorization,
 } from './access.ts';
-import { checkActivity, checkDate, parentChoices, toActivityRequest } from './activityForm.ts';
+import {
+  checkActivity,
+  checkDate,
+  parentChoices,
+  toActivityRequest,
+  withRequestedStart,
+} from './activityForm.ts';
 import {
   addDays,
   checkDays,
@@ -52,7 +58,7 @@ import {
   ticksOf,
   timelineOf,
 } from './gantt.ts';
-import { varianceLabel } from './presentation.ts';
+import { activityLabel, varianceLabel } from './presentation.ts';
 
 // The rules behind SCR-060, SCR-045 and SCR-061 (TASK-047), each mirroring the WF-03 backend (TASK-046 D-3, D-4, D-5).
 
@@ -279,6 +285,7 @@ describe('the activity form checks what ScheduleActivityRequest.Validate checks'
     parentActivityId: '',
     wbsCode: '3',
     name: 'Drainage',
+    nameEn: '',
     requestedStartDate: '2026-12-01',
     plannedDurationDays: '5',
     sortOrder: '4',
@@ -290,6 +297,7 @@ describe('the activity form checks what ScheduleActivityRequest.Validate checks'
       parentActivityId: null,
       wbsCode: '3',
       name: { text: 'Drainage', language: 'ar' },
+      nameEn: null,
       requestedStartDate: '2026-12-01',
       plannedDurationDays: 5,
       sortOrder: 4,
@@ -309,6 +317,7 @@ describe('the activity form checks what ScheduleActivityRequest.Validate checks'
     ).toEqual({
       wbsCode: 'REQUIRED',
       name: 'REQUIRED',
+      nameEn: null,
       requestedStartDate: 'REQUIRED',
       plannedDurationDays: 'OUT_OF_RANGE',
       sortOrder: 'MALFORMED',
@@ -405,5 +414,19 @@ describe('a variance reads as words, and none is never 0 (TASK-046 D-9)', () => 
   test('several days are counted', () => {
     expect(varianceLabel(3, t)).toBe(t('schedule.variance.late', { days: 3 }));
     expect(varianceLabel(-2, t)).toBe(t('schedule.variance.early', { days: 2 }));
+  });
+});
+
+describe('an activity in English (4 Dec 2026)', () => {
+  const named = activity({ name: { text: 'مسح الموقع', language: 'AR' }, nameEn: 'Site survey' });
+
+  test('its label follows the interface language, else falls back to the name', () => {
+    expect(activityLabel(named, 'en')).toBe('1.1 · Site survey');
+    expect(activityLabel(named, 'ar')).toBe('1.1 · مسح الموقع');
+    expect(activityLabel({ ...named, nameEn: null }, 'en')).toBe('1.1 · مسح الموقع');
+  });
+
+  test('a drag of the plan re-sends its English name, so the move does not erase it', () => {
+    expect(withRequestedStart(named, '2026-12-01').nameEn).toBe('Site survey');
   });
 });

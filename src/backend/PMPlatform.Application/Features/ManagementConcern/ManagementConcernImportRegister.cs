@@ -5,6 +5,7 @@ using PMPlatform.Application.Features.Project.Contracts;
 using PMPlatform.Application.Features.ManagementConcern.Contracts;
 using PMPlatform.Application.Features.MasterDataConfig.Contracts;
 using PMPlatform.Domain.ManagementConcern;
+using PMPlatform.Domain.Common;
 
 namespace PMPlatform.Application.Features.ManagementConcern;
 
@@ -24,7 +25,13 @@ internal sealed class ManagementConcernImportRegister(IManagementConcernService 
         ["priorityItemId"] = PriorityColumn,
         ["title.text"] = TitleColumn,
         ["description.text"] = DescriptionColumn,
+        ["titleEn"] = TitleColumn + "_en",
+        ["descriptionEn"] = DescriptionColumn + "_en",
     };
+
+    private static readonly (ImportColumn Arabic, ImportColumn English) Title = ProjectImportScope.TextColumns(TitleColumn, true, "The title.", "العنوان.");
+
+    private static readonly (ImportColumn Arabic, ImportColumn English) Description = ProjectImportScope.TextColumns(DescriptionColumn, true, "The description.", "الوصف.");
 
     public string Code => ImportRegisterCodes.ManagementConcern;
 
@@ -36,8 +43,10 @@ internal sealed class ManagementConcernImportRegister(IManagementConcernService 
     [
         ProjectImportScope.Column,
         ImportColumn.ChoiceOf<ConcernType>(TypeColumn, required: true, "Whether the row is an ISSUE or a CHALLENGE.", "هل الصف قضية ISSUE أم تحدٍّ CHALLENGE."),
-        new(TitleColumn, ImportValueKind.Text, Required: true, "The title.", "العنوان.") { MaxLength = 2000 },
-        new(DescriptionColumn, ImportValueKind.Text, Required: true, "The description.", "الوصف.") { MaxLength = 2000 },
+        Title.Arabic,
+        Title.English,
+        Description.Arabic,
+        Description.English,
         ProjectImportScope.Language,
         new(CategoryColumn, ImportValueKind.Code, Required: true, "The category's code.", "رمز الفئة."),
         new(PriorityColumn, ImportValueKind.Code, Required: true, "The priority's code.", "رمز الأولوية."),
@@ -71,15 +80,20 @@ internal sealed class ManagementConcernImportRegister(IManagementConcernService 
             return ImportRowResult.Rejected(issues);
         }
 
+        // The title and description of the file's language are required, so each has a text.
+        (NarrativeText? title, string? titleEn) = ProjectImportScope.Texts(record, TitleColumn, Title.English.Key);
+        (NarrativeText? description, string? descriptionEn) = ProjectImportScope.Texts(record, DescriptionColumn, Description.English.Key);
         ConcernDraft draft = new(
             record.ProjectId!.Value,
             record.Choice<ConcernType>(TypeColumn)!.Value,
-            ProjectImportScope.Narrative(record, TitleColumn)!,
-            ProjectImportScope.Narrative(record, DescriptionColumn)!,
+            title!,
+            description!,
             category!.Value,
             priority!.Value,
             [],
-            record.Date(TargetColumn));
+            record.Date(TargetColumn),
+            titleEn,
+            descriptionEn);
         AdministrationResult<Versioned<ConcernDetail>> raised = await concerns.RaiseAsync(context.ActorId, draft, cancellationToken).ConfigureAwait(false);
         return raised.Succeeded ? ImportRowResult.Created(raised.Value.Value.Id) : AdministrationImportIssues.Rejected(raised.Error, ColumnOfField);
     }

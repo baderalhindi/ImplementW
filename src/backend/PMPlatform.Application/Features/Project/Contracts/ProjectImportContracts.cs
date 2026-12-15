@@ -60,7 +60,9 @@ public sealed record ProjectImportRowPreview(
     IReadOnlyList<ProjectImportChange> Changes);
 
 /// <summary>A name that matched nothing, listed once with the rows that carry it, and what it may be mapped to.</summary>
-public sealed record ProjectImportUnmatchedName(ProjectImportDimension Dimension, string SourceText, int RowCount, IReadOnlyList<ProjectImportOption> Options);
+/// <summary>A name no list holds. <c>DepartmentIds</c>: for a PROJECT_MANAGER, the departments of the rows naming them (R04 is needed over each).</summary>
+public sealed record ProjectImportUnmatchedName(
+    ProjectImportDimension Dimension, string SourceText, int RowCount, IReadOnlyList<ProjectImportOption> Options, IReadOnlyList<Guid> DepartmentIds);
 
 /// <summary>A platform value a name may be mapped to.</summary>
 public sealed record ProjectImportOption(string Value, BilingualLabel Label);
@@ -141,6 +143,15 @@ public sealed record ProjectImportValueRequestDetail(
     DateTimeOffset RequestedAt,
     Guid? ResolvedByUserId,
     DateTimeOffset? ResolvedAt,
-    NarrativeText? ResolutionNote);
+    NarrativeText? ResolutionNote,
+    ProjectImportRequestedPerson? Person,
+    IReadOnlyList<Guid> DepartmentIds,
+    string? RoleCode);
+
+/// <summary>
+/// The person a PROJECT_MANAGER or FOLLOW_UP_OWNER request asks for, as the importer gives them (4 Dec 2026): the administrator creates the account
+/// from these and adds the National ID. The email and mobile number are kept only while the request is OPEN.
+/// </summary>
+public sealed record ProjectImportRequestedPerson(string NameEn, string? Email, string? MobileNumber);
 
 public sealed record ProjectImportValueRequestPage(IReadOnlyList<ProjectImportValueRequestDetail> Items, int Page, int PageSize, int TotalCount);

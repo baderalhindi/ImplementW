@@ -4,6 +4,7 @@ import { Navigate } from 'react-router';
 import { landingRole, ROLE_LANDINGS } from '@/features/dashboards/landing.ts';
 import { usePermissions } from '@/features/identity-access/permissions/permissions.ts';
 import { useSession } from '@/features/identity-access/session/useSession.ts';
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { DATE_LOCALES, useI18n } from '@/shared/i18n/i18n.ts';
 import { PageHeader } from '@/shared/ui/Layout.tsx';
 import { LoadingState } from '@/shared/ui/States.tsx';
@@ -35,7 +36,7 @@ export function HomePage({ menuOverview }: { menuOverview: ReactNode }): ReactEl
   if (!permissions.loaded) {
     return (
       <>
-        <PageHeader title={t('home.title', { name: session.user.displayName })} />
+        <PageHeader title={t('home.title', { name: personNameIn(session.user, language) })} />
         <LoadingState />
       </>
     );
@@ -62,7 +63,9 @@ export function HomePage({ menuOverview }: { menuOverview: ReactNode }): ReactEl
           />
         )}
         <p className="home__date">{today.format(new Date())}</p>
-        <h1 className="home__title">{t('home.title', { name: session.user.displayName })}</h1>
+        <h1 className="home__title">
+          {t('home.title', { name: personNameIn(session.user, language) })}
+        </h1>
         <p className="home__intro">{t(roleLine)}</p>
         <QuickActions user={session.user} />
         <BannerCustomizer

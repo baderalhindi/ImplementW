@@ -15,13 +15,23 @@ import { bucketColors, type ChartBucket } from '../charts.ts';
 import { GaugeChart } from '../components/Charts.tsx';
 import { DonutWithLegend } from '../components/DonutWithLegend.tsx';
 import { drawnAxes, valueScale } from './axes.ts';
-import { AxisBarChart, AxisColumnChart, type AxisProps } from './AxisCharts.tsx';
+import { AxisBarChart, AxisColumnChart, type AxisProps, SeriesLegend } from './AxisCharts.tsx';
 import { ColumnTable } from './ColumnTable.tsx';
+import { formatAt, isAutomatic, readsAs } from './figureFormat.ts';
 import { HeatmapChart } from './HeatmapChart.tsx';
-import { heatmapLabel, heatmapMatrix, RISK_HEATMAP_COLUMNS, RISK_HEATMAP_ROWS } from './heatmap.ts';
+import {
+  heatmapLabel,
+  heatmapMatrix,
+  RISK_HEATMAP_COLUMNS,
+  RISK_HEATMAP_ROWS,
+  riskMatrixKept,
+} from './heatmap.ts';
+import { legendGroups } from './legend.ts';
+import { useLegendSide } from './legendPosition.ts';
+import { useLegendSeries } from './legendColors.ts';
 import { LineChart } from './LineChart.tsx';
 import { MapVisual } from './MapVisual.tsx';
-import { RISK_COUNT_FIELD } from './riskFields.ts';
+import { RISK_GROUP_FIELD, riskRatingColor } from './riskFields.ts';
 import { RiskMatrixVisual } from './RiskMatrixVisual.tsx';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { hasColumns } from './tableColumns.ts';
@@ -39,10 +49,12 @@ import {
   fieldParts,
   fieldValueText,
   formatFieldValue,
+  isCounted,
   isDateType,
   isPercentValue,
   valueTypeOf,
 } from './fields.ts';
+import { isRecordCount, isRecordsSource, type RecordsSource, recordWords } from './recordFields.ts';
 import { sourceOf } from './recordSources.ts';
 import {
   drillPath,
@@ -71,12 +83,24 @@ interface Series {
   text: string;
   format: (value: number | null) => string;
   percent: boolean;
-  /** What its figures are, so a value axis writes its ticks as they read where every series reads alike: PERCENT, SAR, DATE, a count... */
+  /**
+   * What its figures read as (figureFormat.ts `readsAs`: its format's style, else what it counts), so a value axis writes its ticks as its
+   * first series does where every series reads alike: PERCENT, SAR, DATE, a count...
+   */
   unit: string;
   /** The figure's exact amount, for a card's tooltip; undefined where the short form is exact. */
   exact: (value: number) => string | undefined;
   drill: (key: string | null) => string | undefined;
 }
+
+/** A stacked bar's whole: the sum of its series' figures, null when none has one. */
+function barTotal(values: readonly (number | null)[]): number | null {
+  const known = values.filter((value): value is number => value !== null);
+  return known.length === 0 ? null : known.reduce((sum, value) => sum + value, 0);
+}
+
+/** A column chart split by a Legend writes its columns' figures up to this many series; beyond, the figures are in the tooltips only. */
+const MAX_WRITTEN_SERIES = 3;
 
 const SERIES_COLORS = [
   'var(--chart-category-1)',
@@ -86,13 +110,13 @@ const SERIES_COLORS = [
 
 /**
  * A visual's figures drawn as its type says. With `filters` (on the dashboard, not in the designer) each figure opens the records it counts, as
- * round 8 point 01 has every count do; a field's value opens nothing, as no list filters by it. A field value reads by the type the API
+ * round 8 point 01 has every count do, unless the visual has filters of its own; a field's value opens nothing, as no list filters by it. A field value reads by the type the API
  * returns with it (`valueTypes`); `fields`, the designer's catalogue, stands in where none came. A map places its groups by the dashboard's
  * `places`.
  */
 export function VisualBody({
   visual,
-  filters,
+  filters: dashboardFilters,
   fields = [],
   places = [],
 }: {
@@ -102,10 +126,17 @@ export function VisualBody({
   places?: DashboardPlace[] | undefined;
 }): ReactElement {
   const { t, language } = useI18n();
+  // A visual with filters of its own opens no records (11 Dec 2026): the lists filter by the dashboard's filters only, so they would hold more than
+  // the figure counts.
+  const filters = (visual.filters?.length ?? 0) > 0 ? undefined : dashboardFilters;
+  const legendSide = useLegendSide();
   const lookups = useProjectLookups();
   const riskMatrix = useDesignRiskMatrix();
   const [active, setActive] = useState<string | null>(null);
-  const groups = visual.groups ?? [];
+  // A chart with a Legend (legend.ts) is drawn from a group per category with a value per Legend value.
+  const legend = legendGroups(visual);
+  const legendSeries = useLegendSeries(visual);
+  const groups = legend?.groups ?? visual.groups ?? [];
 
   if (hasColumns(visual)) {
     // A column table (tableColumns.ts) is drawn from its `table`, not its groups.
@@ -118,58 +149,99 @@ export function VisualBody({
         columns={visual.columns ?? []}
         table={table}
         showTotals={visual.showTotals !== false}
+        formats={visual.formats}
         filters={filters}
       />
     );
   }
 
-  // A card of risks with no risk reads 0, a count of nothing; a project figure with no project to measure reads "No data" (20 Nov 2026).
+  // A card of records (risks, requests) with none reads 0, a count of nothing; a project figure with no project to measure reads "No data"
+  // (20 Nov 2026).
   const countsNone =
-    visual.visualType === 'CARD' && sourceOf(visual) === 'RISKS' && groups.length > 0;
+    visual.visualType === 'CARD' && isRecordsSource(sourceOf(visual)) && groups.length > 0;
   if (!countsNone && (groups.length === 0 || groups.every((group) => group.projects === 0))) {
     return <p className="state">{t('dashboards.noData')}</p>;
   }
 
   const fieldValues = visual.values ?? [];
   const onFields = fieldValues.length > 0;
+  // A card's or gauge's notes under its figure, such as "1 of 177 projects have a value", unless its settings turn them off (11 Dec 2026).
+  const noted = visual.showCoverage !== false;
   const groupField = visual.groupField ?? null;
-  const series: Series[] = onFields
+  const figureSeries: Series[] = onFields
     ? fieldValues.map((value, index) => {
         const type = valueTypeOf(visual, index, fields);
+        const counted = fieldUnit(value.aggregation, type);
+        // Its format (13 Dec 2026, figureFormat.ts): the figure is written as it says wherever the visual writes it.
+        const format = formatAt(visual, index);
         return {
           key: `${value.field}:${value.aggregation}`,
           text: fieldValueText(value, language),
           format: (figure: number | null) =>
-            formatFieldValue(value.aggregation, type, figure, t, language),
+            formatFieldValue(value.aggregation, type, figure, t, language, format),
           percent: isPercentValue(value.aggregation, type),
-          unit: fieldUnit(value.aggregation, type),
+          // A date takes no format.
+          unit: counted === 'DATE' ? counted : readsAs(counted, format),
           exact: (figure: number) =>
-            value.aggregation !== 'COUNT' && type === 'SAR'
+            !isCounted(value.aggregation) && type === 'SAR'
               ? sarExactLabel(String(figure), t)
               : undefined,
           drill: () => undefined,
         };
       })
-    : visual.measures.map((measure) => ({
+    : visual.measures.map((measure, index) => ({
         key: measure,
         text: t(`dashboards.designer.measure.${measure}`),
-        format: (figure) => formatValue(measure, figure, t),
+        format: (figure) => formatValue(measure, figure, t, formatAt(visual, index)),
         percent: isPercent(measure),
-        unit: isPercent(measure) ? 'PERCENT' : measure,
+        unit: readsAs(isPercent(measure) ? 'PERCENT' : measure, formatAt(visual, index)),
         exact: (figure) => (measure === 'VALUE_SAR' ? sarExactLabel(String(figure), t) : undefined),
         drill: (key) =>
           filters === undefined ? undefined : drillPath(measure, visual.groupBy, key, filters),
       }));
+  const [figure] = figureSeries;
+  // With a Legend, one series per value of its field, each written as its one figure is, in its default or chosen colour (legendColors.ts).
+  const series: Series[] =
+    legendSeries === null || figure === undefined
+      ? figureSeries
+      : legendSeries.map((one) => ({
+          ...figure,
+          key: `legend:${one.key ?? 'none'}`,
+          text: one.text,
+        }));
+  const seriesColors = legendSeries === null ? SERIES_COLORS : legendSeries.map((one) => one.color);
+  // A field whose values have colours of their own: a status scale (RAG), and a risk's rating (green, orange, red; 9 Dec 2026).
+  const toned = (field: string | null): field is string =>
+    field !== null &&
+    (field === RISK_GROUP_FIELD || isStatusScale(fieldParts(field).projectionCode));
+  const toneOf = (field: string, key: string | null): StatusTone =>
+    key === null || key === 'none' || key === 'other'
+      ? 'neutral'
+      : labelOfValue(fieldParts(field).projectionCode, key, null, language, t).tone;
+  // One figure grouped by a toned field: each bar or column in its value's colour, a risk rating its severity's.
+  const groupColors =
+    legend === null && toned(groupField)
+      ? groupField === RISK_GROUP_FIELD
+        ? groups.map((group) => riskRatingColor(riskMatrix, group.key) ?? 'var(--chart-neutral-1)')
+        : bucketColors(
+            groups.map((group) => toneOf(groupField, group.key)),
+            true,
+          )
+      : null;
+  const seriesColor = (index: number) => seriesColors[index] ?? 'var(--chart-single)';
   const first = series[0];
   if (first === undefined) {
     return <p className="state">{t('dashboards.noData')}</p>;
   }
   const measure = onFields ? null : (visual.measures[0] ?? null);
-  // A visual on Risks counts risks: its groups' counts are risks, and no list opens from them.
-  const onRisks = visual.source === 'RISKS';
+  // A visual on a record source counts its records: its groups' counts are risks or requests, and no list opens from them.
+  const records = isRecordsSource(visual.source) ? visual.source : null;
+  const onRisks = records === 'RISKS';
+  const countOf = (group: VisualGroup | undefined) =>
+    (records === null ? null : group?.records) ?? group?.projects ?? 0;
   const projectsHint = (count: number) =>
-    onRisks
-      ? t('dashboards.designer.riskGroupHint', { count })
+    records !== null
+      ? t(recordWords('recordGroupHint', records), { count })
       : t('dashboards.drill.projects', { count });
   const text = (index: number) => {
     const group = groups[index];
@@ -192,16 +264,27 @@ export function VisualBody({
       : fieldName(groupField, language);
 
   /** The axes of a bar, column or line chart over `values`: a percentage from 0 to 100, a date from its earliest, any other from zero. */
-  const axisProps = (values: number[]): AxisProps => {
+  /** The value axis over `values` of the series `drawn` (a line's primary or secondary ones; every series otherwise), within `range`. */
+  const valueAxis = (
+    values: number[],
+    drawn: Series[],
+    range: { min: number | null; max: number | null },
+  ): Pick<AxisProps, 'scale' | 'tick'> => {
+    const [lead = first] = drawn;
+    const alike = drawn.every((one) => one.unit === lead.unit);
+    return {
+      scale: valueScale(values, range, {
+        percent: drawn.every((one) => one.percent),
+        zero: !(alike && lead.unit === 'DATE'),
+      }),
+      tick: (value) => (alike ? lead.format(value) : formatPoints(value)),
+    };
+  };
+  const axisProps = (values: number[], drawn: Series[] = series): AxisProps => {
     const axes = drawnAxes(visual);
-    const alike = series.every((one) => one.unit === first.unit);
     return {
       axes,
-      scale: valueScale(values, axes.value, {
-        percent: series.every((one) => one.percent),
-        zero: !(alike && first.unit === 'DATE'),
-      }),
-      tick: (value) => (alike ? first.format(value) : formatPoints(value)),
+      ...valueAxis(values, drawn, axes.value),
       categoryTitle: axes.category.title?.[language] ?? null,
       valueTitle: axes.value.title?.[language] ?? null,
     };
@@ -236,15 +319,15 @@ export function VisualBody({
               href={second.drill(null)}
             />
           )}
-          {first.percent && (
+          {noted && first.percent && (
             <span className="insights__coverage">{t('dashboards.insights.simpleAverage')}</span>
           )}
-          {onFields ? (
+          {!noted ? null : onFields ? (
             <FieldCoverage
               count={whole.measured}
-              of={whole.projects}
-              risks={onRisks}
-              shown={!onRisks || fieldValues[0]?.field !== RISK_COUNT_FIELD}
+              of={countOf(whole)}
+              records={records}
+              shown={fieldValues[0] === undefined || !isRecordCount(fieldValues[0])}
             />
           ) : measure !== null && (isPercent(measure) || measure === 'GAP_POINTS') ? (
             <Coverage kind="progress" count={whole.measured} of={whole.projects} />
@@ -265,8 +348,12 @@ export function VisualBody({
             rings={[{ key: first.key, value, color: 'var(--chart-category-1)' }]}
             lead={first.format(value)}
           />
-          {onFields ? (
-            <FieldCoverage count={groups[0]?.measured ?? 0} of={groups[0]?.projects ?? 0} />
+          {!noted ? null : onFields ? (
+            <FieldCoverage
+              count={groups[0]?.measured ?? 0}
+              of={countOf(groups[0])}
+              records={records}
+            />
           ) : (
             <Coverage
               kind="progress"
@@ -282,26 +369,59 @@ export function VisualBody({
         visual.groupBy === 'STAGE'
           ? (groups.find((group) => group.key === null)?.projects ?? 0)
           : 0;
+      const bars = (
+        <AxisBarChart
+          {...axisProps(
+            groups.flatMap((group) => {
+              // A bar split by its Legend is its series stacked: the scale runs to the whole bar.
+              const total = barTotal(group.values);
+              return total === null ? [] : [total];
+            }),
+          )}
+          buckets={groups.map((group, index) => {
+            const total = legend === null ? (group.values[0] ?? null) : barTotal(group.values);
+            return {
+              key: group.key ?? 'none',
+              value: total,
+              figure: first.format(total),
+              text: text(index),
+              color: groupColors?.[index] ?? 'var(--chart-single)',
+              href: first.drill(group.key),
+              hint: projectsHint(countOf(group)),
+              ...(legend === null
+                ? {}
+                : {
+                    segments: series.map((one, at) => ({
+                      key: one.key,
+                      value: group.values[at] ?? null,
+                      name: one.text,
+                      figure: one.format(group.values[at] ?? null),
+                      color: seriesColor(at),
+                    })),
+                  }),
+            };
+          })}
+          active={active}
+          onActive={setActive}
+        />
+      );
       return (
         <>
-          <AxisBarChart
-            {...axisProps(
-              groups.flatMap((group) =>
-                (group.values[0] ?? null) === null ? [] : [group.values[0] ?? 0],
-              ),
-            )}
-            buckets={groups.map((group, index) => ({
-              key: group.key ?? 'none',
-              value: group.values[0] ?? null,
-              figure: first.format(group.values[0] ?? null),
-              text: text(index),
-              color: 'var(--chart-single)',
-              href: first.drill(group.key),
-              hint: projectsHint(group.projects),
-            }))}
-            active={active}
-            onActive={setActive}
-          />
+          {legend !== null ? (
+            // A bar chart split by its Legend names its series as a column chart does, at the visual's legend position.
+            <div className="axis-chart" data-legend={legendSide ?? undefined}>
+              <SeriesLegend
+                series={series.map((one, index) => ({
+                  key: one.key,
+                  text: one.text,
+                  color: seriesColor(index),
+                }))}
+              />
+              {bars}
+            </div>
+          ) : (
+            bars
+          )}
           {withoutStage > 0 && filters !== undefined && (
             // Review round 8, point 09: projects with no stage yet have no plan set up; the chart says where to set it.
             <StagePlanHint
@@ -324,10 +444,10 @@ export function VisualBody({
           key: group.key ?? 'none',
           group: group.key,
           count: Math.max(0, group.values[0] ?? 0),
-          projects: group.projects,
+          projects: countOf(group),
           text: text(index),
           href: first.drill(group.key),
-          hint: projectsHint(group.projects),
+          hint: projectsHint(countOf(group)),
           members: undefined as readonly string[] | undefined,
         }))
         .filter((share) => share.count > 0)
@@ -372,30 +492,24 @@ export function VisualBody({
               shown.map((share) => ON_PLAN_TONE[share.key] ?? 'neutral'),
               true,
             )
-          : groupField !== null && isStatusScale(fieldParts(groupField).projectionCode)
+          : toned(groupField)
             ? bucketColors(
-                shown.map((share) =>
-                  share.key === 'none' || share.key === 'other'
-                    ? 'neutral'
-                    : labelOfValue(
-                        fieldParts(groupField).projectionCode,
-                        share.key,
-                        null,
-                        language,
-                        t,
-                      ).tone,
-                ),
+                shown.map((share) => toneOf(groupField, share.key)),
                 true,
               )
             : bucketColors(
                 shown.map(() => 'neutral'),
                 false,
               );
+      // A risk rating keeps its severity's fill whatever its share (green Low to red High); "Not assessed" and "Others" are grey.
       const buckets: ChartBucket[] = shown.map(
-        ({ group: _group, projects: _projects, ...share }, index) => ({
+        ({ group, projects: _projects, ...share }, index) => ({
           ...share,
           value: first.format(share.count),
-          color: colors[index] ?? 'var(--chart-single)',
+          color:
+            groupField === RISK_GROUP_FIELD
+              ? (riskRatingColor(riskMatrix, group) ?? 'var(--chart-neutral-1)')
+              : (colors[index] ?? 'var(--chart-single)'),
         }),
       );
       return (
@@ -408,6 +522,7 @@ export function VisualBody({
           onActive={setActive}
           pie={visual.visualType === 'PIE'}
           legend={visual.showLegend !== false}
+          formatTotal={(total) => first.format(total)}
         />
       );
     }
@@ -420,15 +535,17 @@ export function VisualBody({
             text: text(index),
             values: group.values,
             href: first.drill(group.key),
-            hint: projectsHint(group.projects),
+            hint: projectsHint(countOf(group)),
+            color: groupColors?.[index],
           }))}
           series={series.map((one, index) => ({
             key: one.key,
             text: one.text,
-            color: SERIES_COLORS[index] ?? 'var(--chart-single)',
+            color: seriesColor(index),
           }))}
           missing={t('dashboards.insights.notAvailable')}
           format={(value, index) => (series[index] ?? first).format(value)}
+          figures={legend === null || series.length <= MAX_WRITTEN_SERIES}
         />
       );
     case 'HEATMAP': {
@@ -452,7 +569,7 @@ export function VisualBody({
         return (
           <div className="visual__risk-matrix">
             <RiskMatrixVisual
-              matrix={riskMatrix}
+              matrix={riskMatrixKept(riskMatrix, visual, cells.rows)}
               caption={visualName(visual, language)}
               countAt={(probability, impact) =>
                 (byProbability
@@ -460,6 +577,7 @@ export function VisualBody({
                   : cells.cell(String(impact), String(probability))
                 )?.values[0] ?? 0
               }
+              countText={isAutomatic(formatAt(visual, 0)) ? undefined : first.format}
               probabilityName={(level) =>
                 heatmapLabel(visual, byProbability ? 'rows' : 'columns', String(level))
               }
@@ -485,7 +603,7 @@ export function VisualBody({
             fieldGroupText(columnsField, null, group, t, language, riskMatrix)
           }
           format={first.format}
-          cellHint={(group) => projectsHint(group.projects)}
+          cellHint={(group) => projectsHint(countOf(group))}
         />
       );
     }
@@ -518,10 +636,31 @@ export function VisualBody({
             point.group.key !== null,
         )
         .sort((a, b) => a.group.key.localeCompare(b.group.key));
+      // A value on the secondary y-axis (8 Dec 2026) is drawn against its own scale, from its own figures; the rest against the primary one.
+      const secondary = series.map(
+        (_, index) => legend === null && fieldValues[index]?.secondary === true,
+      );
+      const figuresOn = (onSecondary: boolean) =>
+        points.flatMap((point) =>
+          point.group.values.filter(
+            (value, index): value is number =>
+              value !== null && (secondary[index] ?? false) === onSecondary,
+          ),
+        );
+      const seriesOn = (onSecondary: boolean) =>
+        series.filter((_, index) => (secondary[index] ?? false) === onSecondary);
       return (
         <>
           <LineChart
-            {...axisProps(figuresOf(points.map((point) => point.group)))}
+            {...axisProps(figuresOn(false), seriesOn(false))}
+            secondary={
+              secondary.includes(true)
+                ? {
+                    ...valueAxis(figuresOn(true), seriesOn(true), { min: null, max: null }),
+                    of: secondary,
+                  }
+                : undefined
+            }
             title={visualName(visual, language)}
             points={points.map((point) => ({
               key: point.group.key,
@@ -531,7 +670,7 @@ export function VisualBody({
             series={series.map((one, index) => ({
               key: one.key,
               text: one.text,
-              color: SERIES_COLORS[index] ?? 'var(--chart-single)',
+              color: seriesColor(index),
             }))}
             format={(value, index) => (series[index] ?? first).format(value)}
           />
@@ -565,7 +704,7 @@ export function VisualBody({
 
 /** What a field value's figures are: a count, a share in %, a date, or the field's own type. */
 function fieldUnit(aggregation: FieldAggregation, type: FieldType): string {
-  if (aggregation === 'COUNT' || aggregation === 'COUNT_TRUE') {
+  if (isCounted(aggregation)) {
     return 'COUNT';
   }
   if (aggregation === 'SHARE_TRUE') {
@@ -626,23 +765,28 @@ function ValuesTable({
 function FieldCoverage({
   count,
   of,
-  risks = false,
+  records = null,
   shown = true,
 }: {
   count: number;
   of: number;
-  /** Whether the visual counts risks: then of its risks. */
-  risks?: boolean;
-  /** False for the number of risks, which every risk has. */
+  /** The record source the visual counts: then of its records (risks, requests). */
+  records?: RecordsSource | null;
+  /** False for the number of records, which every record has. */
   shown?: boolean;
 }): ReactElement | null {
   const { t } = useI18n();
   return shown ? (
     <span className="insights__coverage">
-      {t(risks ? 'dashboards.designer.riskFieldCoverage' : 'dashboards.designer.fieldCoverage', {
-        count,
-        total: of,
-      })}
+      {t(
+        records === null
+          ? 'dashboards.designer.fieldCoverage'
+          : recordWords('recordFieldCoverage', records),
+        {
+          count,
+          total: of,
+        },
+      )}
     </span>
   ) : null;
 }

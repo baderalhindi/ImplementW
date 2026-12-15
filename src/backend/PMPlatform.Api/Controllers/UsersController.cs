@@ -55,7 +55,8 @@ public sealed class UsersController(IUserAdministrationService users, IUserPermi
     [RequirePermission(PermissionCatalogue.DataImport)]
     [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/octet-stream")]
     [EndpointName("IdentityAccess_DownloadUserImportTemplate")]
-    public Task<IActionResult> DownloadImportTemplate(CancellationToken cancellationToken) => ImportTemplateAsync(imports, ImportRegister, cancellationToken);
+    public Task<IActionResult> DownloadImportTemplate([FromQuery] string? language, CancellationToken cancellationToken) =>
+        ImportTemplateAsync(imports, ImportRegister, language, cancellationToken);
 
     /// <summary>TASK-102: validates the workbook in part <c>file</c>, or with <c>commit=true</c> imports it, all rows or none.</summary>
     [HttpPost("imports")]
@@ -170,7 +171,7 @@ public sealed class UsersController(IUserAdministrationService users, IUserPermi
         return error is null || error.Kind == AdministrationErrorKind.NotFound ? NoContent() : Failure(error);
     }
 
-    /// <summary>Client review, item 7: records, replaces or removes (null) the user's National ID or Iqama number. The response shows it masked.</summary>
+    /// <summary>Client review, item 7: records or replaces the user's National ID or Iqama number; it cannot be removed. The response shows it masked.</summary>
     [HttpPut("{userId:guid}/national-id")]
     [RequirePermission(PermissionCatalogue.UserManage)]
     [SensitiveWrite]

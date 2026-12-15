@@ -97,15 +97,7 @@ export function SavedViewsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title={title}
-        description={t('reports.savedViews.description')}
-        actions={
-          <Link className="button" to="/reports/explorer">
-            {t('reports.nav.explorer')}
-          </Link>
-        }
-      />
+      <PageHeader title={title} description={t('reports.savedViews.description')} />
       <PageNotice notice={notice} />
       {loading && data === undefined ? (
         <LoadingState />
@@ -123,7 +115,7 @@ export function SavedViewsPage(): ReactElement {
               actions: chosenOwn.length > 0 && (
                 <button
                   type="button"
-                  className="button button--danger"
+                  className="button button--destructive"
                   onClick={() => {
                     setDeleting(chosenOwn);
                   }}
@@ -212,7 +204,7 @@ export function SavedViewsPage(): ReactElement {
                       {isOwn && (
                         <button
                           type="button"
-                          className="button button--danger"
+                          className="button button--destructive"
                           onClick={() => {
                             setDeleting([view]);
                           }}

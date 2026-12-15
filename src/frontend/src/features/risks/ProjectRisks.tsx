@@ -6,6 +6,7 @@ import { ImportAction } from '@/features/data-import/ImportAction.tsx';
 import { usePermissions } from '@/features/identity-access/permissions/permissions.ts';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { type ProjectDetail } from '@/features/projects/api/types.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { useCreateParam } from '@/shared/navigation/useCreateParam.ts';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States.tsx';
@@ -30,14 +31,14 @@ export function ProjectRisks({
   project: ProjectDetail;
   user: SessionUser;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const navigate = useNavigate();
   const permissions = usePermissions();
   const risks = useProjectRisks(project.id);
   const rowActions = useRowActions<RiskEntry>({
     permission: 'RISK_MANAGE',
     changeable: ({ project: owner }) => owner.status !== 'CLOSED',
-    name: ({ risk }) => risk.title.text,
+    name: ({ risk }) => titleIn(risk, language),
     editTo: ({ risk, project: owner }) => `/projects/${owner.id}/risks/${risk.id}?edit=1`,
     remove: ({ risk }) => risksApi.remove(risk.id),
     onDeleted: risks.reload,

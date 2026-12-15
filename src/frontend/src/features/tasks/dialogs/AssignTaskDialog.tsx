@@ -3,6 +3,7 @@ import { type ReactElement, type SyntheticEvent, useCallback, useRef, useState }
 import { useSaveAction } from '@/features/identity-access/forms.ts';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type ApiResponse } from '@/shared/api/httpClient.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useFieldErrors } from '@/shared/forms/useFieldErrors.ts';
@@ -67,7 +68,7 @@ function AssignForm({
   onDone,
   onStale,
 }: AssignTaskDialogProps & { task: ApiResponse<ProjectTaskDetail> }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const formRef = useRef<HTMLFormElement>(null);
   const save = useSaveAction(taskProblemMessage);
   const [owner, setOwner] = useState(() => assigneeValue(task.assigneeUserId));
@@ -94,7 +95,7 @@ function AssignForm({
   return (
     <form ref={formRef} className="form" noValidate onSubmit={(event) => void submit(event)}>
       <p className="form__note" dir="auto">
-        {t('tasks.assign.intro', { task: task.title.text })}
+        {t('tasks.assign.intro', { task: titleIn(task, language) })}
       </p>
       <FormAlert message={fields.summary ?? save.formError} />
       <AssigneeField

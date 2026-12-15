@@ -14,10 +14,14 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 import { hoverTip } from '@/shared/ui/hoverTip.ts';
 
 import { type ChartBucket } from '../charts.ts';
+import { useLegendSide } from '../design/legendPosition.ts';
 
 import { DonutChart } from './Charts.tsx';
 import { donutGroupOf, DonutSizesContext } from './donutSizeContext.ts';
 import { useDonutLayout } from './donutSize.ts';
+
+/** The characters a legend's row is wider than its words and figure: its colour key, its gaps and its larger text. */
+const HEADING_ROOM_CHARS = 6;
 
 /** The least ring whose centre still writes the word under its total; a smaller one shows the total alone. */
 const LABELLED_RING_PX = 160;
@@ -38,6 +42,7 @@ export function DonutWithLegend({
   onActive,
   pie = false,
   legend = true,
+  formatTotal,
 }: {
   buckets: ChartBucket[];
   /** The table's name for a screen reader: the chart's title. */
@@ -51,20 +56,24 @@ export function DonutWithLegend({
   pie?: boolean;
   /** Whether the legend is drawn (a designed visual's "Show the legend"); without it, the ring alone in a visual, its values named on hover. */
   legend?: boolean;
+  /** How the centre writes the total: as the legend's figures are (DonutChart). */
+  formatTotal?: ((total: number) => string) | undefined;
 }): ReactElement {
   const { t } = useI18n();
   const lift = (key: string) => (active === null ? '' : active === key ? 'is-active' : 'is-dimmed');
   // The ring grows with the room it is given (a visual made larger), its legend beside it or under it, whichever draws it larger (1 Dec 2026).
   // Only in a designed visual, which gives the donut its room; elsewhere a donut keeps its usual size.
   const box = useRef<HTMLDivElement>(null);
-  const layout = useDonutLayout(box, legend);
-  // Donuts in visuals of one width on a page draw one ring, the least their rooms give (DonutSizesProvider, 2 Dec 2026).
+  // Where the visual puts its legend (its legend position, 9 Dec 2026); null is Auto.
+  const layout = useDonutLayout(box, legend, useLegendSide());
+  // Donuts in visuals of one size on a page draw one ring, the least their rooms give (DonutSizesProvider, 2 Dec 2026).
   const sizes = useContext(DonutSizesContext);
   const id = useId();
   const [group, setGroup] = useState<string | null>(null);
+  // Read again on every drawing: a visual resized moves to its new size's group at once, and no longer draws the old group's rings.
   useLayoutEffect(() => {
     setGroup(donutGroupOf(box.current));
-  }, []);
+  });
   const own = layout?.size ?? null;
   const report = sizes?.report;
   useEffect(() => {
@@ -79,6 +88,15 @@ export function DonutWithLegend({
   const shared = group === null ? undefined : sizes?.least(group);
   const size = own === null ? null : Math.min(own, shared ?? own);
   const ringOnly = layout?.place === 'ring';
+  const valueHeading = t('dashboards.distribution.value');
+  // The counts' heading reaches over the values' column: where the two would meet, only the counts' is written (15 Dec 2026).
+  const headingsMeet =
+    valueHeading.length + countHeading.length >
+    Math.max(0, ...buckets.map((bucket) => bucket.text.length)) +
+      Math.max(0, ...buckets.map((bucket) => String(bucket.value ?? bucket.count).length)) +
+      HEADING_ROOM_CHARS;
+  // Over or under the ring, the legend is one wrapped line of values, as Power BI draws a top or bottom legend; beside it, a table.
+  const flow = layout?.place === 'top' || layout?.place === 'bottom';
   return (
     <div
       ref={box}
@@ -88,7 +106,18 @@ export function DonutWithLegend({
           : 'distribution distribution--donut'
       }
       data-layout={layout?.place}
-      style={size === null ? undefined : ({ '--donut-size': `${String(size)}px` } as CSSProperties)}
+      data-overflow={layout?.overflows === true ? '' : undefined}
+      style={
+        size === null
+          ? undefined
+          : ({
+              '--donut-size': `${String(size)}px`,
+              // Drawn smaller as a whole when the ring and its whole legend do not fit the room at full size (donutLayout).
+              ...(layout !== null && layout.scale < 1
+                ? { '--donut-zoom': String(layout.scale) }
+                : {}),
+            } as CSSProperties)
+      }
     >
       <DonutChart
         buckets={buckets}
@@ -96,19 +125,35 @@ export function DonutWithLegend({
         onActive={onActive}
         totalLabel={totalLabel}
         pie={pie}
+        formatTotal={formatTotal}
       />
-      <table className="widget__distribution distribution__donut">
+      <table
+        className={
+          flow
+            ? 'widget__distribution distribution__donut is-flow'
+            : 'widget__distribution distribution__donut'
+        }
+        role="table"
+      >
         <caption className="visually-hidden">{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t('dashboards.distribution.value')}</th>
-            <th scope="col">{countHeading}</th>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">
+              <span className={headingsMeet ? 'distribution__heading--unseen' : undefined}>
+                {valueHeading}
+              </span>
+            </th>
+            <th scope="col" role="columnheader">
+              {/* Out of the column's width, so the counts sit close to their values (11 Dec 2026). */}
+              <span className="distribution__count-heading">{countHeading}</span>
+            </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {buckets.map((bucket) => (
             <tr
               key={bucket.key}
+              role="row"
               data-bucket={bucket.key}
               className={lift(bucket.key)}
               style={{ '--chart-color': bucket.color } as CSSProperties}
@@ -119,7 +164,7 @@ export function DonutWithLegend({
                 onActive(null);
               }}
             >
-              <th scope="row">
+              <th scope="row" role="rowheader">
                 <span className="distribution__key" aria-hidden="true" />
                 {bucket.href === undefined ? (
                   bucket.members === undefined ? (
@@ -141,7 +186,7 @@ export function DonutWithLegend({
                   </Link>
                 )}
               </th>
-              <td>
+              <td role="cell">
                 <span
                   className="widget__count figure"
                   dir={bucket.value === undefined ? 'ltr' : undefined}

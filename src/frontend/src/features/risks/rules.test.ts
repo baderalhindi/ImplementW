@@ -179,6 +179,8 @@ describe('client-side checks mirror the API', () => {
     expect(checkRiskForm(emptyRiskForm(today), today)).toEqual({
       title: 'REQUIRED',
       description: 'REQUIRED',
+      titleEn: null,
+      descriptionEn: null,
       riskCategoryItemId: 'REQUIRED',
       identifiedDate: null,
       nextReviewDate: null,
@@ -186,6 +188,8 @@ describe('client-side checks mirror the API', () => {
     const values = {
       title: 'T',
       description: 'D',
+      titleEn: '',
+      descriptionEn: '',
       riskCategoryItemId: 'c',
       identifiedDate: day(1),
       nextReviewDate: day(0),
@@ -201,6 +205,8 @@ describe('client-side checks mirror the API', () => {
     expect(request).toEqual({
       title: { text: 'Flooding of the works', language: 'en' },
       description: { text: 'Heavy rain floods the excavation and halts work.', language: 'en' },
+      titleEn: null,
+      descriptionEn: null,
       riskCategoryItemId: risk().riskCategoryItemId,
       ownerUserId: null,
       identifiedDate: risk().identifiedDate,

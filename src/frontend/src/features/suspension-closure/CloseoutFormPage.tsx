@@ -36,6 +36,7 @@ import {
   suspensionClosureProblemMessage,
 } from './problems.ts';
 import { useCloseoutRecord } from './useSuspensionClosureData.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 function stageOf(value: string | null | undefined): CloseoutStage | null {
   return CLOSEOUT_STAGES.find((candidate) => candidate === value) ?? null;
@@ -241,7 +242,7 @@ function CloseoutForm({ stage, project, projectId, existing }: CloseoutFormProps
         description={
           project === null
             ? t('suspensionClosure.projectUnreadable')
-            : t('suspensionClosure.forProject', { project: project.title.text })
+            : t('suspensionClosure.forProject', { project: projectTitle(project, language) })
         }
       />
       <p>

@@ -21,7 +21,7 @@ the dashboard that holds visuals; moving the container moves them, sizing it giv
 3. Each child fits inside its container's inner grid (`OUTSIDE_RANGE`) and no two children overlap (`OVERLAP`, as top-level visuals).
 4. Every child obeys every rule a top-level visual obeys (its type's measures/values, axes, widget code…); widget codes and sections stay
    unique across the **whole** design, children included.
-5. At most 60 visuals in the design, children counted; at most 20 children per container.
+5. At most 120 visuals in the design (60 before 9 Dec 2026), children counted; at most 20 children per container.
 6. Top-level visuals (containers included) still never overlap.
 
 ### Storage
@@ -44,8 +44,8 @@ response) returns children nested under their container, each child calculated a
   (or stays) that container's child at that inner cell (clamped to fit; what it lands on inside moves down, `settled` within the container; if it
   cannot fit — wider than the container — it stays outside and the designer says so); anywhere else on the dashboard it becomes (or stays) a
   top-level visual at that cell. A container cannot go inside another (it is placed at the cell as a top-level visual).
-- Moving a container moves its children with it (their inner places are unchanged). Sizing a container never makes it smaller than what its
-  children need (the size stops there).
+- Moving a container moves its children with it (their inner places are unchanged). Sizing a container changes its frame
+  only: its children keep their places and sizes, and the size stops at what they need (15 Dec 2026; from 20 Nov 2026 they had scaled with it).
 - Removing a container asks (a dialog): **Remove the container and its visuals**, or **Keep its visuals on the dashboard** (each child moves to
   the dashboard at the place it had on screen, then `settled`), or Cancel.
 - Settings of a container: titles and size, Remove. Keyboard: the arrow keys on a child's move handle move it within its container; on the

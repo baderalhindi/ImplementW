@@ -25,7 +25,8 @@ namespace PMPlatform.Tests.Integration.Project;
 /// Visuals of risks (the 20 Nov 2026 record sources) over two risks of an approved project — the number of risks, a bar by status and a table of their titles —
 /// preview, save and read back, local.r02 holding RISK_VIEW at ALL; the risk fields are listed; a gauge of risks is refused and saves nothing. A design's
 /// named pages (the 1 Dec 2026 pages) are saved with their visuals, each visual on its page, a child on its container's, and read back in order; a visual on a
-/// page the design does not have is refused; a reset leaves one unnamed page.
+/// page the design does not have is refused; a reset leaves one unnamed page. A bar's row limit (13 Dec 2026, top rows on every grouped visual) is saved,
+/// read back and keeps the group of the lowest figure; a chart's limit with no rank, and a card's limit, are refused.
 /// </summary>
 [Collection(ProjectSuite.Name)]
 public sealed class PortfolioDesignTests(ProjectTestHost host)
@@ -481,37 +482,46 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
     }
 
     [Fact]
-    public async Task ATableSectionsHiddenColumnsAreSavedAndReadBack()
+    public async Task ATableSectionIsSavedAsAColumnTableWithoutItsHiddenColumns()
     {
         using HttpClient client = host.Api.CreateClient();
         string manager = (await client.SignInOrFailAsync(2)).AccessToken;
 
-        object design = DesignOf(
-            Visual("By sector", "SECTION", 0, 0, 12, 8, section: "SECTOR_TABLE", hiddenColumns: ["VALUE", "GAP"]),
-            Visual("By portfolio", "SECTION", 0, 8, 12, 6, section: "PORTFOLIO_TABLE", hiddenColumns: []),
-            Visual("Card", "CARD", 0, 14, 4, 2, measures: ["PROJECTS"]));
-        string?[] expected = ["VALUE,GAP", null, null];
+        // The section with every column shown, then with two hidden: both become column tables, the second without those columns.
+        using HttpResponseMessage full = await client.PostAsync($"{Design}/preview", manager,
+            DesignOf(Visual("By sector", "SECTION", 0, 0, 12, 8, section: "SECTOR_TABLE", hiddenColumns: [])));
+        Assert.Equal(HttpStatusCode.OK, full.StatusCode);
+        string[] all = ColumnsOf(await full.ReadObjectAsync());
+        object design = DesignOf(Visual("By sector", "SECTION", 0, 0, 12, 8, section: "SECTOR_TABLE", hiddenColumns: ["VALUE", "GAP"]));
 
         using HttpResponseMessage preview = await client.PostAsync($"{Design}/preview", manager, design);
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
-        Assert.Equal(expected, HiddenOf(await preview.ReadObjectAsync()));
+        AssertConverted(await preview.ReadObjectAsync(), all);
 
         using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
-        Assert.Equal(expected, HiddenOf(await saved.ReadObjectAsync()));
+        AssertConverted(await saved.ReadObjectAsync(), all);
 
         using HttpResponseMessage read = await client.GetAsync(Design, manager);
         Assert.Equal(HttpStatusCode.OK, read.StatusCode);
-        Assert.Equal(expected, HiddenOf(await read.ReadObjectAsync()));
-        // An empty list is stored as null: the section shows every column.
-        Assert.Equal(["1:{VALUE,GAP}", "2:", "3:"], await host.Database.QueryAsync(
-            "SELECT sort_order || ':' || COALESCE(hidden_columns::text, '') FROM project.portfolio_visual ORDER BY sort_order"));
+        AssertConverted(await read.ReadObjectAsync(), all);
+        Assert.Equal(["1:TABLE:"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || visual_type || ':' || COALESCE(hidden_columns::text, '') FROM project.portfolio_visual ORDER BY sort_order"));
 
         using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
 
-        static string?[] HiddenOf(JsonObject view) =>
-            [.. view["visuals"]!.AsArray().Select(v => v!["hiddenColumns"] is JsonArray codes ? string.Join(',', codes.Select(c => c!.GetValue<string>())) : null)];
+        static string[] ColumnsOf(JsonObject view) =>
+            [.. view["visuals"]![0]!["columns"]!.AsArray().Select(c => c!["key"]!.GetValue<string>())];
+
+        static void AssertConverted(JsonObject view, string[] all)
+        {
+            JsonNode visual = view["visuals"]![0]!;
+            Assert.Equal(("TABLE", null), (visual["visualType"]!.GetValue<string>(), visual["hiddenColumns"] as JsonArray));
+            string[] shown = ColumnsOf(view);
+            Assert.Subset(all.ToHashSet(StringComparer.Ordinal), shown.ToHashSet(StringComparer.Ordinal));
+            Assert.True(shown.Length < all.Length);
+        }
     }
 
     [Fact]
@@ -839,6 +849,126 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
     }
 
+    /// <summary>
+    /// A chart's row limit (13 Dec 2026): a bar by status ranked by its projects, the lowest first, keeps that one group; it is stored in
+    /// <c>data_fields</c> though the bar names no data field, and read back with its rank and order. A chart's limit with no rank (only a table has an
+    /// order of its own), and a card's limit, are refused and save nothing.
+    /// </summary>
+    [Fact]
+    public async Task AChartsRowLimitIsSavedAndReadBackWithTheGroupsItKeeps()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInAsync()).Approver;
+        object design = DesignOf(
+            Visual("Every status", "BAR", 0, 0, 6, 5, measures: ["PROJECTS"], groupBy: "STATUS"),
+            Visual("Fewest projects", "BAR", 6, 0, 6, 5, measures: ["PROJECTS"], groupBy: "STATUS", rowLimit: 1, rankColumn: 0, rankOrder: "LOWEST"));
+
+        using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using (HttpResponseMessage read = await client.GetAsync(Design, manager))
+        {
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            JsonArray visuals = (await read.ReadObjectAsync())["visuals"]!.AsArray();
+            Assert.Null(visuals[0]!["rowLimit"]);
+            Assert.Equal((1, 0, "LOWEST"), (Int(visuals[1]!, "rowLimit"), Int(visuals[1]!, "rankColumn"), visuals[1]!["rankOrder"]!.GetValue<string>()));
+
+            // Of every status's group, the one of the fewest projects (the first of them, where two have as few) is the group kept.
+            IEnumerable<string?> fewest = visuals[0]!["groups"]!.AsArray()
+                .OrderBy(g => g!["values"]![0]!.GetValue<decimal>())
+                .Take(1)
+                .Select(g => g!["key"]?.GetValue<string>());
+            Assert.Equal(fewest, visuals[1]!["groups"]!.AsArray().Select(g => g!["key"]?.GetValue<string>()));
+        }
+
+        Assert.Equal(["1::", "2:1:0:LOWEST"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || coalesce(data_fields->>'rowLimit' || ':' || (data_fields->>'rankColumn') || ':' || (data_fields->>'rankOrder'), ':') "
+            + "FROM project.portfolio_visual ORDER BY sort_order"));
+
+        (object Design, string Field, string Code)[] refused =
+        [
+            (DesignOf(Visual("Unranked", "BAR", 0, 0, 6, 5, measures: ["PROJECTS"], groupBy: "STATUS", rowLimit: 5)), "visuals[0].rankColumn", "REQUIRED"),
+            (DesignOf(Visual("Card", "CARD", 0, 0, 3, 2, measures: ["PROJECTS"], rowLimit: 5, rankColumn: 0)), "visuals[0].rowLimit", "NOT_ALLOWED"),
+        ];
+        foreach ((object broken, string field, string code) in refused)
+        {
+            using HttpResponseMessage preview = await client.PostAsync($"{Design}/preview", manager, broken);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, preview.StatusCode);
+            JsonNode error = (await preview.ReadObjectAsync())["errors"]![0]!;
+            Assert.Equal((field, code), (error["field"]!.GetValue<string>(), error["code"]!.GetValue<string>()));
+        }
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
+    /// <summary>
+    /// A figure's format (13 Dec 2026): a card's value written as an amount in millions with two decimal places, and a table's share as a percentage with
+    /// two, are stored in <c>data_fields</c> and read back, the figure itself the same number with or without one. A format for a figure the visual does
+    /// not draw is dropped, not refused; three decimal places, decimal places on a whole number, and a format that names no figure are refused and save nothing.
+    /// </summary>
+    [Fact]
+    public async Task AFiguresFormatIsSavedAndReadBackWithTheSameFigures()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        string manager = (await client.SignInAsync()).Approver;
+        object valueFigure = new { kind = "MEASURE", key = "VALUE_SAR", aggregation = (string?)null };
+        object value = new { figure = valueFigure, style = "CURRENCY", decimals = 2, units = "MILLIONS" };
+        object stale = new { figure = new { kind = "MEASURE", key = "AVERAGE_PLANNED", aggregation = (string?)null }, decimals = 1 };
+        object share = new { figure = new { kind = "MEASURE", key = "PROJECT_SHARE", aggregation = (string?)null }, style = "PERCENT", decimals = 2 };
+        object[] columns =
+        [
+            new { kind = "DIMENSION", key = "STATUS", aggregation = "NONE" },
+            new { kind = "MEASURE", key = "PROJECT_SHARE", aggregation = (string?)null },
+        ];
+        object design = DesignOf(
+            Visual("Value", "CARD", 0, 0, 3, 2, measures: ["VALUE_SAR"]),
+            Visual("Value in millions", "CARD", 3, 0, 3, 2, measures: ["VALUE_SAR"], formats: [value, stale]),
+            Visual("Share by status", "TABLE", 0, 2, 12, 5, columns: columns, formats: [share]));
+
+        using HttpResponseMessage saved = await client.PutAsync(Design, manager, design, ifMatch: null);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using (HttpResponseMessage read = await client.GetAsync(Design, manager))
+        {
+            Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+            JsonArray visuals = (await read.ReadObjectAsync())["visuals"]!.AsArray();
+            Assert.Null(visuals[0]!["formats"]);
+            JsonNode kept = Assert.Single(visuals[1]!["formats"]!.AsArray())!;
+            Assert.Equal(
+                ("MEASURE", "VALUE_SAR", "CURRENCY", 2, "MILLIONS"),
+                (kept["figure"]!["kind"]!.GetValue<string>(), kept["figure"]!["key"]!.GetValue<string>(), kept["style"]!.GetValue<string>(), Int(kept, "decimals"),
+                    kept["units"]!.GetValue<string>()));
+            // The same figure, formatted or not: the API calculates nothing differently for a format.
+            Assert.Equal(visuals[0]!["groups"]!.ToJsonString(), visuals[1]!["groups"]!.ToJsonString());
+            JsonNode percent = Assert.Single(visuals[2]!["formats"]!.AsArray())!;
+            Assert.Equal(("PROJECT_SHARE", "PERCENT", 2), (percent["figure"]!["key"]!.GetValue<string>(), percent["style"]!.GetValue<string>(), Int(percent, "decimals")));
+            Assert.Null(percent["units"]);
+        }
+
+        Assert.Equal(["1:0:", "2:1:CURRENCY", "3:1:PERCENT"], await host.Database.QueryAsync(
+            "SELECT sort_order || ':' || coalesce(jsonb_array_length(data_fields->'formats'), 0) || ':' || coalesce(data_fields->'formats'->0->>'style', '') "
+            + "FROM project.portfolio_visual ORDER BY sort_order"));
+
+        (object Design, HttpStatusCode Status, string Field, string Code)[] refused =
+        [
+            (DesignOf(Visual("Three places", "CARD", 0, 0, 3, 2, measures: ["VALUE_SAR"], formats: [new { figure = valueFigure, decimals = 3 }])),
+                HttpStatusCode.UnprocessableEntity, "visuals[0].formats[0].decimals", "OUTSIDE_RANGE"),
+            (DesignOf(Visual("Whole", "CARD", 0, 0, 3, 2, measures: ["VALUE_SAR"], formats: [new { figure = valueFigure, style = "WHOLE_NUMBER", decimals = 0 }])),
+                HttpStatusCode.UnprocessableEntity, "visuals[0].formats[0].decimals", "NOT_ALLOWED"),
+            (DesignOf(Visual("No figure", "CARD", 0, 0, 3, 2, measures: ["VALUE_SAR"], formats: [new { style = "PERCENT" }])),
+                HttpStatusCode.BadRequest, "visuals[0].formats[0]", "REQUIRED"),
+        ];
+        foreach ((object broken, HttpStatusCode status, string field, string code) in refused)
+        {
+            using HttpResponseMessage preview = await client.PostAsync($"{Design}/preview", manager, broken);
+            Assert.Equal(status, preview.StatusCode);
+            JsonNode error = (await preview.ReadObjectAsync())["errors"]![0]!;
+            Assert.Equal((field, code), (error["field"]!.GetValue<string>(), error["code"]!.GetValue<string>()));
+        }
+
+        using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
+        Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
+    }
+
     [Fact]
     public async Task TwoMapsWithDifferentFiltersAreSavedAndReadBackWithTheirGroups()
     {
@@ -951,6 +1081,19 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
             Assert.Contains("CLOSED", Field(fields, "RISK.STATUS")["values"]!.AsArray().Select(v => v!.GetValue<string>()));
         }
 
+        // The sources whose codes have an underscore are read too (12 Dec 2026: the enum binding refused them); an unknown one is a 400.
+        foreach ((string source, string dateField) in new[] { ("UPDATE_REQUESTS", "UPDATE_REQUEST.ISSUED_DATE"), ("FOLLOW_UP", "FOLLOW_UP.NEXT_ACTION_DUE_DATE") })
+        {
+            using HttpResponseMessage sourceResponse = await client.GetAsync($"{Design}/fields?source={source}", manager);
+            Assert.Equal(HttpStatusCode.OK, sourceResponse.StatusCode);
+            Assert.Equal("DATE", Field((await sourceResponse.ReadObjectAsync())["fields"]!.AsArray(), dateField)["type"]!.GetValue<string>());
+        }
+
+        using (HttpResponseMessage unknown = await client.GetAsync($"{Design}/fields?source=UpdateRequests", manager))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+        }
+
         object[] count = [new { field = "RISK.RISK", aggregation = "COUNT" }];
         object design = DesignOf(
             Visual("Number of risks", "CARD", 0, 0, 3, 2, values: count, source: "RISKS"),
@@ -979,8 +1122,8 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
         using HttpResponseMessage reset = await client.PostAsync($"{Design}/reset", manager);
         Assert.Equal(HttpStatusCode.NoContent, reset.StatusCode);
 
-        object gauge = DesignOf(Visual("Risk gauge", "GAUGE", 0, 0, 4, 3, values: count, source: "RISKS"));
-        using HttpResponseMessage refused = await client.PutAsync(Design, manager, gauge, ifMatch: null);
+        object map = DesignOf(Visual("Risk map", "MAP", 0, 0, 4, 3, values: count, source: "RISKS"));
+        using HttpResponseMessage refused = await client.PutAsync(Design, manager, map, ifMatch: null);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
         JsonObject body = await refused.ReadObjectAsync();
         Assert.Equal(("PROJECT_PORTFOLIO_DESIGN_INVALID", "visuals[0].source", "NOT_ALLOWED"), (body["code"]!.GetValue<string>(),
@@ -1044,7 +1187,8 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
     private static object Visual(
         string title, string type, decimal column, decimal row, decimal width, decimal height, string[]? measures = null, string groupBy = "NONE", object[]? values = null,
         object? axes = null, string? section = null, string? widgetCode = null, object[]? children = null, string[]? hiddenColumns = null, object[]? columns = null,
-        object? text = null, object[]? filters = null, object? map = null, string? groupField = null, string? source = null, bool? showLegend = null) =>
+        object? text = null, object[]? filters = null, object? map = null, string? groupField = null, string? source = null, bool? showLegend = null,
+        int? rowLimit = null, int? rankColumn = null, string? rankOrder = null, object[]? formats = null) =>
         new
         {
             title = new { ar = $"عنوان {title}", en = title },
@@ -1068,5 +1212,9 @@ public sealed class PortfolioDesignTests(ProjectTestHost host)
             groupField,
             source,
             showLegend,
+            rowLimit,
+            rankColumn,
+            rankOrder,
+            formats,
         };
 }

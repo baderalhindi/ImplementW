@@ -12,4 +12,5 @@ public sealed record UserSummary(
     UserStatus Status,
     Guid? DepartmentId,
     Guid? ExternalEntityId,
-    AccountSource AccountSource = AccountSource.Directory);
+    AccountSource AccountSource = AccountSource.Directory,
+    string? DisplayNameEn = null);

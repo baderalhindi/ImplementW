@@ -30,12 +30,13 @@ public sealed class ProjectImportValueRequestsController(IProjectImportValueRequ
     public async Task<IActionResult> Ask(ProjectImportValueRequestRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.Validate(out ProjectImportDimension? dimension) is { Count: > 0 } errors)
+        if (request.Validate(out ProjectImportDimension? dimension, out ProjectImportRequestedPerson? person) is { Count: > 0 } errors)
         {
             return ValidationFailed(errors);
         }
 
-        AdministrationResult<ProjectImportValueRequestDetail> result = await requests.RequestAsync(CallerId, dimension!.Value, request.SourceText!, cancellationToken);
+        AdministrationResult<ProjectImportValueRequestDetail> result = await requests.RequestAsync(
+            CallerId, dimension!.Value, request.SourceText!, person, request.DepartmentIds ?? [], cancellationToken);
         return result.Succeeded ? Created($"/{Collection}/{result.Value.Id}", result.Value) : Failure(result.Error);
     }
 

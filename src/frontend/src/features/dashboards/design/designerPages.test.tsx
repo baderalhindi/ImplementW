@@ -167,6 +167,33 @@ describe('the designer’s pages', () => {
     expect(await screen.findByRole('region', { name: 'Registered' })).toBeTruthy();
   });
 
+  // 12 Dec 2026, "add Ctrl C and Ctrl V to copy and paste visuals": a visual copied on one page pastes on another, and is saved there.
+  test('a visual copied with Ctrl+C on one page is pasted with Ctrl+V on another', async () => {
+    const mock = await openDesigner(TWO_PAGES);
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: (name) =>
+          plain(name) === plain(en('dashboards.designer.moveHandle', { title: 'Registered' })),
+      }),
+    );
+    await user.keyboard('{Control>}c{/Control}');
+    await user.click(screen.getByRole('tab', { name: 'Risks' }));
+    await screen.findByRole('region', { name: 'Open risks' });
+    await user.keyboard('{Control>}v{/Control}');
+    expect(screen.getByRole('region', { name: 'Registered' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: en('dashboards.designer.save') }));
+    await waitFor(() => {
+      expect(
+        lastSaved(mock)
+          .visuals.filter((visual: Visual) => visual.title.en === 'Registered')
+          .map((visual: Visual) => visual.page),
+      ).toEqual([1, 2]);
+    });
+  });
+
   test('a page added and renamed (double-click) in Arabic and English, a visual added to it; the save sends the pages and each visual’s page', async () => {
     const mock = await openDesigner(ONE_PAGE);
     const user = userEvent.setup();

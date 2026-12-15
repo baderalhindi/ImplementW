@@ -56,6 +56,9 @@ public sealed record ProjectDetail(
     /// <summary>The Project Manager the registration form names (review round 7, item 2); the submission proposes them.</summary>
     public Guid? ProposedProjectManagerUserId { get; init; }
 
+    /// <summary>The English description beside <see cref="Description"/> (4 Dec 2026); an English screen shows it, else the description.</summary>
+    public string? DescriptionEn { get; init; }
+
     /// <summary>
     /// The fields withheld from the caller (ADR-010, R-20): null here, omitted by the API. The registration budget is a SAR amount, so a caller
     /// without FINANCIAL_VIEW_SENSITIVE on the project gets it withheld, as the financial screens and dashboards withhold theirs (D-4).

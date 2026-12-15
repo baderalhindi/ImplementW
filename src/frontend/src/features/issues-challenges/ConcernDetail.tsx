@@ -11,6 +11,7 @@ import { ConfirmCommandDialog } from '@/features/risks/dialogs/ConfirmCommandDia
 import { isForbidden } from '@/features/risks/problems.ts';
 import { useRiskMatrix } from '@/features/risks/useRiskData.ts';
 import { todayUtc } from '@/features/tasks/taskRules.ts';
+import { textIn, titleIn } from '@/features/projects/projectText.ts';
 import { type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
 import { TableContainer } from '@/shared/ui/Layout.tsx';
 import { type Notice, PageNotice } from '@/shared/ui/PageNotice.tsx';
@@ -54,7 +55,7 @@ interface ConcernDetailProps {
  * concern's state and the person allow are offered (access.ts: navigation, not protection).
  */
 export function ConcernDetail({ project, user, concernId }: ConcernDetailProps): ReactElement {
-  const { t, formatDateTime } = useI18n();
+  const { t, language, formatDateTime } = useI18n();
   const location = useLocation();
   const record = useConcernRecord(concernId);
   const matrixState = useRiskMatrix();
@@ -200,7 +201,7 @@ export function ConcernDetail({ project, user, concernId }: ConcernDetailProps):
     <div className="progress risk-detail">
       {back}
       <PageNotice notice={notice} />
-      <h2 dir="auto">{concern.title.text}</h2>
+      <h2 dir="auto">{titleIn(concern, language)}</h2>
       {commands.length > 0 && (
         <div
           className="risk-detail__commands"
@@ -304,7 +305,7 @@ export function ConcernDetail({ project, user, concernId }: ConcernDetailProps):
       <section className="section" aria-labelledby="concern-description">
         <h3 id="concern-description">{t('issuesChallenges.fields.description')}</h3>
         <p dir="auto" className="risk-detail__text">
-          {concern.description.text}
+          {textIn(language, concern.description, concern.descriptionEn)}
         </p>
       </section>
 

@@ -38,7 +38,11 @@ public sealed record ScheduleActivityDetail(
     DateTimeOffset CreatedAt,
     Guid CreatedBy,
     DateTimeOffset UpdatedAt,
-    Guid UpdatedBy);
+    Guid UpdatedBy)
+{
+    /// <summary>The English name (4 Dec 2026); a screen in English shows it, else the name.</summary>
+    public string? NameEn { get; init; }
+}
 
 public sealed record ScheduleDependencyDetail(
     Guid Id, Guid ProjectId, Guid PredecessorActivityId, Guid SuccessorActivityId, ScheduleDependencyType DependencyType, int LagDays,
@@ -94,7 +98,11 @@ public sealed record ProjectMilestoneDetail(
     DateTimeOffset CreatedAt,
     Guid CreatedBy,
     DateTimeOffset UpdatedAt,
-    Guid UpdatedBy);
+    Guid UpdatedBy)
+{
+    /// <summary>The English title (4 Dec 2026); a screen in English shows it, else the title.</summary>
+    public string? TitleEn { get; init; }
+}
 
 /// <summary>A milestone's date as its baseline froze it.</summary>
 public sealed record BaselineMilestoneDetail(Guid ProjectMilestoneId, DateOnly PlannedDate);

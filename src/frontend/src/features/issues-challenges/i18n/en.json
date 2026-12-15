@@ -103,7 +103,9 @@
     "targetResolutionDate": "Target resolution date",
     "resolution": "Resolution",
     "reason": "Reason for escalation",
-    "direction": "Management direction"
+    "direction": "Management direction",
+    "titleEn": "English title",
+    "descriptionEn": "English description"
   },
   "actions": {
     "createIssue": "Raise issue",
@@ -134,7 +136,8 @@
     "targetHint": "Optional. Today or later.",
     "severityOnCreate": "Severity is not entered: the platform computes it from the impact assessment.",
     "severityReadOnly": "Computed by the platform from the impact assessment; it cannot be edited. It changes only when the impact is reassessed.",
-    "cataloguesUnreadable": "The categories and priorities cannot be read with your access, so nothing can be raised here."
+    "cataloguesUnreadable": "The categories and priorities cannot be read with your access, so nothing can be raised here.",
+    "englishHint": "Optional. Screens in English show it; without it they show the title above."
   },
   "detail": {
     "commands": "Commands",

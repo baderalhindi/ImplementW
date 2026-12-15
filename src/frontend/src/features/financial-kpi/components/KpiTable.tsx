@@ -19,6 +19,7 @@ import { type KpiEntry, type KpiLookups } from '../useKpiData.ts';
 
 import { AssignmentStatusBadge, MeasurementStatusBadge, RagBadge } from './Badges.tsx';
 import { AbsentFlag, KpiFigure } from './Figures.tsx';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 export interface KpiRow {
   entry: KpiEntry;
@@ -52,7 +53,7 @@ export function KpiTable({
   /** The Edit and Delete the rows carry, for Delete on the chosen rows. */
   rowActions?: RowActionsColumn<KpiEntry> | undefined;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const selection = useRowSelection();
   const showProject = rows.some((row) => row.project !== undefined);
   return (
@@ -116,7 +117,7 @@ export function KpiTable({
               {project !== undefined && (
                 <td>
                   <Link to={`/projects/${project.id}/kpis`} dir="auto">
-                    {project.title.text}
+                    {projectTitle(project, language)}
                   </Link>
                 </td>
               )}

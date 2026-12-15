@@ -28,7 +28,8 @@ public sealed class KpiMeasurementsController(IKpiMeasurementService measurement
     [RequirePermission(PermissionCatalogue.KpiRecord)]
     [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/octet-stream")]
     [EndpointName("FinancialKpi_DownloadKpiMeasurementImportTemplate")]
-    public Task<IActionResult> DownloadImportTemplate(CancellationToken cancellationToken) => ImportTemplateAsync(imports, ImportRegisterCodes.KpiMeasurement, cancellationToken);
+    public Task<IActionResult> DownloadImportTemplate([FromQuery] string? language, CancellationToken cancellationToken) =>
+        ImportTemplateAsync(imports, ImportRegisterCodes.KpiMeasurement, language, cancellationToken);
 
     /// <summary>Validates the workbook in part <c>file</c>, or with <c>commit=true</c> imports it, all rows or none. Each row is decided on its own project, as the form's would be.</summary>
     [HttpPost("imports")]

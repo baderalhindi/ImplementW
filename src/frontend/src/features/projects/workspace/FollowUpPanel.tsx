@@ -9,11 +9,11 @@ import { isInternal } from '../access.ts';
 import { followUpApi } from '../api/followUpApi.ts';
 import { type ProjectDetail } from '../api/types.ts';
 import { Detail } from '../components/Detail.tsx';
-import { ImportedLabel } from '../components/FollowUpBadges.tsx';
 import { FollowUpDialog } from '../dialogs/FollowUpDialog.tsx';
 import { formatPoints } from '../presentation.ts';
 
 import { useWorkspace } from './workspaceContext.ts';
+import { textIn } from '@/features/projects/projectText.ts';
 
 /** The states from which RPMO keeps a project's follow-up: once it is approved, until it is closed. */
 const FOLLOWED_UP: ProjectDetail['status'][] = [
@@ -29,7 +29,7 @@ const FOLLOWED_UP: ProjectDetail['status'][] = [
  * updates it (PROJECT_FOLLOW_UP); everyone who sees the project reads it.
  */
 export function FollowUpPanel(): ReactElement | null {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   const { project, etag, access, user, lookups, reload, notify } = useWorkspace();
   const [editing, setEditing] = useState(false);
   const load = useCallback(
@@ -61,9 +61,7 @@ export function FollowUpPanel(): ReactElement | null {
   return (
     <section className="section overview-card" aria-labelledby="follow-up-heading">
       <div className="section__header">
-        <h2 id="follow-up-heading">
-          {t('projects.followUp.title')} <ImportedLabel batchId={project.projectImportBatchId} />
-        </h2>
+        <h2 id="follow-up-heading">{t('projects.followUp.title')}</h2>
         {mayEdit && (
           <button
             type="button"
@@ -98,12 +96,12 @@ export function FollowUpPanel(): ReactElement | null {
           {percent(followUp?.declaredActualSpendPercent)}
         </Detail>
         <Detail term={t('projects.followUp.obstacle')}>
-          {followUp?.currentObstacle?.text ?? (
+          {textIn(language, followUp?.currentObstacle, followUp?.currentObstacleEn) ?? (
             <span className="value--unavailable">{t('common.values.none')}</span>
           )}
         </Detail>
         <Detail term={t('projects.followUp.nextAction')}>
-          {followUp?.nextAction?.text ?? (
+          {textIn(language, followUp?.nextAction, followUp?.nextActionEn) ?? (
             <span className="value--unavailable">{t('common.values.none')}</span>
           )}
           {followUp?.nextActionOwner !== null && followUp?.nextActionOwner !== undefined && (

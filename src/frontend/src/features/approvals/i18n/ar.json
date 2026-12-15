@@ -12,6 +12,7 @@
     "revision": "الإصدار {revision}"
   },
   "stage": "المرحلة {stage}",
+  "dueSoon": "يستحق قريبًا",
   "overdue": "متأخر",
   "viewHistory": "عرض السجل",
   "firstPage": "الانتقال إلى الصفحة الأولى",
@@ -43,7 +44,6 @@
     "requestedAt": "تاريخ الطلب",
     "stage": "المرحلة",
     "dueAt": "تاريخ الاستحقاق",
-    "authority": "الصلاحية",
     "status": "الحالة",
     "completedAt": "تاريخ الإنجاز",
     "role": "دور المعتمِد",
@@ -63,7 +63,6 @@
     "empty": "لا توجد موافقات معلّقة",
     "emptyDescription": "لا يوجد ما ينتظر قرارك.",
     "caption": "الطلبات التي تنتظر قرارك",
-    "ownAuthority": "صلاحيتك",
     "onBehalfOf": "نيابةً عن {name}"
   },
   "done": {

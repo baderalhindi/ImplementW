@@ -425,7 +425,7 @@ function StagesEditor({
                   {mayManage && (
                     <button
                       type="button"
-                      className="button button--danger"
+                      className="button button--destructive"
                       onClick={() => {
                         removeStage(row.code);
                       }}
@@ -484,7 +484,11 @@ function StagesEditor({
             exportName: 'project-stage-versions',
             actions:
               mayManage && chosenVersions.length > 0 ? (
-                <button type="button" className="button button--danger" onClick={confirmDeleteMany}>
+                <button
+                  type="button"
+                  className="button button--destructive"
+                  onClick={confirmDeleteMany}
+                >
                   {t('identityAccess.projectStages.deleteVersion')}
                 </button>
               ) : undefined,
@@ -544,7 +548,7 @@ function StagesEditor({
                   <td className="stage-editor__actions">
                     <button
                       type="button"
-                      className="button button--danger"
+                      className="button button--destructive"
                       onClick={() => {
                         setConfirmation({
                           title: t('identityAccess.projectStages.deleteVersionTitle', {

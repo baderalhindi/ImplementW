@@ -163,7 +163,7 @@
   },
   "shell": {
     "breadcrumb": "مسار التنقل",
-    "create": "إنشاء",
+    "create": "تسجيل",
     "createChangeRequest": "طلب تغيير",
     "account": "الحساب"
   },
@@ -204,6 +204,7 @@
   },
   "money": {
     "sar": "{amount} ريال",
+    "thousand": "{amount} ألف ريال",
     "million": "{amount} مليون ريال",
     "billion": "{amount} مليار ريال"
   }

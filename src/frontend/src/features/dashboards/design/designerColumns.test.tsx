@@ -223,8 +223,8 @@ describe('the settings of a table section', () => {
     }
   });
 
-  test('ticking every column again sends null', async () => {
-    const mock = api();
+  test('ticking every column again leaves the design as read', async () => {
+    api();
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
     await edit(user, 'By sector');
@@ -234,9 +234,8 @@ describe('the settings of a table section', () => {
     expect((value() as HTMLInputElement).checked).toBe(false);
     await user.click(value());
     expect(headings(drawn('sector'))[0]).toContain(en('dashboards.insights.value'));
-
-    const sent = await saved(mock, user);
-    expect(sentBy(sent, 'By sector').hiddenColumns).toBeNull();
+    // Every column ticked is hiddenColumns null, as read: nothing to save.
+    expect(screen.queryByText(en('dashboards.designer.unsaved'))).toBeNull();
   });
 
   test('the last ticked column stays ticked', async () => {

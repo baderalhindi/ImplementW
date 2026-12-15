@@ -1,5 +1,4 @@
 import { type ReactElement, useEffect, useState } from 'react';
-import { Link } from 'react-router';
 
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
@@ -50,9 +49,6 @@ function JobProgress({ job, name }: { job: ReportJobDetail; name: string }): Rea
           <JobDownloadButton jobId={job.id} format={job.exportFormat} name={name} />
         </>
       )}
-      <p>
-        <Link to="/reports/exports">{t('reports.export.history')}</Link>
-      </p>
     </div>
   );
 }

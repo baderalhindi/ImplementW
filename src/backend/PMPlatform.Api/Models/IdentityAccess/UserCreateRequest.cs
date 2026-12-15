@@ -22,7 +22,8 @@ public sealed record UserCreateRequest(
     AccountSource? AccountSource = null,
     string? TemporaryPassword = null,
     bool? MustChangePassword = null,
-    string? NationalId = null)
+    string? NationalId = null,
+    string? DisplayNameEn = null)
 {
     internal List<FieldError> Validate(out UserDraft? draft)
     {
@@ -75,9 +76,10 @@ public sealed record UserCreateRequest(
             errors.Add(new FieldError("externalEntityId", FieldError.NotAllowed));
         }
 
+        string? displayNameEn = RequestValidation.OptionalEnglish(DisplayNameEn, "displayNameEn", RequestValidation.NameLength, errors);
         draft = errors.Count > 0
             ? null
-            : new UserDraft(UserType!.Value, Username!, DisplayName!, Email!, MobileNumber, language, DirectorySubjectId, JobTitle, ExternalEntityId, AccountSource ?? Domain.IdentityAccess.AccountSource.Directory, TemporaryPassword, MustChangePassword ?? true, nationalId);
+            : new UserDraft(UserType!.Value, Username!, DisplayName!, Email!, MobileNumber, language, DirectorySubjectId, JobTitle, ExternalEntityId, AccountSource ?? Domain.IdentityAccess.AccountSource.Directory, TemporaryPassword, MustChangePassword ?? true, nationalId, displayNameEn);
         return errors;
     }
 }

@@ -67,8 +67,10 @@
   "template": {
     "heading": "1. Download the template",
     "hint": "Required columns are highlighted. The Columns sheet describes each column; the Reference values sheet lists the codes you can use.",
-    "download": "Download template",
-    "downloading": "Downloading…"
+    "downloading": "Downloading…",
+    "downloadArabic": "Download the Arabic template",
+    "downloadEnglish": "Download the English template",
+    "languageHint": "Fill the Arabic template in Arabic and the English template in English. Screens show the text in the interface language, else the Arabic."
   },
   "file": {
     "heading": "2. Choose the filled workbook",

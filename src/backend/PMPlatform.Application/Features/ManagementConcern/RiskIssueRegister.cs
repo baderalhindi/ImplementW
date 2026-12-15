@@ -37,7 +37,7 @@ internal sealed class RiskIssueRegister(IManagementConcernRepository repository,
     private Task<AdministrationResult<ConcernEntity>> RaiseAsync(RiskIssueCommand command, ProjectFacts project, IReadOnlyList<ConcernImpactInput> impacts, CancellationToken cancellationToken) =>
         intake.StageAsync(
             command.ActorUserId, project,
-            new ConcernDraft(project.Id, ConcernType.Issue, command.Title, command.Description, command.CategoryItemId, command.PriorityItemId, impacts, null),
+            new ConcernDraft(project.Id, ConcernType.Issue, command.Title, command.Description, command.CategoryItemId, command.PriorityItemId, impacts, null, command.TitleEn, command.DescriptionEn),
             command.OriginatingRiskId, command.RaisedAt, cancellationToken);
 
     private static OriginatedIssue ToOriginated(ConcernEntity c) =>

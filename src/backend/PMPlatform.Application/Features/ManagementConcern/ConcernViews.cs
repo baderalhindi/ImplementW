@@ -30,7 +30,11 @@ internal sealed class ConcernViews(IManagementConcernRepository repository, IRol
                 [.. impacts[c.Id].OrderBy(i => i.ImpactDimensionItemId).Select(i => new ConcernImpactDetail(i.ImpactDimensionItemId, i.ImpactLevel, i.Rationale))],
                 c.Status, c.RevisionNo, c.RaisedByUserId, c.RaisedAt, c.AssigneeUserId, c.OriginatingRiskId, c.TargetResolutionDate, c.NextReviewDate, c.LastReviewedAt,
                 c.Resolution, c.ResolvedAt, c.ClosedAt, open.GetValueOrDefault(c.Id),
-                c.CreatedAt, c.CreatedBy, c.UpdatedAt, c.UpdatedBy)),
+                c.CreatedAt, c.CreatedBy, c.UpdatedAt, c.UpdatedBy)
+            {
+                TitleEn = c.TitleEn,
+                DescriptionEn = c.DescriptionEn,
+            }),
         ];
     }
 

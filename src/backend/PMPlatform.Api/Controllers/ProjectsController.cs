@@ -85,7 +85,8 @@ public sealed class ProjectsController(IProjectService projects, IProjectFollowU
     [RequirePermission(PermissionCatalogue.DataImport)]
     [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/octet-stream")]
     [EndpointName("Project_DownloadProjectImportTemplate")]
-    public Task<IActionResult> DownloadImportTemplate(CancellationToken cancellationToken) => ImportTemplateAsync(imports, ImportRegister, cancellationToken);
+    public Task<IActionResult> DownloadImportTemplate([FromQuery] string? language, CancellationToken cancellationToken) =>
+        ImportTemplateAsync(imports, ImportRegister, language, cancellationToken);
 
     /// <summary>TASK-102: validates the workbook in part <c>file</c>, or with <c>commit=true</c> imports it, all rows or none.</summary>
     [HttpPost("imports")]

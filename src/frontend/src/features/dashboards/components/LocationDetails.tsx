@@ -12,6 +12,7 @@ import { LoadingState } from '@/shared/ui/States.tsx';
 import { dashboardsApi, type PortfolioFilters } from '../api/dashboardsApi.ts';
 import { Percent } from '../insights/figures.tsx';
 import { SarAmount } from '@/shared/format/SarAmount.tsx';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 const SHOWN_PROJECTS = 8;
 
@@ -40,7 +41,7 @@ export function LocationDetails({
   onFilter: (() => void) | undefined;
   onClose: () => void;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const mayListProjects = useCan('PROJECT_VIEW');
   const scoped = JSON.stringify({ ...filters, cityItemId });
   const loadFigures = useCallback(
@@ -132,7 +133,7 @@ export function LocationDetails({
             {projects.data.items.map((project) => (
               <li key={project.id}>
                 <Link to={`/projects/${project.id}`} dir="auto">
-                  {project.title.text}
+                  {projectTitle(project, language)}
                 </Link>
                 <ProjectStatusBadge status={project.status} legacyIntakeDate={null} />
               </li>

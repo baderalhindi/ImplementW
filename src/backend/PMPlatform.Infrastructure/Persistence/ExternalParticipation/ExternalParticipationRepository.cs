@@ -52,6 +52,28 @@ internal sealed class ExternalParticipationRepository(PMPlatformDbContext contex
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<RequestFacts>> ListRequestFactsAsync(IReadOnlyCollection<Guid> projectIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(projectIds);
+        Guid[] ids = [.. projectIds];
+        return await context.Set<ExternalUpdateRequest>().AsNoTracking()
+            .Where(r => ids.Contains(r.ProjectId) && r.Status != ExternalUpdateRequestStatus.Draft && r.Status != ExternalUpdateRequestStatus.Cancelled)
+            .Select(r => new RequestFacts(
+                r.Id,
+                r.ProjectId,
+                r.ExternalEntityId,
+                r.Status,
+                r.IssuedAt,
+                r.DueDate,
+                context.Set<ExternalContribution>().Any(c => c.ExternalUpdateRequestId == r.Id && c.SubmittedAt != null),
+                context.Set<ExternalContribution>()
+                    .Where(c => c.ExternalUpdateRequestId == r.Id)
+                    .OrderByDescending(c => c.RevisionNo)
+                    .Select(c => (ExternalContributionStatus?)c.Status)
+                    .FirstOrDefault()))
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<IExternalParticipationWork> BeginAsync(CancellationToken cancellationToken) =>
         context.Database.CurrentTransaction is null
             ? new ExternalParticipationWork(await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false))

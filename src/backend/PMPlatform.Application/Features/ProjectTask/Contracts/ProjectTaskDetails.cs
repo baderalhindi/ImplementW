@@ -32,7 +32,13 @@ public sealed record ProjectTaskDetail(
     DateTimeOffset CreatedAt,
     Guid CreatedBy,
     DateTimeOffset UpdatedAt,
-    Guid UpdatedBy);
+    Guid UpdatedBy)
+{
+    /// <summary>The English title and description (4 Dec 2026); a screen in English shows them, else the title and description.</summary>
+    public string? TitleEn { get; init; }
+
+    public string? DescriptionEn { get; init; }
+}
 
 public sealed record TaskDependencyDetail(
     Guid Id, Guid ProjectId, Guid PredecessorTaskId, Guid SuccessorTaskId, TaskDependencyType DependencyType, DateTimeOffset CreatedAt, Guid CreatedBy);

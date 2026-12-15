@@ -1,4 +1,5 @@
 import { type BilingualLabel } from '@/features/identity-access/api/types.ts';
+import { type RiskMatrix } from '@/features/risks/riskRules.ts';
 import { type Language, translate } from '@/shared/i18n/i18n.ts';
 
 import {
@@ -9,6 +10,7 @@ import {
   type VisualGroup,
 } from './designApi.ts';
 import { fieldName, fieldValueText, isDateType, valuesFor } from './fields.ts';
+import { isRecordsSource, recordCount } from './recordFields.ts';
 import { RISK_COUNT } from './riskFields.ts';
 
 // The heatmap (22 Nov 2026, "a heatmap matrix visual for cases like risks"): one figure per pair of two fields' values, rows by `groupField`,
@@ -97,7 +99,10 @@ export function asHeatmap(visual: Visual, fields: readonly FieldDescriptor[]): V
     ...visual,
     visualType: 'HEATMAP',
     measures: [],
-    values: kept.length > 0 ? kept.slice(0, 1) : [visual.source === 'RISKS' ? RISK_COUNT : counted],
+    values:
+      kept.length > 0
+        ? kept.slice(0, 1)
+        : [isRecordsSource(visual.source) ? recordCount(visual.source) : counted],
     groupBy: 'NONE',
     groupField: rows.key,
     columnField: columns.key,
@@ -144,6 +149,30 @@ export function heatmapMatrix(groups: readonly VisualGroup[]): HeatmapMatrix {
     cell: (rowKey, columnKey) => cells.get(keyOf(rowKey, columnKey)),
     max,
   };
+}
+
+/**
+ * The risk matrix a heatmap of risks by probability and impact draws (VisualBody): the matrix in force, whole. Under a row limit (topRows.ts)
+ * the API sends only some of the heatmap's rows, and the matrix then has only those levels: a level left out is not drawn as a row of zeros it
+ * does not have. `rows` are the heatmap's rows as they came, its `groupField` saying whether they are probability or impact levels.
+ */
+export function riskMatrixKept(
+  matrix: RiskMatrix,
+  visual: Pick<Visual, 'groupField' | 'rowLimit'>,
+  rows: readonly VisualGroup[],
+): RiskMatrix {
+  if (visual.rowLimit === undefined || visual.rowLimit === null || rows.length === 0) {
+    return matrix;
+  }
+  const kept = new Set(rows.map((row) => row.key));
+  return visual.groupField === RISK_HEATMAP_ROWS
+    ? {
+        ...matrix,
+        probabilityLevels: matrix.probabilityLevels.filter((entry) =>
+          kept.has(String(entry.level)),
+        ),
+      }
+    : { ...matrix, impactLevels: matrix.impactLevels.filter((level) => kept.has(String(level))) };
 }
 
 /** A cell's colour strength, 0 to 1: its figure over the largest (an empty or unavailable cell 0). */

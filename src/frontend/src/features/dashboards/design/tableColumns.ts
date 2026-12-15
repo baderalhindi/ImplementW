@@ -12,7 +12,6 @@ import {
   type Measure,
   ON_PLAN_MEASURES,
   type RecordSource,
-  type Section,
   type TableAggregation,
   type TableCell,
   type TableColumn,
@@ -20,6 +19,7 @@ import {
   type TableRow,
   type Visual,
 } from './designApi.ts';
+import { type FigureUnit, type FormatChoice, isAutomatic, writtenFigure } from './figureFormat.ts';
 import {
   codeText,
   fieldName,
@@ -29,14 +29,12 @@ import {
   NO_FIELD_DATA,
 } from './fields.ts';
 import {
-  isRiskCount,
-  isRiskField,
-  RISK_PROJECT_DIMENSIONS,
-  RISK_TABLE_COLUMNS,
-  riskCountText,
-  riskMissingText,
-} from './riskFields.ts';
-import { type HiddenColumns } from './sectionColumns.ts';
+  isRecordCount,
+  isRecordsSource,
+  recordCountText,
+  recordTableColumns,
+} from './recordFields.ts';
+import { isRiskField, RISK_PROJECT_DIMENSIONS, riskMissingText } from './riskFields.ts';
 
 // A Power BI-style table (20 Nov 2026, docs/architecture/dashboard-designer-power-table.md): columns, each a project attribute, a data field or a
 // portfolio figure; the columns left as "Don't summarize" group the rows, the others are calculated within each row. The API calculates every
@@ -93,19 +91,19 @@ export const NEW_TABLE_COLUMNS: readonly TableColumn[] = [
   { kind: 'MEASURE', key: 'PROJECTS', aggregation: null },
 ];
 
-/** The Project details a table on `source` offers: a risk's project attributes (its project's title is the Project risk field). */
+/** The Project details a table on `source` offers: a record's project attributes (its project's title is the source's Project field). */
 export function tableDimensionsFor(source: RecordSource): readonly TableDimension[] {
-  return source === 'RISKS' ? RISK_PROJECT_DIMENSIONS : TABLE_DIMENSIONS;
+  return isRecordsSource(source) ? RISK_PROJECT_DIMENSIONS : TABLE_DIMENSIONS;
 }
 
-/** The Portfolio figures a table on `source` offers: none on Risks, whose figures are the risk fields' calculations. */
+/** The Portfolio figures a table on `source` offers: none on a record source, whose figures are its fields' calculations. */
 export function tableMeasuresFor(source: RecordSource): readonly TableMeasure[] {
-  return source === 'RISKS' ? [] : TABLE_MEASURES;
+  return isRecordsSource(source) ? [] : TABLE_MEASURES;
 }
 
 /** The columns a table on `source` starts with. */
 export function firstColumnsFor(source: RecordSource): readonly TableColumn[] {
-  return source === 'RISKS' ? RISK_TABLE_COLUMNS : NEW_TABLE_COLUMNS;
+  return isRecordsSource(source) ? recordTableColumns(source) : NEW_TABLE_COLUMNS;
 }
 
 const DIMENSION_AGGREGATIONS: readonly TableAggregation[] = ['NONE', 'COUNT', 'COUNT_DISTINCT'];
@@ -144,13 +142,15 @@ const FIELD_AGGREGATIONS: readonly string[] = [
   'AVERAGE',
   'MIN',
   'MAX',
+  'COUNT_DISTINCT',
+  'MEDIAN',
   'COUNT_TRUE',
   'SHARE_TRUE',
 ];
 
 /**
  * The calculations a column takes, in the select's order: a dimension's Don't summarize, Count and Count distinct; a field's Don't summarize, then
- * its type's own (Count distinct after Count); a figure none (`[null]`). A field not in the catalogue keeps the calculation it has.
+ * its type's own (Count distinct among them); a figure none (`[null]`). A field not in the catalogue keeps the calculation it has.
  */
 export function columnAggregations(
   column: TableColumn,
@@ -166,14 +166,7 @@ export function columnAggregations(
       if (field === undefined) {
         return [column.aggregation];
       }
-      const own: TableAggregation[] = field.aggregations.flatMap((aggregation) =>
-        aggregation === 'COUNT' ? ['COUNT', 'COUNT_DISTINCT'] : [aggregation],
-      );
-      return [
-        'NONE',
-        ...own,
-        ...(own.includes('COUNT_DISTINCT') ? [] : ['COUNT_DISTINCT' as const]),
-      ];
+      return ['NONE', ...field.aggregations];
     }
   }
 }
@@ -181,6 +174,17 @@ export function columnAggregations(
 /** Whether a column groups the rows ("Don't summarize"). */
 export function groupsRows(column: TableColumn): boolean {
   return column.aggregation === 'NONE';
+}
+
+/**
+ * The projects listed one per row (14 Dec 2026): the Projects figure "not summarized", as Power BI lists a name column. Its title column counts the
+ * projects again when it is set back to Count.
+ */
+export const PROJECT_ROWS: TableColumn = { kind: 'DIMENSION', key: 'TITLE', aggregation: 'NONE' };
+
+/** Whether a column is the Projects figure, whose ⌄ offers Count or the projects one per row. */
+export function isProjectsCount(column: TableColumn): boolean {
+  return column.kind === 'MEASURE' && column.key === 'PROJECTS';
 }
 
 export function sameColumn(a: TableColumn, b: TableColumn): boolean {
@@ -208,14 +212,19 @@ export function columnName(column: Pick<TableColumn, 'kind' | 'key'>, language: 
 export function columnHeading(column: TableColumn, language: Language): string {
   if (
     column.kind === 'FIELD' &&
-    isRiskCount({ field: column.key, aggregation: column.aggregation })
+    isRecordCount({ field: column.key, aggregation: column.aggregation })
   ) {
-    return riskCountText(language);
+    return recordCountText(column.key, language);
   }
   const name = columnName(column, language);
   return column.aggregation === null || column.aggregation === 'NONE'
     ? name
     : plain(language, `dashboards.designer.aggregationOf.${column.aggregation}`, { field: name });
+}
+
+/** Whether a column has a figure to rank rows by (12 Dec 2026, topRows.ts): it is calculated, and not the on-plan indicator, which has none. */
+export function ranks(column: TableColumn): boolean {
+  return column.aggregation !== 'NONE' && !(column.kind === 'MEASURE' && column.key === 'ON_PLAN');
 }
 
 /** A key for a column, which no other column of the table shares (no two columns are equal). */
@@ -337,6 +346,7 @@ export function withoutColumns(visual: Visual): Visual {
   if (visual.columns === undefined || visual.columns === null) {
     return visual;
   }
+  // Its row limit stays with the visual: a chart takes one too, and the rank follows its figure (topRows.ts).
   const { columns, showTotals: _showTotals, ...rest } = visual;
   const grouping = columns.find(
     (column) =>
@@ -369,102 +379,6 @@ export function withoutColumns(visual: Visual): Visual {
     values: onFields ? values : null,
     groupBy: grouping?.kind === 'DIMENSION' ? (grouping.key as GroupBy) : 'NONE',
     groupField: onFields && grouping?.kind === 'FIELD' ? grouping.key : null,
-  };
-}
-
-/** The table sections Make editable turns into a column table, with the attribute their rows are. */
-const EDITABLE_SECTIONS = {
-  PORTFOLIO_TABLE: 'PORTFOLIO',
-  INITIATIVE_TABLE: 'INITIATIVE',
-  SECTOR_TABLE: 'SECTOR',
-  STATUS_TABLE: 'STATUS',
-  CURRENT_STAGE_TABLE: 'STAGE',
-} as const satisfies Partial<Record<Section, TableDimension>>;
-
-export type EditableSection = keyof typeof EDITABLE_SECTIONS;
-
-export function isEditableSection(section: Section | null | undefined): section is EditableSection {
-  return section !== null && section !== undefined && section in EDITABLE_SECTIONS;
-}
-
-/** The field a section's value is: the registration budget, summed, so its calculation can be changed (to an average, say). */
-export const VALUE_FIELD = 'PROJECT.PROJECT_PROFILE.REGISTRATION_BUDGET';
-
-const measureColumn = (key: TableMeasure): TableColumn => ({
-  kind: 'MEASURE',
-  key,
-  aggregation: null,
-});
-
-/** Each section column (sectionColumns.ts) and the column that draws it in a column table. */
-const SECTION_FIGURES: Readonly<Record<string, TableColumn>> = {
-  PROJECTS: measureColumn('PROJECTS'),
-  VALUE: { kind: 'FIELD', key: VALUE_FIELD, aggregation: 'SUM' },
-  MEASURED: measureColumn('MEASURED'),
-  AVERAGE_PLANNED: measureColumn('AVERAGE_PLANNED'),
-  AVERAGE_ACTUAL: measureColumn('AVERAGE_ACTUAL'),
-  GAP: measureColumn('GAP_POINTS'),
-  ON_PLAN: measureColumn('ON_PLAN'),
-  NEEDING_FOLLOW_UP: measureColumn('NEEDING_FOLLOW_UP'),
-  PERCENT: measureColumn('PROJECT_SHARE'),
-};
-
-const BREAKDOWN_CODES = [
-  'PROJECTS',
-  'VALUE',
-  'MEASURED',
-  'AVERAGE_PLANNED',
-  'AVERAGE_ACTUAL',
-  'GAP',
-  'ON_PLAN',
-  'NEEDING_FOLLOW_UP',
-];
-
-const SECTION_CODES: Record<EditableSection, readonly string[]> = {
-  PORTFOLIO_TABLE: BREAKDOWN_CODES,
-  INITIATIVE_TABLE: BREAKDOWN_CODES,
-  SECTOR_TABLE: BREAKDOWN_CODES,
-  STATUS_TABLE: ['PROJECTS', 'PERCENT'],
-  CURRENT_STAGE_TABLE: ['PROJECTS', 'VALUE'],
-};
-
-/**
- * The columns a table section becomes: what its rows are (Don't summarize), then the figures it shows, less those its design hides; its value
- * is the registration budget's sum (a field), the other figures are portfolio figures.
- */
-export function editableColumns(section: EditableSection, hidden: HiddenColumns): TableColumn[] {
-  const figures = SECTION_CODES[section]
-    .filter((code) => !hidden.has(code))
-    .flatMap((code) => {
-      const column = SECTION_FIGURES[code];
-      return column === undefined ? [] : [column];
-    });
-  return [
-    { kind: 'DIMENSION', key: EDITABLE_SECTIONS[section], aggregation: 'NONE' },
-    ...(figures.length === 0 ? [measureColumn('PROJECTS')] : figures),
-  ];
-}
-
-/**
- * Make editable: the table section as a column table at the same place, size and titles, with the same columns; the visual unchanged for any
- * other. The sector's spend table is not carried over.
- */
-export function madeEditable(visual: Visual, hidden: HiddenColumns): Visual {
-  if (!isEditableSection(visual.section)) {
-    return visual;
-  }
-  return {
-    ...visual,
-    ...NO_FIELD_DATA,
-    visualType: 'TABLE',
-    measures: [],
-    groupBy: 'NONE',
-    section: null,
-    widgetCode: null,
-    hiddenColumns: null,
-    axes: null,
-    columns: editableColumns(visual.section, hidden),
-    showTotals: true,
   };
 }
 
@@ -542,9 +456,25 @@ function groupWords(
   }
 }
 
+/** What a column's figures count (figureFormat.ts), by its type; null for a date and for any cell that is not a number, which take no format. */
+export function columnFigureUnit(type: string | undefined): FigureUnit | null {
+  switch (type) {
+    case 'SAR':
+    case 'PERCENT':
+    case 'POINTS':
+    case 'DAYS':
+      return type;
+    case 'COUNT':
+      return 'NUMBER';
+    default:
+      return null;
+  }
+}
+
 /**
  * A cell in words, as the dashboard's tables write it: an amount compact ("5.7 مليار ريال"), a percentage, ±points, days, a date, a count, or
- * its group's words; "not available" for a missing or withheld figure. An On plan cell's badge is drawn from its key (ColumnTable).
+ * its group's words; "not available" for a missing or withheld figure. An On plan cell's badge is drawn from its key (ColumnTable). With the
+ * column's `format` (13 Dec 2026, figureFormat.ts) a number is written as it says.
  */
 export function cellText(
   column: TableColumn,
@@ -553,6 +483,7 @@ export function cellText(
   names: CellNames,
   t: Translate,
   language: Language,
+  format: FormatChoice | null = null,
 ): string {
   if (type === 'ON_PLAN') {
     // A row's on-plan status, of the attribute or the figure alike: "Not measured" when it has none.
@@ -568,6 +499,10 @@ export function cellText(
   const value = cell.value;
   if (value === null) {
     return t('dashboards.insights.notAvailable');
+  }
+  const unit = columnFigureUnit(type);
+  if (unit !== null && format !== null && !isAutomatic(format)) {
+    return writtenFigure(value, unit, format, t);
   }
   switch (type) {
     case 'SAR':

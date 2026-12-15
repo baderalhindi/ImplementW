@@ -48,6 +48,9 @@ const MIN_ARC = 1;
  * centre shows the total of the counts drawn; hovering a value (on the ring or in its legend) shows that value's count
  * and words instead, on a tint of its colour. The number stays in text colour: amber and orange fail contrast as text.
  */
+/** A centre figure's characters, its direction marks (U+2068/2069) left out. */
+const centreChars = (text: string) => Math.max(1, text.replace(/[\u2068\u2069]/g, '').length);
+
 export function DonutChart({
   buckets,
   active,
@@ -55,6 +58,7 @@ export function DonutChart({
   totalLabel,
   summary,
   pie = false,
+  formatTotal,
 }: {
   buckets: ChartBucket[];
   active: string | null;
@@ -64,6 +68,8 @@ export function DonutChart({
   summary?: { value: string; label: string };
   /** A full disc: the ring drawn as thick as its radius, with no centre to write in (the 17 Nov 2026 designer). */
   pie?: boolean;
+  /** How the centre writes the total: as the figures are written (64.7 billion SAR, 9 Dec 2026); a count as it is otherwise. */
+  formatTotal?: ((total: number) => string) | undefined;
 }): ReactElement {
   const navigate = useNavigate();
   const radius = pie ? SIZE / 4 : RADIUS;
@@ -72,6 +78,12 @@ export function DonutChart({
   const drawn = buckets.filter((bucket) => bucket.count > 0);
   const total = drawn.reduce((sum, bucket) => sum + bucket.count, 0);
   const hovered = buckets.find((bucket) => bucket.key === active);
+  const centreText = String(
+    hovered === undefined
+      ? (summary?.value ?? formatTotal?.(total) ?? total)
+      : (hovered.value ?? hovered.count),
+  );
+  const centreLabel = hovered === undefined ? (summary?.label ?? totalLabel) : hovered.text;
   const centre = SIZE / 2;
   // Where each segment starts along the ring: the lengths of those before it.
   const lengths = drawn.map((bucket) => (bucket.count / total) * circumference);
@@ -135,12 +147,21 @@ export function DonutChart({
               : ({ '--chart-color': hovered.color } as CSSProperties)
           }
         >
-          <span className="donut__value" dir="ltr">
-            {hovered === undefined ? (summary?.value ?? total) : (hovered.value ?? hovered.count)}
+          <span
+            className="donut__value"
+            dir="ltr"
+            // Its length sizes it, so a long figure (64.7 billion SAR) fits the hole on one line.
+            style={{ '--centre-chars': String(centreChars(centreText)) } as CSSProperties}
+          >
+            {centreText}
           </span>
-          <span className="donut__label">
+          <span
+            className="donut__label"
+            // Its length sizes it too, so a long name (Approved – planned) fits the hole (9 Dec 2026).
+            style={{ '--label-chars': String(centreChars(centreLabel)) } as CSSProperties}
+          >
             {hovered !== undefined && <span className="distribution__key" />}
-            {hovered === undefined ? (summary?.label ?? totalLabel) : hovered.text}
+            {centreLabel}
           </span>
         </p>
       )}

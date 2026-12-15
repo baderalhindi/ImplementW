@@ -17,17 +17,21 @@ import { RISK_HEATMAP_COLUMNS, RISK_HEATMAP_ROWS } from './heatmap.ts';
  * rating's colour from the RISK_MATRIX in force with only its number of risks in it; probability rises up the rows, each named "(5) Likely", the
  * word "Probability" beside them; impact runs along the bottom, each named "(1) Negligible", the word "Impact" under them; the ratings' legend last.
  * A table, so each cell is read with its row and column, and its rating is said to a screen reader and on hover: colour is never the only signal.
+ * With `countText` (13 Dec 2026, figureFormat.ts) a cell writes its number as the visual's figure format says.
  */
 export function RiskMatrixVisual({
   matrix,
   caption,
   countAt,
+  countText,
   probabilityName,
   impactName,
 }: {
   matrix: RiskMatrix;
   caption: string;
   countAt: (probabilityLevel: number, impactLevel: number) => number;
+  /** A cell's number in words, when the visual's figure has a format; absent for the number as it is. */
+  countText?: ((count: number) => string) | undefined;
   /** A level's name as the visual shows it (its own, else the guide's, heatmap.ts); null for the matrix's own. */
   probabilityName: (level: number) => { ar: string; en: string } | null;
   impactName: (level: number) => { ar: string; en: string } | null;
@@ -77,7 +81,7 @@ export function RiskMatrixVisual({
                       })}
                     >
                       <span className="visually-hidden">{ratingName}: </span>
-                      {count}
+                      {countText?.(count) ?? count}
                     </span>
                   );
                 })}

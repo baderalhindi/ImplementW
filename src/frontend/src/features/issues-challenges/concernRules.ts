@@ -1,4 +1,4 @@
-import { checkText } from '@/features/identity-access/forms.ts';
+import { checkText, optionalText } from '@/features/identity-access/forms.ts';
 import { narrativeRequest } from '@/features/progress/progressUpdate.ts';
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
 import { TEXT_LENGTH } from '@/features/projects/registration.ts';
@@ -179,6 +179,9 @@ export function concernSummary(concerns: ConcernDetail[], today: string): Concer
 export interface ConcernFormValues {
   title: string;
   description: string;
+  /** The English version (4 Dec 2026): optional, shown on an English screen. */
+  titleEn: string;
+  descriptionEn: string;
   categoryItemId: string;
   priorityItemId: string;
   targetResolutionDate: string;
@@ -188,6 +191,8 @@ export function emptyConcernForm(): ConcernFormValues {
   return {
     title: '',
     description: '',
+    titleEn: '',
+    descriptionEn: '',
     categoryItemId: '',
     priorityItemId: '',
     targetResolutionDate: '',
@@ -198,6 +203,8 @@ export function concernFormValuesOf(concern: ConcernDetail): ConcernFormValues {
   return {
     title: concern.title.text,
     description: concern.description.text,
+    titleEn: concern.titleEn ?? '',
+    descriptionEn: concern.descriptionEn ?? '',
     categoryItemId: concern.categoryItemId,
     priorityItemId: concern.priorityItemId,
     targetResolutionDate: concern.targetResolutionDate ?? '',
@@ -218,6 +225,8 @@ export function checkConcernForm(
   return {
     title: checkText(values.title, { required: true, maxLength: TEXT_LENGTH }),
     description: checkText(values.description, { required: true, maxLength: TEXT_LENGTH }),
+    titleEn: checkText(values.titleEn, { maxLength: TEXT_LENGTH, script: 'en' }),
+    descriptionEn: checkText(values.descriptionEn, { maxLength: TEXT_LENGTH, script: 'en' }),
     categoryItemId: values.categoryItemId === '' ? 'REQUIRED' : null,
     priorityItemId: values.priorityItemId === '' ? 'REQUIRED' : null,
     targetResolutionDate: target !== '' && changed && target < today ? 'DATE_IN_PAST' : null,
@@ -233,6 +242,8 @@ export function toConcernRequest(
   return {
     title: narrativeRequest(values.title, language, before?.title ?? null),
     description: narrativeRequest(values.description, language, before?.description ?? null),
+    titleEn: optionalText(values.titleEn),
+    descriptionEn: optionalText(values.descriptionEn),
     categoryItemId: values.categoryItemId,
     priorityItemId: values.priorityItemId,
     targetResolutionDate: values.targetResolutionDate === '' ? null : values.targetResolutionDate,

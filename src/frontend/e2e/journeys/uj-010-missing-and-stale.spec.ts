@@ -169,7 +169,7 @@ test('UJ-010 missing, stale, Unknown and N/A stay distinguishable from a genuine
 
     // No open risk is a count of 0 the risk register keeps, FRESH and dated: a value, not an absence (dashboards.md F-13).
     const risks = widget(page, 'Open risks by rating');
-    await expectText(risks, 'Live · not yet approved');
+    await expectText(risks, 'Live · current value');
     await expect(risks.getByRole('definition').first()).toHaveText('0');
     await expect(risks.getByText('No data', { exact: true })).toHaveCount(0);
     await expectText(widget(page, 'Reporting completeness'), 'Up to date');

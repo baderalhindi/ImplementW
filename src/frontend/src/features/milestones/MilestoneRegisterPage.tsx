@@ -4,6 +4,7 @@ import { type ReactElement, useState } from 'react';
 import { ImportAction } from '@/features/data-import/ImportAction.tsx';
 import { useSession } from '@/features/identity-access/session/useSession.ts';
 import { todayUtc } from '@/features/tasks/taskRules.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
 import { FilterBar } from '@/shared/ui/FilterBar.tsx';
 import { PageHeader } from '@/shared/ui/Layout.tsx';
@@ -33,13 +34,13 @@ const DEFAULT_FILTER: RegisterFilter = 'all';
  * title opens MOD-019 for that project.
  */
 export function MilestoneRegisterPage(): ReactElement | null {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { session } = useSession();
   const portfolio = useMilestonePortfolio();
   const rowActions = useRowActions<MilestoneEntry>({
     permission: 'SCHEDULE_EDIT',
     changeable: ({ project: owner }) => owner.status !== 'CLOSED',
-    name: ({ milestone }) => milestone.title.text,
+    name: ({ milestone }) => titleIn(milestone, language),
     editTo: ({ milestone, project }) => `/projects/${project.id}/milestones?edit=${milestone.id}`,
     remove: ({ milestone }) => milestonesApi.remove(milestone.id),
     onDeleted: portfolio.reload,

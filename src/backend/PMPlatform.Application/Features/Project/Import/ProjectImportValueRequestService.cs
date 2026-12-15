@@ -10,20 +10,25 @@ namespace PMPlatform.Application.Features.Project.Import;
 /// <summary>
 /// Requests to add a value an import's workbook names and the platform's lists lack (the 2 Nov 2026 review §3). The request is a note to the
 /// administrators, not the value: whoever adds it does so on the master data or organization screen, as any value is added, then marks the
-/// request added; the importer maps the name to it and validates again.
+/// request added; the importer maps the name to it and validates again. A person (a Project Manager or Follow-up officer) comes with their English
+/// name, email and mobile number and, for a Project Manager, the departments the workbook places them in (4 Dec 2026): the administrator creates
+/// the account from them, adds the National ID, and grants R04 over those departments.
 /// </summary>
 internal sealed class ProjectImportValueRequestService(
     IProjectImportRepository repository,
     IAuthorizationEngine engine,
+    IOrganizationDirectory organizations,
     IOutbox outbox,
     TimeProvider timeProvider) : IProjectImportValueRequestService
 {
     private const int SourceTextLength = 200;
 
     public async Task<AdministrationResult<ProjectImportValueRequestDetail>> RequestAsync(
-        Guid callerId, ProjectImportDimension dimension, string sourceText, CancellationToken cancellationToken)
+        Guid callerId, ProjectImportDimension dimension, string sourceText, ProjectImportRequestedPerson? person, IReadOnlyCollection<Guid> departmentIds,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(sourceText);
+        ArgumentNullException.ThrowIfNull(departmentIds);
         if (!await HoldsAsync(callerId, PermissionCatalogue.ProjectImport, cancellationToken).ConfigureAwait(false))
         {
             return AdministrationError.Forbidden;
@@ -33,6 +38,25 @@ internal sealed class ProjectImportValueRequestService(
         if (text.Length is 0 or > SourceTextLength || dimension is ProjectImportDimension.Status)
         {
             return AdministrationError.Rule(ProjectImportErrorCodes.ValueRequestInvalid, new FieldIssue("sourceText", FieldIssue.NotAllowed));
+        }
+
+        bool names = IsPerson(dimension);
+        if (names != (person is not null))
+        {
+            return AdministrationError.Rule(ProjectImportErrorCodes.ValueRequestInvalid, new FieldIssue("person", names ? FieldIssue.Required : FieldIssue.NotAllowed));
+        }
+
+        if (departmentIds.Count > 0 && dimension != ProjectImportDimension.ProjectManager)
+        {
+            return AdministrationError.Rule(ProjectImportErrorCodes.ValueRequestInvalid, new FieldIssue("departmentIds", FieldIssue.NotAllowed));
+        }
+
+        foreach (Guid departmentId in departmentIds)
+        {
+            if (!await organizations.IsActiveDepartmentAsync(departmentId, cancellationToken).ConfigureAwait(false))
+            {
+                return AdministrationError.Rule(ProjectImportErrorCodes.ValueRequestInvalid, new FieldIssue("departmentIds", FieldIssue.NotFound));
+            }
         }
 
         string code = ProjectImportReferences.DimensionCode(dimension);
@@ -48,6 +72,10 @@ internal sealed class ProjectImportValueRequestService(
             Dimension = code,
             SourceText = text,
             Status = ProjectImportValueRequestStatus.Open,
+            PersonNameEn = person?.NameEn,
+            PersonEmail = person?.Email,
+            PersonMobileNumber = person?.MobileNumber,
+            DepartmentIds = [.. departmentIds.Distinct()],
             CreatedAt = now,
             CreatedBy = callerId,
             UpdatedAt = now,
@@ -99,6 +127,9 @@ internal sealed class ProjectImportValueRequestService(
         request.ResolvedByUserId = callerId;
         request.ResolvedAt = now;
         request.ResolutionNote = note;
+        // The account holds the contact details from now on; the request keeps only the name it asked for.
+        request.PersonEmail = null;
+        request.PersonMobileNumber = null;
         request.UpdatedAt = now;
         request.UpdatedBy = callerId;
         outbox.Stage(ImportNotifications.ValueResolved(
@@ -129,7 +160,16 @@ internal sealed class ProjectImportValueRequestService(
         return scope.Clauses.Count > 0 ? scope.Clauses[0].DepartmentId : null;
     }
 
-    private static ProjectImportValueRequestDetail DetailOf(ProjectImportValueRequest r) => new(
-        r.Id, Enum.Parse<ProjectImportDimension>(r.Dimension.Replace("_", string.Empty, StringComparison.Ordinal), ignoreCase: true), r.SourceText, r.Status,
-        r.CreatedBy, r.CreatedAt, r.ResolvedByUserId, r.ResolvedAt, r.ResolutionNote);
+    private static bool IsPerson(ProjectImportDimension dimension) =>
+        dimension is ProjectImportDimension.ProjectManager or ProjectImportDimension.FollowUpOwner;
+
+    private static ProjectImportValueRequestDetail DetailOf(ProjectImportValueRequest r)
+    {
+        ProjectImportDimension dimension = Enum.Parse<ProjectImportDimension>(r.Dimension.Replace("_", string.Empty, StringComparison.Ordinal), ignoreCase: true);
+        return new(
+            r.Id, dimension, r.SourceText, r.Status, r.CreatedBy, r.CreatedAt, r.ResolvedByUserId, r.ResolvedAt, r.ResolutionNote,
+            r.PersonNameEn is null ? null : new ProjectImportRequestedPerson(r.PersonNameEn, r.PersonEmail, r.PersonMobileNumber),
+            r.DepartmentIds,
+            dimension == ProjectImportDimension.ProjectManager ? ProjectManagerEligibility.RoleCode : null);
+    }
 }

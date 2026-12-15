@@ -1,5 +1,6 @@
 using System.Text.Json;
 using PMPlatform.Application.Common.Validation;
+using PMPlatform.Domain.Common;
 
 namespace PMPlatform.Application.Common.DataImport;
 
@@ -49,6 +50,58 @@ public sealed record ImportColumn(string Key, ImportValueKind Kind, bool Require
 
     /// <summary>For a text column of one language of a bilingual name, that language (13 Nov 2026 review).</summary>
     public TextScript? Script { get; init; }
+
+    /// <summary>
+    /// The template a column belongs to (4 Dec 2026): a column of one language is in that language's template only, and required only in a
+    /// file of that language. Null for a column of both.
+    /// </summary>
+    public Language? Language { get; init; }
+
+    /// <summary>False for a column still read when a file has it, but no longer offered by a template.</summary>
+    public bool InTemplate { get; init; } = true;
+
+    /// <summary>The column as a file in <paramref name="language"/> reads it: one of the other language is never required.</summary>
+    public ImportColumn In(Language language) => Language is { } only && only != language ? this with { Required = false } : this;
+
+    /// <summary>
+    /// The language of a file with <paramref name="headers"/>: English when it has a column of the English template and none of the Arabic
+    /// one; else Arabic.
+    /// </summary>
+    public static Language LanguageOf(IReadOnlyList<ImportColumn> columns, IEnumerable<string> headers)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        HashSet<string> present = new(headers.Select(h => h.Trim()), StringComparer.OrdinalIgnoreCase);
+        bool english = columns.Any(c => c.Language == Domain.Common.Language.En && present.Contains(c.Key));
+        bool arabic = columns.Any(c => c.Language == Domain.Common.Language.Ar && present.Contains(c.Key));
+        return english && !arabic ? Domain.Common.Language.En : Domain.Common.Language.Ar;
+    }
+
+    /// <summary>
+    /// The columns of the template in <paramref name="language"/> (4 Dec 2026): those of the other language left out, and in the English
+    /// template an English-script column put before the Arabic-script column it follows, so a pair such as name_ar, name_en reads
+    /// name_en, name_ar there. Both of such a pair stay: a name held in both languages needs both.
+    /// </summary>
+    public static IReadOnlyList<ImportColumn> TemplateFor(IEnumerable<ImportColumn> columns, Language language)
+    {
+        List<ImportColumn> template = [.. columns.Where(c => c.InTemplate && (c.Language is null || c.Language == language))];
+        if (language == Domain.Common.Language.En)
+        {
+            for (int i = 1; i < template.Count; i++)
+            {
+                if (IsPair(template[i - 1], template[i]))
+                {
+                    (template[i - 1], template[i]) = (template[i], template[i - 1]);
+                    i++;
+                }
+            }
+        }
+
+        return template;
+    }
+
+    /// <summary>An Arabic-script column and the English-script one after it, both in every template: one text held in both languages.</summary>
+    private static bool IsPair(ImportColumn arabic, ImportColumn english) =>
+        arabic is { Script: TextScript.Arabic, Language: null } && english is { Script: TextScript.English, Language: null };
 
     /// <summary>The values a <see cref="ImportValueKind.Choice"/> column accepts, as the template lists them.</summary>
     public IReadOnlyList<string> Choices { get; init; } = [];

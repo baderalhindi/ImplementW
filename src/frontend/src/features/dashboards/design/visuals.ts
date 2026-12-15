@@ -28,6 +28,7 @@ import {
   fieldName,
   fieldParts,
   fieldValueText,
+  figureFilters,
   filterFits,
   firstGroupField,
   grainOf,
@@ -39,9 +40,11 @@ import {
   NO_FIELD_DATA,
   valuesFor,
 } from './fields.ts';
+import { type FigureUnit, type FormatChoice, isAutomatic, writtenFigure } from './figureFormat.ts';
 import { asHeatmap, heatmapTitle, heatmapVisual } from './heatmap.ts';
 import { MAP_PLACES, mapVisual } from './mapVisual.ts';
-import { isRiskField, riskFigures, riskMissingText } from './riskFields.ts';
+import { isRecordsSource, recordFigures } from './recordFields.ts';
+import { isRiskField, riskMissingText } from './riskFields.ts';
 import { textBoxVisual } from './textBox.ts';
 import {
   asColumnTable,
@@ -165,7 +168,7 @@ export const DEFAULT_SIZE: Record<VisualType, { width: number; height: number }>
 
 export const COLUMNS = 12;
 export const MAX_HEIGHT = 24;
-export const MAX_VISUALS = 60;
+export const MAX_VISUALS = 120;
 
 /** The groupings by a project attribute a type takes; a line groups by a field only, a map by a place. */
 export function groupBysFor(type: VisualType): readonly GroupBy[] {
@@ -275,9 +278,9 @@ export function withType(
   fields: readonly FieldDescriptor[] = [],
 ): Visual {
   const next = withTypeOnProjects(before, type, fields);
-  // A visual on Risks draws risk fields only: where none of its values fit the new type, it starts again from the number of risks.
-  return before.source === 'RISKS' && type !== 'TABLE' && !drawsFields(next)
-    ? { ...next, ...riskFigures(type) }
+  // A visual on a record source draws its fields only: where none of its values fit the new type, it starts again from the number of records.
+  return isRecordsSource(before.source) && type !== 'TABLE' && !drawsFields(next)
+    ? { ...next, ...recordFigures(before.source, type) }
     : next;
 }
 
@@ -321,6 +324,7 @@ function withTypeOnProjects(
   return {
     ...visual,
     ...NO_FIELD_DATA,
+    filters: figureFilters(visual, fields),
     visualType: type,
     measures: measures.length > 0 ? measures : [allowed[0] ?? 'PROJECTS'],
     groupBy: groupings.includes(visual.groupBy) ? visual.groupBy : firstGrouping(type),
@@ -371,9 +375,9 @@ export function autoTitle(
     const columns = visual.columns ?? [];
     const figure = columns.find((column) => !groupsRows(column));
     const grouping = columns.find(groupsRows);
-    if (figure === undefined && visual.source === 'RISKS') {
-      // A list of risks, one per row: "Risks".
-      return translate(language, 'dashboards.designer.source.RISKS');
+    if (figure === undefined && isRecordsSource(visual.source)) {
+      // A list of records, one per row: "Risks", "Projects to follow up".
+      return translate(language, `dashboards.designer.source.${visual.source}`);
     }
     const measure =
       figure === undefined
@@ -616,10 +620,36 @@ export function rowsOf(visuals: Box[]): number {
   return tenth(visuals.reduce((most, box) => Math.max(most, box.layoutRow + box.layoutHeight), 0));
 }
 
-/** A measure's figure as a card, a chart and a table write it; "not available" when it cannot be calculated or may not be seen. */
-export function formatValue(measure: Measure, value: number | null, t: Translate): string {
+/** What a measure counts (figureFormat.ts): the value an amount, the averages percentages, the gap points, any other a count. */
+export function measureFigureUnit(measure: Measure): FigureUnit {
+  switch (measure) {
+    case 'VALUE_SAR':
+      return 'SAR';
+    case 'AVERAGE_PLANNED':
+    case 'AVERAGE_ACTUAL':
+      return 'PERCENT';
+    case 'GAP_POINTS':
+      return 'POINTS';
+    default:
+      return 'NUMBER';
+  }
+}
+
+/**
+ * A measure's figure as a card, a chart and a table write it; "not available" when it cannot be calculated or may not be seen. With a `format`
+ * (13 Dec 2026, figureFormat.ts) it is written as that says.
+ */
+export function formatValue(
+  measure: Measure,
+  value: number | null,
+  t: Translate,
+  format: FormatChoice | null = null,
+): string {
   if (value === null) {
     return t('dashboards.insights.notAvailable');
+  }
+  if (format !== null && !isAutomatic(format)) {
+    return writtenFigure(value, measureFigureUnit(measure), format, t);
   }
   switch (measure) {
     case 'VALUE_SAR':
@@ -880,13 +910,15 @@ export function settled<T extends Box>(visuals: T[], index: number | readonly nu
 /**
  * Several visuals moved together (21 Nov 2026: "select more than one visual and drag them up or down at once"): each of those at `indexes`
  * moves by the same `columns` and `rows`, kept as a group within the grid (the offset stops where the first of them would leave it), so they
- * keep their places to each other; what they land on moves down below them (`settled`).
+ * keep their places to each other; what they land on moves down below them (`settled`). The grid is the dashboard's, or a container's inner
+ * grid of `grid.columns` by `grid.rows`.
  */
 export function shiftedTogether<T extends Box>(
   visuals: T[],
   indexes: readonly number[],
   columns: number,
   rows: number,
+  grid: { columns: number; rows: number } = { columns: COLUMNS, rows: Infinity },
 ): T[] {
   const group = visuals.filter((_, at) => indexes.includes(at));
   if (group.length === 0) {
@@ -894,12 +926,13 @@ export function shiftedTogether<T extends Box>(
   }
   const leftmost = Math.min(...group.map((visual) => visual.layoutColumn));
   const room = Math.min(
-    ...group.map((visual) => COLUMNS - visual.layoutColumn - visual.layoutWidth),
+    ...group.map((visual) => grid.columns - visual.layoutColumn - visual.layoutWidth),
   );
   const top = Math.min(...group.map((visual) => visual.layoutRow));
+  const below = Math.max(0, grid.rows - rowsOf(group));
   const by = {
     column: tenth(Math.min(room, Math.max(-leftmost, columns))),
-    row: tenth(Math.max(-top, rows)),
+    row: tenth(Math.min(below, Math.max(-top, rows))),
   };
   return settled(
     visuals.map((visual, at) =>

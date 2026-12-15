@@ -16,6 +16,8 @@ internal sealed class ManagementConcernConfiguration : IEntityTypeConfiguration<
         builder.HasRowVersion();
         builder.HasNarrative(e => e.Title, "title");
         builder.HasNarrative(e => e.Description, "description");
+        builder.Property(e => e.TitleEn).HasMaxLength(2000);
+        builder.Property(e => e.DescriptionEn).HasMaxLength(2000);
         builder.HasNarrative(e => e.Resolution, "resolution");
         builder.Property(e => e.RevisionNo).HasDatabaseDefault(1);
 

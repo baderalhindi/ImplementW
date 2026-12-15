@@ -31,17 +31,3 @@ export function GapValue({ points }: { points: number | null | undefined }): Rea
     <span dir="ltr">{t('projects.followUp.gapValue', { points: formatPoints(points, true) })}</span>
   );
 }
-
-/** The label a project an import batch created carries (R3-4). */
-export function ImportedLabel({
-  batchId,
-}: {
-  batchId: string | null | undefined;
-}): ReactElement | null {
-  const { t } = useI18n();
-  return batchId === null || batchId === undefined ? null : (
-    <span className="badge badge--info" title={t('projects.imported.title')}>
-      {t('projects.imported.label')}
-    </span>
-  );
-}

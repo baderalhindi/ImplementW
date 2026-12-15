@@ -43,7 +43,11 @@ internal sealed class RiskViews(IRiskRepository repository, IConfigurationResolv
                 r.Id, r.ProjectId, r.Title, r.Description, r.RiskCategoryItemId, r.OwnerUserId, r.Status, r.IdentifiedDate, r.NextReviewDate, current,
                 accepted.TryGetValue(r.Id, out RiskAcceptance? acceptance) ? acceptance.ExpiresOn : null,
                 r.MaterialisedAt, [.. raised[r.Id]], r.ClosureRationale, r.ClosedAt, r.ClosedByUserId, r.ReopenedCount, r.CreatedAt, r.CreatedBy, r.UpdatedAt, r.UpdatedBy,
-                [.. open[r.Id].Select(o => new RiskOpenTreatmentAction(o.Id, o.Title, o.ActionType, o.Status, o.DueDate))]));
+                [.. open[r.Id].Select(o => new RiskOpenTreatmentAction(o.Id, o.Title, o.ActionType, o.Status, o.DueDate))])
+            {
+                TitleEn = r.TitleEn,
+                DescriptionEn = r.DescriptionEn,
+            });
         }
 
         return details;

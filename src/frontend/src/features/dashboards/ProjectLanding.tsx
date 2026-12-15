@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router';
 
 import { projectsApi } from '@/features/projects/api/projectsApi.ts';
 import { ProjectStatusBadge } from '@/features/projects/components/ProjectStatusBadge.tsx';
-import { languageTag } from '@/features/projects/presentation.ts';
 import { pageFrom, PAGE_SIZE } from '@/shared/api/paging.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -13,6 +12,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States.tsx';
 import { useRowSelection } from '@/shared/ui/useRowSelection.ts';
 
 import { dashboardProblemMessage } from './problems.ts';
+import { projectTitle, projectTitleLanguage } from '@/features/projects/projectText.ts';
 
 /**
  * A landing on the Project Dashboard — DSH-008 for an external entity's person (Blueprint §20.2) — is opened for one
@@ -21,7 +21,7 @@ import { dashboardProblemMessage } from './problems.ts';
  * entity's people see their own entity's projects and nothing of another's (ADR-013).
  */
 export function ProjectLanding(): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [params, setParams] = useSearchParams();
   const page = pageFrom(params);
   const load = useCallback(
@@ -66,10 +66,14 @@ export function ProjectLanding(): ReactElement {
         <tbody>
           {projects.data.items.map((project) => (
             <tr key={project.id}>
-              <SelectRowCell id={project.id} name={project.title.text} selection={selection} />
+              <SelectRowCell
+                id={project.id}
+                name={projectTitle(project, language)}
+                selection={selection}
+              />
               <td>
-                <Link to={`/projects/${project.id}`} lang={languageTag(project.title.language)}>
-                  {project.title.text}
+                <Link to={`/projects/${project.id}`} lang={projectTitleLanguage(project, language)}>
+                  {projectTitle(project, language)}
                 </Link>
               </td>
               <td className="cell--ltr">{project.formalProjectId ?? t('common.values.none')}</td>

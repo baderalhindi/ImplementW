@@ -1,4 +1,4 @@
-import { checkText, CODE_LENGTH } from '@/features/identity-access/forms.ts';
+import { checkText, CODE_LENGTH, optionalText } from '@/features/identity-access/forms.ts';
 import { narrativeRequest } from '@/features/progress/progressUpdate.ts';
 import { TEXT_LENGTH } from '@/features/projects/registration.ts';
 import { type Language } from '@/shared/i18n/i18n.ts';
@@ -19,6 +19,8 @@ export interface ActivityValues {
   parentActivityId: string;
   wbsCode: string;
   name: string;
+  /** The English name (4 Dec 2026): optional, shown on an English screen. */
+  nameEn: string;
   requestedStartDate: string;
   plannedDurationDays: string;
   sortOrder: string;
@@ -38,6 +40,7 @@ export function checkActivity(values: ActivityValues): FieldCodes {
   return {
     wbsCode: checkText(values.wbsCode, { required: true, maxLength: CODE_LENGTH }),
     name: checkText(values.name, { required: true, maxLength: TEXT_LENGTH }),
+    nameEn: checkText(values.nameEn, { maxLength: TEXT_LENGTH, script: 'en' }),
     requestedStartDate: checkDate(values.requestedStartDate),
     plannedDurationDays: checkDays(values.plannedDurationDays, { min: 1, required: true }),
     sortOrder: checkDays(values.sortOrder, { min: 0, required: false }),
@@ -49,6 +52,7 @@ export function emptyActivity(sortOrder: number, requestedStartDate: string): Ac
     parentActivityId: '',
     wbsCode: '',
     name: '',
+    nameEn: '',
     requestedStartDate,
     plannedDurationDays: '',
     sortOrder: String(sortOrder),
@@ -60,6 +64,7 @@ export function activityValuesOf(activity: ScheduleActivityDetail): ActivityValu
     parentActivityId: activity.parentActivityId ?? '',
     wbsCode: activity.wbsCode,
     name: activity.name.text,
+    nameEn: activity.nameEn ?? '',
     requestedStartDate: activity.requestedStartDate,
     plannedDurationDays: String(activity.plannedDurationDays),
     sortOrder: String(activity.sortOrder),
@@ -76,6 +81,7 @@ export function toActivityRequest(
     parentActivityId: values.parentActivityId === '' ? null : values.parentActivityId,
     wbsCode: values.wbsCode.trim(),
     name: narrativeRequest(values.name, language, before?.name ?? null),
+    nameEn: optionalText(values.nameEn),
     requestedStartDate: values.requestedStartDate,
     plannedDurationDays: Number(values.plannedDurationDays),
     sortOrder: values.sortOrder.trim() === '' ? 0 : Number(values.sortOrder),
@@ -114,6 +120,7 @@ export function withRequestedStart(
     wbsCode: activity.wbsCode,
     // Unchanged, so it keeps the language it was entered in; the interface language is never used.
     name: narrativeRequest(activity.name.text, 'en', activity.name),
+    nameEn: activity.nameEn ?? null,
     requestedStartDate,
     plannedDurationDays: activity.plannedDurationDays,
     sortOrder: activity.sortOrder,

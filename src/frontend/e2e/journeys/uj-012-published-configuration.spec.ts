@@ -266,9 +266,9 @@ async function registerAndAssess(page: Page, projectId: string, title: string): 
   await page.goto(`/projects/${projectId}/risks`);
   await page.getByRole('button', { name: 'Register risk' }).click();
   const form = page.getByRole('dialog', { name: 'Register risk' });
-  await form.getByLabel('Title').fill(title);
+  await form.getByLabel(/^Title/).fill(title);
   await form
-    .getByLabel('Description')
+    .getByLabel(/^Description/)
     .fill('The contractor may not mobilise by the planned start.');
   await form.getByLabel('Category').selectOption({ label: 'Weather' });
   await form.getByRole('button', { name: 'Save' }).click();

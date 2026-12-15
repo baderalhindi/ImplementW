@@ -107,7 +107,14 @@ const ICONS = {
 } as const satisfies Record<WidgetUnknownReason, string>;
 
 /** A widget with no data: its reason as a flag and a sentence, never a 0 or an empty chart (BR-DSH-013 to -015). */
-export function UnknownValue({ reason }: { reason: WidgetUnknownReason }): ReactElement {
+export function UnknownValue({
+  reason,
+  notApplicableExplanation,
+}: {
+  reason: WidgetUnknownReason;
+  /** What the page knows is missing where the general "not applicable" would leave the reader guessing. */
+  notApplicableExplanation?: string | undefined;
+}): ReactElement {
   const { t } = useI18n();
   const words = UNKNOWN_REASONS[reason];
   return (
@@ -118,7 +125,11 @@ export function UnknownValue({ reason }: { reason: WidgetUnknownReason }): React
         state={reason}
         tone={reason === 'SOURCE_UNAVAILABLE' ? 'warning' : 'neutral'}
       />
-      <p className="widget__explanation">{t(words.explanation)}</p>
+      <p className="widget__explanation">
+        {reason === 'NOT_APPLICABLE' && notApplicableExplanation !== undefined
+          ? notApplicableExplanation
+          : t(words.explanation)}
+      </p>
     </div>
   );
 }

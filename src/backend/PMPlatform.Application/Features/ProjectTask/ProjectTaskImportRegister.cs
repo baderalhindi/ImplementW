@@ -6,6 +6,7 @@ using PMPlatform.Application.Features.Project.Contracts;
 using PMPlatform.Application.Features.MasterDataConfig.Contracts;
 using PMPlatform.Application.Features.ProjectTask.Contracts;
 using PMPlatform.Application.Features.Schedule.Contracts;
+using PMPlatform.Domain.Common;
 
 namespace PMPlatform.Application.Features.ProjectTask;
 
@@ -29,7 +30,14 @@ internal sealed class ProjectTaskImportRegister(IProjectTaskService tasks, ISche
         ["priorityItemId"] = PriorityColumn,
         ["title.text"] = TitleColumn,
         ["description.text"] = DescriptionColumn,
+        ["titleEn"] = TitleColumn + "_en",
+        ["descriptionEn"] = DescriptionColumn + "_en",
     };
+
+    private static readonly (ImportColumn Arabic, ImportColumn English) Title = ProjectImportScope.TextColumns(TitleColumn, true, "The task's title.", "عنوان المهمة.");
+
+    private static readonly (ImportColumn Arabic, ImportColumn English) Description =
+        ProjectImportScope.TextColumns(DescriptionColumn, false, "The task's description.", "وصف المهمة.");
 
     public string Code => ImportRegisterCodes.ProjectTask;
 
@@ -40,8 +48,10 @@ internal sealed class ProjectTaskImportRegister(IProjectTaskService tasks, ISche
     public IReadOnlyList<ImportColumn> Columns { get; } =
     [
         ProjectImportScope.Column,
-        new(TitleColumn, ImportValueKind.Text, Required: true, "The task's title.", "عنوان المهمة.") { MaxLength = 2000 },
-        new(DescriptionColumn, ImportValueKind.Text, Required: false, "The task's description.", "وصف المهمة.") { MaxLength = 2000 },
+        Title.Arabic,
+        Title.English,
+        Description.Arabic,
+        Description.English,
         ProjectImportScope.Language,
         new(StartColumn, ImportValueKind.Date, Required: true, "The planned start date.", "تاريخ البداية المخطط."),
         new(FinishColumn, ImportValueKind.Date, Required: true, "The planned finish date, not before the start.", "تاريخ النهاية المخطط، لا يسبق البداية."),
@@ -98,16 +108,21 @@ internal sealed class ProjectTaskImportRegister(IProjectTaskService tasks, ISche
             return ImportRowResult.Rejected(issues);
         }
 
+        // The title of the file's language is required, so it has a text.
+        (NarrativeText? title, string? titleEn) = ProjectImportScope.Texts(record, TitleColumn, Title.English.Key);
+        (NarrativeText? description, string? descriptionEn) = ProjectImportScope.Texts(record, DescriptionColumn, Description.English.Key);
         ProjectTaskDraft draft = new(
             projectId,
             parent,
             activity,
-            ProjectImportScope.Narrative(record, TitleColumn)!,
-            ProjectImportScope.Narrative(record, DescriptionColumn),
+            title!,
+            description,
             assignee,
             priority,
             record.Date(StartColumn)!.Value,
-            record.Date(FinishColumn)!.Value);
+            record.Date(FinishColumn)!.Value,
+            titleEn,
+            descriptionEn);
         AdministrationResult<Versioned<ProjectTaskDetail>> created = await tasks.CreateTaskAsync(context.ActorId, draft, cancellationToken).ConfigureAwait(false);
         return created.Succeeded ? ImportRowResult.Created(created.Value.Value.Id) : AdministrationImportIssues.Rejected(created.Error, ColumnOfField);
     }

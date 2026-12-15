@@ -153,6 +153,16 @@ function ConcernForm({
         onChange={set('title')}
         error={fields.errorOf('title')}
       />
+      <TextField
+        label={t('issuesChallenges.fields.titleEn')}
+        name="titleEn"
+        dir="ltr"
+        lang="en"
+        value={values.titleEn}
+        onChange={set('titleEn')}
+        hint={t('issuesChallenges.form.englishHint')}
+        error={fields.errorOf('titleEn')}
+      />
       <TextAreaField
         label={t('issuesChallenges.fields.description')}
         name="description"
@@ -166,6 +176,16 @@ function ConcernForm({
         value={values.description}
         onChange={set('description')}
         error={fields.errorOf('description')}
+      />
+      <TextAreaField
+        label={t('issuesChallenges.fields.descriptionEn')}
+        name="descriptionEn"
+        dir="ltr"
+        lang="en"
+        maxLength={TEXT_LENGTH}
+        value={values.descriptionEn}
+        onChange={set('descriptionEn')}
+        error={fields.errorOf('descriptionEn')}
       />
       {creatingBlind ? (
         <p className="form__note">{t('issuesChallenges.form.cataloguesUnreadable')}</p>

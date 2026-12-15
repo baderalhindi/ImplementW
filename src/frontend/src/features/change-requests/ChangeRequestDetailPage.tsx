@@ -58,6 +58,7 @@ import {
   useOptionalProject,
 } from './useChangeRequestData.ts';
 import { sarWhole } from '@/shared/format/money.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 /** The notices SCR-106 hands over when it lands here. */
 const ARRIVAL_NOTICES: Record<string, TranslationKey> = {
@@ -123,7 +124,7 @@ const TARGET_SCREENS: Partial<Record<ChangeAuthorizationDetail['authorizationSco
  * MOD-044, and the materiality is the server's: recorded at review, or previewed before.
  */
 export function ChangeRequestDetailPage(): ReactElement | null {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   const { session } = useSession();
   const permissions = usePermissions();
   const { changeRequestId = '' } = useParams();
@@ -272,7 +273,9 @@ export function ChangeRequestDetailPage(): ReactElement | null {
               description:
                 project === null
                   ? t('changeRequests.detail.projectUnreadable')
-                  : t('changeRequests.detail.ofProject', { project: project.title.text }),
+                  : t('changeRequests.detail.ofProject', {
+                      project: projectTitle(project, language),
+                    }),
             })}
       />
       <p>

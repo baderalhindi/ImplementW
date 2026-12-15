@@ -87,6 +87,38 @@ public sealed class ReferenceDataImportTests(IdentityTestHost host)
     }
 
     [Fact]
+    public async Task TheEnglishUserTemplateTakesTheEnglishNameWhichScreensAreTold()
+    {
+        string run = Run().ToLowerInvariant();
+        using HttpClient client = host.Api.CreateClient();
+        Session administrator = await client.SignInOrFailAsync(1);
+
+        using HttpResponseMessage template = await client.TemplateAsync(AdministrationApi.Users, administrator.AccessToken, "en");
+        string[] english = ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync());
+        Assert.Contains("display_name_en", english);
+        Assert.DoesNotContain("display_name", english);
+        string[] header = ["legacy_id", "user_type", "username", "display_name_en", "email", "directory_subject_id"];
+        JsonObject refused = await (await client.UploadAsync(AdministrationApi.Users, administrator.AccessToken, ImportApi.Workbook(header,
+            [$"E{run}-1", "INTERNAL", $"imp.{run}.a", null, $"a.{run}@ahda.test", $"SUBJ-{run}-A"],
+            [$"E{run}-2", "INTERNAL", $"imp.{run}.b", "سارة", $"b.{run}@ahda.test", $"SUBJ-{run}-B"]), commit: false)).ReadObjectAsync();
+        Assert.Contains("2 display_name_en REQUIRED", ImportApi.IssuesOf(refused));
+        Assert.Contains(ImportApi.IssuesOf(refused), issue => issue.StartsWith("3 display_name_en ", StringComparison.Ordinal));
+
+        JsonObject report = await (await client.UploadAsync(AdministrationApi.Users, administrator.AccessToken, ImportApi.Workbook(header,
+            [$"E{run}-3", "INTERNAL", $"imp.{run}.c", "Sara Ahmed", $"c.{run}@ahda.test", $"SUBJ-{run}-C"]), commit: true)).ReadObjectAsync();
+        Assert.Empty(ImportApi.IssuesOf(report));
+
+        string row = Assert.Single(await host.Database.QueryAsync(
+            $"SELECT id::text || '|' || display_name || '|' || display_name_en FROM identity_access.\"user\" WHERE username = 'imp.{run}.c'"));
+        string[] parts = row.Split('|');
+        Assert.Equal(["Sara Ahmed", "Sara Ahmed"], parts[1..]);
+        using HttpRequestMessage names = new(HttpMethod.Get, $"/api/v1/display-names?userId={parts[0]}");
+        names.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", administrator.AccessToken);
+        JsonObject told = await (await client.SendAsync(names)).ReadObjectAsync();
+        Assert.Equal("Sara Ahmed", told["users"]![0]!["displayNameEn"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task AUserRowIsHeldToTheRulesOfItsType()
     {
         string run = Run().ToLowerInvariant();

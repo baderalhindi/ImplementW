@@ -216,7 +216,7 @@
     "summary": "أنشئ المشروع مسودةً، وأكمل بياناته، ثم قدّمه إلى الهيئة للمراجعة.",
     "sections": [
       {
-        "heading": "إنشاء المسودة",
+        "heading": "تسجيل المسودة",
         "paragraphs": [
           "يبدأ المشروع الجديد مسودةً، ولا يحصل على [[projects.fields.formalProjectId]] إلا عند اعتماد الهيئة له، وإلى ذلك الحين يظهر رقمه في السجل بعبارة «[[projects.formalProjectId.notIssued]]»."
         ],

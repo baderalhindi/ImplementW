@@ -11,9 +11,13 @@ export interface DonutSizes {
 /** Null outside a page of designed visuals: a donut there keeps the ring its own room gives it. */
 export const DonutSizesContext = createContext<DonutSizes | null>(null);
 
-/** The group a donut's ring is matched in: its visual's width on its grid; null outside a visual. */
+/**
+ * The group a donut's ring is matched in: its visual's size on its grid, width and height (10 Dec 2026: resizing one donut resized another of
+ * its width); null outside a visual.
+ */
 export function donutGroupOf(element: HTMLElement | null): string | null {
   const visual = element?.closest<HTMLElement>('.visual');
   const width = visual?.style.getPropertyValue('--visual-width') ?? '';
-  return visual === null || visual === undefined || width === '' ? null : width;
+  const height = visual?.style.getPropertyValue('--visual-height') ?? '';
+  return visual === null || visual === undefined || width === '' ? null : `${width}x${height}`;
 }

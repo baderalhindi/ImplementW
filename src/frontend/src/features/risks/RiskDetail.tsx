@@ -8,6 +8,7 @@ import { type SessionUser } from '@/features/identity-access/session/sessionApi.
 import { Detail } from '@/features/projects/components/Detail.tsx';
 import { type ProjectDetail } from '@/features/projects/api/types.ts';
 import { todayUtc } from '@/features/tasks/taskRules.ts';
+import { textIn, titleIn } from '@/features/projects/projectText.ts';
 import { type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
 import { TableContainer } from '@/shared/ui/Layout.tsx';
 import { SelectAllHeader, SelectRowCell } from '@/shared/ui/rowSelection.tsx';
@@ -72,7 +73,7 @@ interface RiskDetailProps {
  * (access.ts: navigation, not protection); a closed risk is read-only until it is reopened.
  */
 export function RiskDetail({ project, user, riskId }: RiskDetailProps): ReactElement {
-  const { t, formatDateTime } = useI18n();
+  const { t, language, formatDateTime } = useI18n();
   const location = useLocation();
   const permissions = usePermissions();
   const record = useRiskRecord(riskId);
@@ -213,7 +214,7 @@ export function RiskDetail({ project, user, riskId }: RiskDetailProps): ReactEle
     <div className="progress risk-detail">
       {back}
       <PageNotice notice={notice} />
-      <h2 dir="auto">{risk.title.text}</h2>
+      <h2 dir="auto">{titleIn(risk, language)}</h2>
       {commands.length > 0 && (
         <div className="risk-detail__commands" role="group" aria-label={t('risks.detail.commands')}>
           {commands.map((entry) => (
@@ -299,7 +300,7 @@ export function RiskDetail({ project, user, riskId }: RiskDetailProps): ReactEle
       <section className="section" aria-labelledby="risk-description">
         <h3 id="risk-description">{t('risks.fields.description')}</h3>
         <p dir="auto" className="risk-detail__text">
-          {risk.description.text}
+          {textIn(language, risk.description, risk.descriptionEn)}
         </p>
       </section>
 

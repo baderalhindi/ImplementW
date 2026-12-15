@@ -9,26 +9,30 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 import { TableContainer } from '@/shared/ui/Layout.tsx';
 import { SelectAllHeader, SelectRowCell } from '@/shared/ui/rowSelection.tsx';
 import { type SortDirection, SortHeader } from '@/shared/ui/SortHeader.tsx';
+import { StatusBadge } from '@/shared/ui/StatusBadge.tsx';
 import { useRowSelection } from '@/shared/ui/useRowSelection.ts';
 
 import { type PortfolioFilters } from '../api/dashboardsApi.ts';
 import {
+  type FigureFormat,
   type GroupBy,
   type TableCell,
   type TableColumn,
   type TableResult,
   type TableRow,
 } from './designApi.ts';
+import { formatOf, isAutomatic } from './figureFormat.ts';
 import {
   cellExact,
   cellText,
+  columnFigureUnit,
   columnHeading,
   groupsRows,
   isFigureType,
   sortedRows,
   type TableSort,
 } from './tableColumns.ts';
-import { riskCellPath } from './riskFields.ts';
+import { riskCellPath, RISK_GROUP_FIELD, riskRatingTone } from './riskFields.ts';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { drillPath, GROUP_BYS } from './visuals.ts';
 
@@ -41,19 +45,23 @@ const UNSORTED = { key: '', direction: 'ascending' as SortDirection };
  * A column table as the dashboard's section tables draw theirs (20 Nov 2026): a selection column with export, the columns' headings (each sorts
  * the drawn rows, for the viewer only), cells formatted by their column's type (an amount compact with its full figure on hover, n%, ±points, a
  * date, the On plan badge), the grouping cells opening the projects under them and a title the project, the totals row, and the note when the
- * rows were cut at 500. With `filters` (on the dashboard) the cells link; in the designer they do not.
+ * rows were cut at 500. With `filters` (on the dashboard) the cells link; in the designer they do not. A column with a format (13 Dec 2026,
+ * figureFormat.ts) writes its numbers as that says.
  */
 export function ColumnTable({
   caption,
   columns,
   table,
   showTotals,
+  formats,
   filters,
 }: {
   caption: string;
   columns: readonly TableColumn[];
   table: TableResult;
   showTotals: boolean;
+  /** The table's figure formats, each for one of its columns; absent or null when every column is written as its type says. */
+  formats?: readonly FigureFormat[] | null | undefined;
   filters: PortfolioFilters | undefined;
 }): ReactElement {
   const { t, language } = useI18n();
@@ -65,7 +73,9 @@ export function ColumnTable({
   const types = table.columnTypes;
   const textOf = (cell: TableCell, at: number) => {
     const column = columns[at];
-    return column === undefined ? '' : cellText(column, types[at], cell, names, t, language);
+    return column === undefined
+      ? ''
+      : cellText(column, types[at], cell, names, t, language, formatOf({ formats }, column));
   };
   const order: TableSort | null =
     sort.key === '' ? null : { column: Number(sort.key), direction: sort.direction };
@@ -125,6 +135,13 @@ export function ColumnTable({
         <td key={at}>
           <span className="value--unavailable">{words}</span>
         </td>
+      ) : columnFigureUnit(type) !== null && !isAutomatic(formatOf({ formats }, column)) ? (
+        <td key={at}>
+          {/* A formatted figure reads in its own words' order: a bare number left to right, an amount or a unit's word in the language's. */}
+          <span dir="auto" className="value--nowrap" {...hintTip(cellExact(type, cell, t))}>
+            {words}
+          </span>
+        </td>
       ) : type === 'COUNT' ? (
         <td key={at} dir="ltr" className="cell--ltr">
           {words}
@@ -143,8 +160,18 @@ export function ColumnTable({
       );
     }
     const href = row === null ? undefined : hrefOf(column, cell, row);
+    // A risk's rating as the Risk register shows it: High red, Medium orange, Low green (11 Dec 2026).
+    const rating =
+      column.kind === 'FIELD' &&
+      column.key === RISK_GROUP_FIELD &&
+      column.aggregation === 'NONE' &&
+      cell.key !== null
+        ? riskRatingTone(cell.key, riskMatrix)
+        : null;
     const content =
-      href === undefined ? (
+      rating !== null ? (
+        <StatusBadge label={words} tone={rating} />
+      ) : href === undefined ? (
         <span dir="auto">{words}</span>
       ) : (
         <Link

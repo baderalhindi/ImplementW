@@ -21,9 +21,12 @@ public sealed record ProjectFollowUpRequest(
     decimal? DeclaredActualSpendPercent = null,
     DateOnly? DeclaredAsOf = null,
     bool? EntityUpdateCompliant = null,
-    NarrativeTextRequest? Note = null)
+    NarrativeTextRequest? Note = null,
+    string? CurrentObstacleEn = null,
+    string? NextActionEn = null)
 {
     private const int OwnerLength = 200;
+    private const int EnglishLength = 2000;
 
     internal List<FieldError> Validate(out ProjectFollowUpChanges? changes)
     {
@@ -31,6 +34,8 @@ public sealed record ProjectFollowUpRequest(
         NarrativeText? obstacle = CurrentObstacle?.Validate("currentObstacle", errors);
         NarrativeText? nextAction = NextAction?.Validate("nextAction", errors);
         NarrativeText? note = Note?.Validate("note", errors);
+        string? obstacleEn = RequestValidation.OptionalEnglish(CurrentObstacleEn, "currentObstacleEn", EnglishLength, errors);
+        string? nextActionEn = RequestValidation.OptionalEnglish(NextActionEn, "nextActionEn", EnglishLength, errors);
         RequestValidation.Optional(NextActionOwner, "nextActionOwner", OwnerLength, errors);
         Percent(DeclaredPlannedPercent, "declaredPlannedPercent", errors);
         Percent(DeclaredActualPercent, "declaredActualPercent", errors);
@@ -39,7 +44,7 @@ public sealed record ProjectFollowUpRequest(
         changes = errors.Count == 0
             ? new ProjectFollowUpChanges(
                 obstacle, nextAction, NextActionOwner?.Trim(), NextActionDueDate, DeclaredPlannedPercent, DeclaredActualPercent, DeclaredPlannedSpendPercent,
-                DeclaredActualSpendPercent, DeclaredAsOf, EntityUpdateCompliant, note)
+                DeclaredActualSpendPercent, DeclaredAsOf, EntityUpdateCompliant, note, obstacleEn, nextActionEn)
             : null;
         return errors;
     }

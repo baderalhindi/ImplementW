@@ -4,6 +4,7 @@ import { type ReactElement } from 'react';
 import { ImportAction } from '@/features/data-import/ImportAction.tsx';
 import { useSession } from '@/features/identity-access/session/useSession.ts';
 import { isForbidden } from '@/features/risks/problems.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { PageHeader } from '@/shared/ui/Layout.tsx';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States.tsx';
@@ -39,13 +40,13 @@ const PAGE_TEXT = {
  * requires `projectId`). Concerns are raised from a project's own register. Under RequireSession, so a session is held.
  */
 export function ConcernRegisterPage({ concernType }: { concernType: ConcernType }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { session } = useSession();
   const portfolio = useConcernPortfolio(concernType);
   const rowActions = useRowActions<ConcernEntry>({
     permission: 'CONCERN_MANAGE',
     changeable: ({ project: owner }) => owner.status !== 'CLOSED',
-    name: ({ concern }) => concern.title.text,
+    name: ({ concern }) => titleIn(concern, language),
     editTo: ({ concern, project: owner }) => `${concernPath(owner.id, concern.id)}?edit=1`,
     remove: ({ concern }) => concernsApi.remove(concern.id),
     onDeleted: portfolio.reload,

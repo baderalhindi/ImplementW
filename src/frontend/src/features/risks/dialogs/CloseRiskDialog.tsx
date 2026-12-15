@@ -2,6 +2,7 @@ import { type ReactElement, type SyntheticEvent, useRef, useState } from 'react'
 
 import { useSaveAction } from '@/features/identity-access/forms.ts';
 import { TEXT_LENGTH } from '@/features/projects/registration.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type ApiResponse } from '@/shared/api/httpClient.ts';
 import { useFieldErrors } from '@/shared/forms/useFieldErrors.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -29,11 +30,11 @@ interface CloseRiskDialogProps {
  * field. The person is told what closing does: an ACTIVE acceptance ends, open actions stay, history is kept.
  */
 export function CloseRiskDialog(props: CloseRiskDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   return (
     <Dialog
       open
-      title={t('risks.close.title', { risk: props.risk.data.title.text })}
+      title={t('risks.close.title', { risk: titleIn(props.risk.data, language) })}
       onClose={props.onClose}
     >
       <CloseForm {...props} />

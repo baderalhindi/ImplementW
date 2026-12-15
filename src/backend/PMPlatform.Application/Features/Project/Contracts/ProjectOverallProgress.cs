@@ -23,7 +23,8 @@ public sealed record ProjectStageFigure(string StageCode, BilingualLabel Name, d
 /// <item>No method: the declared figure, as imported or entered, labelled as declared.</item>
 /// </list>
 /// <see cref="NeedsSetup"/> is true while there is no method, or the stage method has no plan. <see cref="MethodChangeNeedsReason"/> is true once
-/// a progress update was approved.
+/// a progress update was approved. <see cref="CurrentStageName"/> names <see cref="CurrentStageCode"/> from the stage list in force, whatever the
+/// method, so a screen never shows the bare code.
 /// </summary>
 public sealed record ProjectOverallProgress(
     ProjectProgressMethod? Method,
@@ -34,7 +35,8 @@ public sealed record ProjectOverallProgress(
     string? CurrentStageCode,
     IReadOnlyList<ProjectStageFigure> Stages,
     bool NeedsSetup,
-    bool MethodChangeNeedsReason)
+    bool MethodChangeNeedsReason,
+    BilingualLabel? CurrentStageName = null)
 {
     public static ProjectOverallProgress None { get; } = new(null, null, null, null, null, null, [], true, false);
 }

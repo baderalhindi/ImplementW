@@ -16,14 +16,17 @@ public sealed record RiskRequest(
     Guid? RiskCategoryItemId,
     Guid? OwnerUserId,
     DateOnly? IdentifiedDate,
-    DateOnly? NextReviewDate)
+    DateOnly? NextReviewDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null)
 {
     internal List<FieldError> Validate(out RiskChanges? changes)
     {
         List<FieldError> errors = [];
         (NarrativeText? title, NarrativeText? description) = ValidateInputs(errors);
+        (string? titleEn, string? descriptionEn) = EnglishInputs.Validate(TitleEn, DescriptionEn, errors);
         changes = errors.Count == 0
-            ? new RiskChanges(title!, description!, RiskCategoryItemId!.Value, OwnerUserId, IdentifiedDate!.Value, NextReviewDate)
+            ? new RiskChanges(title!, description!, RiskCategoryItemId!.Value, OwnerUserId, IdentifiedDate!.Value, NextReviewDate, titleEn, descriptionEn)
             : null;
         return errors;
     }
@@ -54,7 +57,9 @@ public sealed record RiskCreateRequest(
     Guid? RiskCategoryItemId,
     Guid? OwnerUserId,
     DateOnly? IdentifiedDate,
-    DateOnly? NextReviewDate)
+    DateOnly? NextReviewDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null)
 {
     internal List<FieldError> Validate(out RiskDraft? draft)
     {
@@ -62,8 +67,9 @@ public sealed record RiskCreateRequest(
         RequestValidation.RequireId(ProjectId, "projectId", errors);
         (NarrativeText? title, NarrativeText? description) =
             new RiskRequest(Title, Description, RiskCategoryItemId, OwnerUserId, IdentifiedDate, NextReviewDate).ValidateInputs(errors);
+        (string? titleEn, string? descriptionEn) = EnglishInputs.Validate(TitleEn, DescriptionEn, errors);
         draft = errors.Count == 0
-            ? new RiskDraft(ProjectId!.Value, title!, description!, RiskCategoryItemId!.Value, OwnerUserId, IdentifiedDate!.Value, NextReviewDate)
+            ? new RiskDraft(ProjectId!.Value, title!, description!, RiskCategoryItemId!.Value, OwnerUserId, IdentifiedDate!.Value, NextReviewDate, titleEn, descriptionEn)
             : null;
         return errors;
     }

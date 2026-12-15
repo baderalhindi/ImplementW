@@ -1,5 +1,6 @@
 import { type SyntheticEvent, type ReactElement, useCallback, useRef, useState } from 'react';
 
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
@@ -225,7 +226,7 @@ function AssignRoleForm({ fixedUser, onClose, onAssigned }: AssignRoleFormProps)
         ) : (
           <p className="form__readonly">
             <span className="field__label">{t('identityAccess.assignRole.user')}</span>
-            {fixedUser.displayName}
+            {personNameIn(fixedUser, language)}
           </p>
         )}
         <SelectField

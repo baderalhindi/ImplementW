@@ -22,13 +22,14 @@ import { SubjectSummary } from '../components/SubjectSummary.tsx';
 import { WithdrawDialog } from '../dialogs/WithdrawDialog.tsx';
 import { INSTANCE_STATUSES, instanceTone } from '../presentation.ts';
 import { approvalProblemMessage } from '../problems.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 /**
  * SCR-101 My Requests: the approval runs the caller requested, newest first. A request still PENDING can be withdrawn
  * here (MOD-044); an overdue task is escalated from the request's history (MOD-045), where the tasks are listed.
  */
 export function MyRequestsPage(): ReactElement {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   const [params, setParams] = useSearchParams();
   const page = pageFrom(params);
   const status = INSTANCE_STATUSES.find((candidate) => candidate === params.get('status'));
@@ -50,7 +51,7 @@ export function MyRequestsPage(): ReactElement {
     const project =
       request.project == null
         ? ''
-        : ` ${[request.project.formalProjectId, request.project.title.text].filter((part) => part !== null).join(' ')}`;
+        : ` ${[request.project.formalProjectId, projectTitle(request.project, language)].filter((part) => part !== null).join(' ')}`;
     return `${kind}${project} (${t('approvals.subject.revision', { revision: request.subject.revisionNo })})`;
   };
 

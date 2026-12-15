@@ -16,6 +16,8 @@ internal sealed class ProjectTaskConfiguration : IEntityTypeConfiguration<Projec
         builder.HasRowVersion();
         builder.HasNarrative(e => e.Title, "title");
         builder.HasNarrative(e => e.Description, "description");
+        builder.Property(e => e.TitleEn).HasMaxLength(2000);
+        builder.Property(e => e.DescriptionEn).HasMaxLength(2000);
         builder.HasNarrative(e => e.BlockedReason, "blocked_reason");
         builder.Property(e => e.ActualPercentComplete).HasPrecision(18, 4);
         builder.Property(e => e.ReopenedCount).HasDatabaseDefault(0);

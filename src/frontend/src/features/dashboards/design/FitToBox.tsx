@@ -9,7 +9,12 @@ import {
   useState,
 } from 'react';
 
+import { type Visual } from './designApi.ts';
 import { fitScale, fitsToBox, largestFit, MIN_FIT_SCALE } from './fitToBox.ts';
+import { keptLegendPosition, LegendPositionContext } from './legendPosition.ts';
+
+/** Marks a body taller than its room with its coverage line: set as the body is measured, outside React, so each measure starts without it. */
+const NOTE_COVERED = 'data-note-covered';
 
 /**
  * A visual's body (`className`, the element scaled) drawn whole in the room its visual gives it: laid out at that room's size, and, where what
@@ -38,7 +43,12 @@ export function FitToBox({
     // out at its room's size over the scale (so it fills the room once scaled): each scale tried is laid out and measured here, then the
     // body's own size is put back.
     const measure = () => {
-      const room = { width: outer.clientWidth, height: outer.clientHeight };
+      // The room's exact width: clientWidth rounds, and text measured half a pixel wider than it is drawn can take a line fewer, then be cut off.
+      const exactWidth = Number.parseFloat(getComputedStyle(outer).width);
+      const room = {
+        width: Number.isNaN(exactWidth) ? outer.clientWidth : exactWidth,
+        height: outer.clientHeight,
+      };
       // Measured at its own height (auto): a part that fills the body (100% of its height) and clips what it holds would hide the overflow.
       const layOut = (at: number) => {
         inner.style.inlineSize = `${String(room.width / at)}px`;
@@ -54,6 +64,11 @@ export function FitToBox({
       const { inlineSize, blockSize, zoom } = inner.style;
       inner.style.zoom = '';
       layOut(1);
+      // A short card gives up its coverage line only where the line has no room under the figure (styles.css reads the mark).
+      inner.removeAttribute(NOTE_COVERED);
+      if (inner.scrollHeight > room.height + 1) {
+        inner.setAttribute(NOTE_COVERED, '');
+      }
       const least = fitScale({ width: inner.scrollWidth, height: inner.scrollHeight }, room);
       const best = least === 1 ? 1 : largestFit(least, fitsAt);
       inner.style.inlineSize = inlineSize;
@@ -84,12 +99,13 @@ export function FitToBox({
   }, []);
   // Too large to fit at a readable size: drawn at the least readable scale (zoom, which scales the layout too) and scrolled in its visual.
   const scrolls = scale < MIN_FIT_SCALE;
+  // A body drawn smaller is whole, yet its box still reports the size it was laid out at: only one drawn at the least scale scrolls.
   const boxScrolls = useScrolls(box);
   return (
     <div
       ref={box}
       className={scrolls ? 'visual__fit is-scrolling' : 'visual__fit'}
-      {...scrollRegion(boxScrolls, label)}
+      {...scrollRegion(scrolls && boxScrolls, label)}
     >
       <div
         ref={content}
@@ -126,7 +142,7 @@ export function VisualBodyBox({
   fitted,
   children,
 }: {
-  visual: { visualType: string; section?: string | null | undefined };
+  visual: Pick<Visual, 'visualType' | 'section' | 'showLegend' | 'legendPosition'>;
   className: string;
   /** The visual's title: the name of its body when the body scrolls and so takes keyboard focus. */
   label: string;
@@ -134,14 +150,19 @@ export function VisualBodyBox({
   fitted?: boolean;
   children: ReactNode;
 }): ReactElement {
-  return (fitted ?? fitsToBox(visual)) ? (
-    <FitToBox className={className} label={label}>
-      {children}
-    </FitToBox>
-  ) : (
-    <ScrolledBody className={className} label={label}>
-      {children}
-    </ScrolledBody>
+  // What the body draws puts its legend where the visual sets it (legendPosition.ts, 9 Dec 2026).
+  return (
+    <LegendPositionContext.Provider value={keptLegendPosition(visual)}>
+      {(fitted ?? fitsToBox(visual)) ? (
+        <FitToBox className={className} label={label}>
+          {children}
+        </FitToBox>
+      ) : (
+        <ScrolledBody className={className} label={label}>
+          {children}
+        </ScrolledBody>
+      )}
+    </LegendPositionContext.Provider>
   );
 }
 

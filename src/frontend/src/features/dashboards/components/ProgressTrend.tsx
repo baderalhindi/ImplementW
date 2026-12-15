@@ -269,7 +269,9 @@ export function ProgressTrend({
                   <path
                     key={path}
                     d={path}
-                    pathLength={1}
+                    // Only the actual curve draws itself in, on a path length of 1; the planned curve keeps its real length so
+                    // its dashes show.
+                    pathLength={measure === 'ACTUAL_PERCENT' ? 1 : undefined}
                     className={`trend__line trend__line--${measure}`}
                   />
                 );

@@ -4,6 +4,7 @@ import { type SessionUser } from '@/features/identity-access/session/sessionApi.
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
 import { ConfirmCommandDialog } from '@/features/risks/dialogs/ConfirmCommandDialog.tsx';
 import { type MatrixState } from '@/features/risks/useRiskData.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type ApiResource } from '@/shared/api/useApiResource.ts';
 import { type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
 
@@ -52,7 +53,7 @@ export function ConcernDialogs({
   matrixState,
   onChanged,
 }: ConcernDialogsProps): ReactElement | null {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   if (dialog === null) {
     return null;
   }
@@ -107,7 +108,7 @@ export function ConcernDialogs({
     case 'submit':
       return (
         <NarrativeCommandDialog
-          title={t('issuesChallenges.submit.title', { concern: concern.data.title.text })}
+          title={t('issuesChallenges.submit.title', { concern: titleIn(concern.data, language) })}
           notes={[
             t('issuesChallenges.submit.validation'),
             t('issuesChallenges.submit.frozen'),

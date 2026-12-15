@@ -29,7 +29,8 @@ public sealed class RisksController(IRiskService risks, IRiskLifecycleService li
     [RequirePermission(PermissionCatalogue.RiskManage)]
     [ProducesResponseType<FileStreamResult>(StatusCodes.Status200OK, "application/octet-stream")]
     [EndpointName("Risk_DownloadRiskImportTemplate")]
-    public Task<IActionResult> DownloadImportTemplate(CancellationToken cancellationToken) => ImportTemplateAsync(imports, ImportRegisterCodes.Risk, cancellationToken);
+    public Task<IActionResult> DownloadImportTemplate([FromQuery] string? language, CancellationToken cancellationToken) =>
+        ImportTemplateAsync(imports, ImportRegisterCodes.Risk, language, cancellationToken);
 
     /// <summary>Validates the workbook in part <c>file</c>, or with <c>commit=true</c> imports it, all rows or none. Each row is decided on its own project, as the form's would be.</summary>
     [HttpPost("imports")]

@@ -4,6 +4,7 @@ import { useSaveAction } from '@/features/identity-access/forms.ts';
 import { MatrixUnavailable } from '@/features/risks/components/RiskHeatMap.tsx';
 import { type RiskMatrix } from '@/features/risks/riskRules.ts';
 import { type MatrixState } from '@/features/risks/useRiskData.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type ApiResponse } from '@/shared/api/httpClient.ts';
 import { type ApiResource } from '@/shared/api/useApiResource.ts';
 import { useFieldErrors } from '@/shared/forms/useFieldErrors.ts';
@@ -40,12 +41,12 @@ interface AssessConcernDialogProps {
  * version's rule and pinned to it (TASK-057 D-4), and is shown once saved.
  */
 export function AssessConcernDialog(props: AssessConcernDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { matrixState } = props;
   return (
     <Dialog
       open
-      title={t('issuesChallenges.assess.title', { concern: props.concern.data.title.text })}
+      title={t('issuesChallenges.assess.title', { concern: titleIn(props.concern.data, language) })}
       onClose={props.onClose}
     >
       {matrixState.data?.kind === 'ready' ? (

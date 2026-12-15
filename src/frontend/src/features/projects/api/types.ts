@@ -44,6 +44,8 @@ export interface ProjectSummary {
   /** Null until AHDA approves the registration (ADR-013). */
   formalProjectId: string | null;
   title: NarrativeText;
+  /** The English title (4 Dec 2026): a screen in English shows it, else `title`. Each `…En` field works the same way. */
+  titleEn?: string | null;
   classificationItemId: string;
   departmentId: string;
   externalEntityId: string | null;
@@ -60,11 +62,12 @@ export interface ProjectSummary {
   priorityItemId?: string | null;
   regionItemId?: string | null;
   cityItemId?: string | null;
-  /** The import batch that created the project: its Imported label (R3-4). */
+  /** The import batch that created the project (R3-4). No screen labels the project for it (13 Dec 2026). */
   projectImportBatchId?: string | null;
   declaredPlannedPercent?: number | null;
   declaredActualPercent?: number | null;
   currentObstacle?: NarrativeText | null;
+  currentObstacleEn?: string | null;
   /** RPMO's calculated columns, from the declared values and the on-plan thresholds in force. */
   indicators?: ProjectIndicators;
   /** Who answers the project's monthly update for its entity (the 5 Nov 2026 review §2.2). */
@@ -130,6 +133,8 @@ export interface ProjectOverallProgress {
   plannedPercent: number | null;
   asOf: string | null;
   currentStageCode: string | null;
+  /** The current stage's name from the stage list in force, whatever the method. */
+  currentStageName?: BilingualLabel | null;
   stages: ProjectStageFigure[];
   needsSetup: boolean;
   methodChangeNeedsReason: boolean;
@@ -156,7 +161,9 @@ export const FUNDING_SOURCES: FundingSource[] = [
 /** A project's follow-up as RPMO keeps it (R3-3). Every value is optional: a blank is "not available", never zero. */
 export interface ProjectFollowUp {
   currentObstacle: NarrativeText | null;
+  currentObstacleEn?: string | null;
   nextAction: NarrativeText | null;
+  nextActionEn?: string | null;
   nextActionOwner: string | null;
   nextActionDueDate: string | null;
   declaredPlannedPercent: number | null;
@@ -181,6 +188,9 @@ export interface ProjectFollowUpRequest {
   declaredAsOf: string | null;
   entityUpdateCompliant: boolean | null;
   note: NarrativeTextRequest | null;
+  /** The English versions (4 Dec 2026), optional. */
+  currentObstacleEn: string | null;
+  nextActionEn: string | null;
 }
 
 export interface ProjectFollowUpNote {
@@ -206,13 +216,16 @@ export interface ProjectFollowUpItem {
   nextActionOwner: string | null;
   nextActionDueDate: string | null;
   indicators: ProjectIndicators;
+  titleEn?: string | null;
+  currentObstacleEn?: string | null;
+  nextActionEn?: string | null;
 }
 
 /** The project the workspace (SCR-040–043) shows, with the ETag every change sends back. */
 export interface ProjectDetail extends ProjectSummary {
   description: NarrativeText | null;
-  /** The English title and strategic flag of an imported project (the 5 Nov 2026 review §5); null when not recorded. */
-  titleEn?: string | null;
+  descriptionEn?: string | null;
+  /** The strategic flag of an imported project (the 5 Nov 2026 review §5); null when not recorded. */
   isStrategic?: boolean | null;
   revisionNo: number;
   governanceProfileItemId: string;
@@ -262,6 +275,9 @@ export interface ProjectRequest {
   legacyReference: string | null;
   followUpOwnerUserId: string | null;
   proposedProjectManagerUserId: string | null;
+  /** The English title and description (4 Dec 2026), optional. */
+  titleEn: string | null;
+  descriptionEn: string | null;
 }
 
 export interface ProjectQuery {

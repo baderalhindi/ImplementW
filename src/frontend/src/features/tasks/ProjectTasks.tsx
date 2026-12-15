@@ -4,6 +4,7 @@ import { type ReactElement, useState } from 'react';
 import { ImportAction } from '@/features/data-import/ImportAction.tsx';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { type ProjectDetail } from '@/features/projects/api/types.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
 import { type Notice, PageNotice } from '@/shared/ui/PageNotice.tsx';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States.tsx';
@@ -32,7 +33,7 @@ export function ProjectTasks({
   project: ProjectDetail;
   user: SessionUser;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const board = useProjectBoard(project.id);
   const lookups = useTaskLookups();
   const [filter, setFilter] = useTaskStatusFilter();
@@ -46,7 +47,7 @@ export function ProjectTasks({
   const rowActions = useRowActions<TaskEntry>({
     permission: 'TASK_MANAGE',
     changeable: ({ project: owner }) => owner.status !== 'CLOSED',
-    name: ({ task }) => task.title.text,
+    name: ({ task }) => titleIn(task, language),
     onEdit: ({ task }) => {
       setDialog({ kind: 'edit', fromRow: true, taskId: task.id });
     },

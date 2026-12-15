@@ -138,6 +138,8 @@ public sealed class AuditTrailTests(IdentityTestHost host) : IDisposable
         string user = IdentityDatabase.UserId(6);
         using HttpClient signIn = host.Api.CreateClient();
         string token = (await signIn.SignInOrFailAsync(1)).AccessToken;
+        // An edit carries the mobile number, which this test leaves unchanged so that only the email is audited.
+        await host.Database.ExecuteAsync($"UPDATE identity_access.\"user\" SET mobile_number = '+966500000063' WHERE id = '{user}'");
         using HttpClient reader = host.Api.CreateClient();
         using HttpResponseMessage current = await reader.GetAsync($"{AdministrationApi.Users}/{user}", token);
         var body = await current.ReadObjectAsync();
@@ -146,6 +148,7 @@ public sealed class AuditTrailTests(IdentityTestHost host) : IDisposable
             username = body["username"]!.GetValue<string>(),
             displayName = body["displayName"]!.GetValue<string>(),
             email = "changed.r06@identity.test",
+            mobileNumber = body["mobileNumber"]!.GetValue<string>(),
             preferredLanguage = body["preferredLanguage"]!.GetValue<string>(),
             directorySubjectId = body["directorySubjectId"]!.GetValue<string>(),
             jobTitle = body["jobTitle"]?.GetValue<string>(),
@@ -160,7 +163,7 @@ public sealed class AuditTrailTests(IdentityTestHost host) : IDisposable
         }
         finally
         {
-            await host.Database.ExecuteAsync($"UPDATE identity_access.\"user\" SET email = 'r06@identity.test' WHERE id = '{user}'");
+            await host.Database.ExecuteAsync($"UPDATE identity_access.\"user\" SET email = 'r06@identity.test', mobile_number = NULL WHERE id = '{user}'");
         }
     }
 

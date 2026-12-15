@@ -76,6 +76,8 @@ interface TextFieldProps extends FieldBaseProps {
   autoComplete?: string | undefined;
   /** Latin-script values (usernames, emails, codes, numbers) stay left-to-right inside an Arabic form. */
   dir?: 'ltr' | 'rtl' | 'auto';
+  /** The language the value is written in, when the field asks for one (an English version, 4 Dec 2026). */
+  lang?: string | undefined;
   inputMode?: 'text' | 'numeric' | 'decimal' | 'tel' | 'email';
 }
 
@@ -91,6 +93,7 @@ export function TextField({
   type = 'text',
   autoComplete,
   dir,
+  lang,
   inputMode,
 }: TextFieldProps): ReactElement {
   const id = useId();
@@ -112,6 +115,7 @@ export function TextField({
         disabled={disabled}
         autoComplete={autoComplete}
         dir={dir}
+        lang={lang}
         inputMode={inputMode}
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={describedBy(hintId, errorId, hint, error)}
@@ -234,6 +238,9 @@ interface TextAreaFieldProps extends FieldBaseProps {
   rows?: number;
   /** The API's limit, announced to the browser so a paste cannot silently exceed it. */
   maxLength?: number;
+  /** A field of one language (an English version, 4 Dec 2026): its direction and language; otherwise it follows what is typed. */
+  dir?: 'ltr' | 'rtl' | 'auto';
+  lang?: string | undefined;
 }
 
 /** Free text a person writes (a reason, a note). `dir="auto"` follows the language the person types in. */
@@ -248,6 +255,8 @@ export function TextAreaField({
   disabled = false,
   rows = 4,
   maxLength,
+  dir = 'auto',
+  lang,
 }: TextAreaFieldProps): ReactElement {
   const id = useId();
   const hintId = `${id}-hint`;
@@ -261,7 +270,8 @@ export function TextAreaField({
         className="field__input"
         rows={rows}
         maxLength={maxLength}
-        dir="auto"
+        dir={dir}
+        lang={lang}
         value={value}
         onChange={(event) => {
           onChange(event.target.value);

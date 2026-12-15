@@ -30,7 +30,7 @@ an unsplit `DASHBOARD_WIDGETS` section, so a viewer sees separate visuals before
 
 ## Drawing
 
-- A `DASHBOARD_WIDGET` visual draws its widget with the existing `WidgetCard` (same states, coverage line, "Live · not yet approved" badge,
+- A `DASHBOARD_WIDGET` visual draws its widget with the existing `WidgetCard` (same states, coverage line, "Live · current value" badge,
   Open link), filling its visual; its inner title is hidden (the visual's own title shows, as other sections do). A widget the caller
   may not see, hidden, or no longer in the view leaves no hole (left out, as other withheld visuals).
 - Settings: like other sections — titles (default the widget's own) and size, and "Remove from dashboard".

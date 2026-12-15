@@ -2,6 +2,7 @@ import { type ReactElement, type SyntheticEvent, useRef, useState } from 'react'
 
 import { useSaveAction } from '@/features/identity-access/forms.ts';
 import { TEXT_LENGTH } from '@/features/projects/registration.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type ApiResponse } from '@/shared/api/httpClient.ts';
 import { type ApiResource } from '@/shared/api/useApiResource.ts';
 import { useFieldErrors } from '@/shared/forms/useFieldErrors.ts';
@@ -45,12 +46,12 @@ interface AssessRiskDialogProps {
  * there is nothing to assess against, and the form says so.
  */
 export function AssessRiskDialog(props: AssessRiskDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { matrixState } = props;
   return (
     <Dialog
       open
-      title={t('risks.assess.title', { risk: props.risk.data.title.text })}
+      title={t('risks.assess.title', { risk: titleIn(props.risk.data, language) })}
       onClose={props.onClose}
     >
       {matrixState.data?.kind === 'ready' ? (

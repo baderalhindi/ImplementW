@@ -50,14 +50,31 @@ const DESIGN: DesignView = {
   visuals: [card('First', [0, 0]), card('Second', [6, 0]), card('Third', [0, 4])],
 };
 
+/** The design with a container, "Box", under its cards: three cards side by side in it, with a free column after them. */
+const WITH_CONTAINER: DesignView = {
+  ...DESIGN,
+  visuals: [
+    ...DESIGN.visuals,
+    {
+      ...card('Box', [0, 8]),
+      visualType: 'CONTAINER',
+      measures: [],
+      layoutWidth: 12,
+      layoutHeight: 5,
+      groups: [],
+      children: [card('One', [0, 0]), card('Two', [4, 0]), card('Three', [0, 2])],
+    },
+  ],
+};
+
 const visualsSent = (body: unknown): Visual[] => (body as { visuals: Visual[] }).visuals;
 
-function api(): MockApi {
+function api(design: DesignView = DESIGN): MockApi {
   const mock = mockApi();
   withProjectLookups(mock);
   withDashboards(mock, { views: { PORTFOLIO: dashboardView('PORTFOLIO') } });
   return mock
-    .on('GET', /^\/portfolio-insights\/design$/, { body: DESIGN })
+    .on('GET', /^\/portfolio-insights\/design$/, { body: design })
     .on('GET', /^\/portfolio-insights\/design\/fields$/, { body: designFieldsFixture() })
     .on('POST', /^\/portfolio-insights\/design\/preview$/, (request) => ({
       body: {
@@ -66,7 +83,12 @@ function api(): MockApi {
         visuals: visualsSent(request.body).map((visual) => ({
           ...visual,
           groups: DESIGN.visuals[0]?.groups ?? [],
-          children: null,
+          children:
+            visual.children?.map((child) => ({
+              ...child,
+              groups: DESIGN.visuals[0]?.groups ?? [],
+              children: null,
+            })) ?? null,
         })),
       },
     }));
@@ -257,6 +279,136 @@ describe('box selection with the mouse', () => {
   });
 });
 
+describe('visuals inside a container', () => {
+  // 15 Dec 2026: the KPI condition cards could only be selected one at a time.
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const NAMES = ['First', 'Box', 'One', 'Two', 'Three'];
+  const selectedNames = () => NAMES.filter(isSelected);
+  const shiftPress = (title: string) => {
+    fireEvent.pointerDown(screen.getByRole('region', { name: title }), {
+      button: 0,
+      shiftKey: true,
+    });
+  };
+  const childrenSent = (mock: MockApi) =>
+    Object.fromEntries(
+      (
+        visualsSent(
+          mock.requestsTo('POST', /^\/portfolio-insights\/design\/preview$/).at(-1)?.body ?? {
+            visuals: [],
+          },
+        ).find((visual) => visual.title.en === 'Box')?.children ?? []
+      ).map((child) => [child.title.en, [child.layoutColumn, child.layoutRow]]),
+    );
+  const BOXES: Record<string, [number, number, number, number]> = {
+    First: [0, 0, 100, 50],
+    Second: [200, 0, 100, 50],
+    Third: [0, 100, 100, 50],
+    Box: [0, 200, 400, 200],
+    One: [10, 240, 100, 50],
+    Two: [130, 240, 100, 50],
+    Three: [10, 310, 100, 50],
+  };
+  function layOut() {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const [x, y, width, height] = BOXES[this.getAttribute('aria-label') ?? ''] ?? [0, 0, 0, 0];
+      return new DOMRect(x, y, width, height);
+    });
+  }
+  function drawBox(on: Element, from: [number, number], to: [number, number], modifiers = {}) {
+    fireEvent.pointerDown(on, {
+      button: 0,
+      clientX: from[0],
+      clientY: from[1],
+      ...modifiers,
+    });
+    fireEvent.pointerMove(window, { clientX: to[0], clientY: to[1] });
+    fireEvent.pointerUp(window, { clientX: to[0], clientY: to[1] });
+  }
+  const canvasElement = () => {
+    const element = document.querySelector('.designer__canvas');
+    if (element === null) {
+      throw new Error('The canvas is not there');
+    }
+    return element;
+  };
+
+  test('Shift adds and takes out visuals of one container; one on the dashboard starts a new selection', async () => {
+    api(WITH_CONTAINER);
+    await openDesigner();
+
+    fireEvent.pointerDown(screen.getByRole('region', { name: 'One' }), { button: 0 });
+    shiftPress('Two');
+    shiftPress('Three');
+    expect(selectedNames()).toEqual(['One', 'Two', 'Three']);
+
+    shiftPress('Two');
+    expect(selectedNames()).toEqual(['One', 'Three']);
+
+    shiftPress('First');
+    expect(selectedNames()).toEqual(['First']);
+  });
+
+  test('the arrow keys move them together, kept within the container, and Delete removes them', async () => {
+    const mock = api(WITH_CONTAINER);
+    const user = userEvent.setup();
+    await openDesigner();
+    shiftPress('One');
+    shiftPress('Two');
+
+    act(() => {
+      moveHandle('Two').focus();
+    });
+    // Twelve columns, the two take eight: four to the right at most.
+    await user.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}');
+    await waitFor(() => {
+      expect(childrenSent(mock)).toEqual({ One: [4, 0], Two: [8, 0], Three: [0, 2] });
+    });
+
+    await user.keyboard('{Delete}');
+    await waitFor(() => {
+      expect(childrenSent(mock)).toEqual({ Three: [0, 2] });
+    });
+    expect(screen.getByRole('region', { name: 'Box' })).toBeTruthy();
+  });
+
+  test('a box drawn from the container’s empty room selects the visuals in it that it touches', async () => {
+    api(WITH_CONTAINER);
+    await openDesigner();
+    layOut();
+    const box = screen.getByRole('region', { name: 'Box' });
+
+    drawBox(box, [300, 300], [100, 250]);
+    expect(selectedNames()).toEqual(['One', 'Two']);
+
+    drawBox(box, [300, 380], [100, 340], { shiftKey: true });
+    expect(selectedNames()).toEqual(['One', 'Two', 'Three']);
+
+    // Pressed without a move, the container itself is selected, as before.
+    drawBox(box, [300, 300], [300, 300]);
+    expect(selectedNames()).toEqual(['Box']);
+  });
+
+  test('a box from the dashboard into one container selects inside it; round the whole container, or over other visuals too, it selects on the dashboard', async () => {
+    api(WITH_CONTAINER);
+    await openDesigner();
+    layOut();
+
+    drawBox(canvasElement(), [300, 420], [120, 280]);
+    expect(selectedNames()).toEqual(['Two']);
+
+    drawBox(canvasElement(), [420, 420], [-5, 190]);
+    expect(selectedNames()).toEqual(['Box']);
+
+    drawBox(canvasElement(), [300, 250], [50, 20]);
+    expect(selectedNames()).toEqual(['First', 'Box']);
+  });
+});
+
 describe('several visuals removed together', () => {
   // 24 Nov 2026, "I can't delete more than one selection in the dashboard".
   const titlesPreviewed = (mock: MockApi) => Object.keys(rowsPreviewed(mock)).sort();
@@ -313,6 +465,68 @@ describe('several visuals removed together', () => {
     expect(screen.queryByRole('region', { name: 'First' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Third' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Second' })).toBeTruthy();
+  });
+
+  // 12 Dec 2026, "add a shortcut: Command D or Ctrl D duplicates".
+  test('Ctrl+D or ⌘D duplicates them all, wherever the focus is, but not while a box is being typed in', async () => {
+    api();
+    const user = userEvent.setup();
+    await openDesigner();
+    await selectFirstAndThird(user);
+
+    const search = document.createElement('input');
+    document.body.append(search);
+    act(() => {
+      search.focus();
+    });
+    await user.keyboard('{Control>}d{/Control}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(1);
+
+    act(() => {
+      search.blur();
+      search.remove();
+    });
+    await user.keyboard('{Control>}d{/Control}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(2);
+    expect(screen.getAllByRole('region', { name: 'Third' })).toHaveLength(2);
+    expect(screen.getAllByRole('region', { name: 'Second' })).toHaveLength(1);
+
+    // The copies are now the ones selected: ⌘D copies them again.
+    await user.keyboard('{Meta>}d{/Meta}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(3);
+    expect(screen.getAllByRole('region', { name: 'Third' })).toHaveLength(3);
+  });
+
+  // 12 Dec 2026, "add Ctrl C and Ctrl V to copy and paste visuals".
+  test('Ctrl+C copies them as they are; Ctrl+V or ⌘V pastes them, after they are removed too, and again each time', async () => {
+    api();
+    const user = userEvent.setup();
+    await openDesigner();
+    await selectFirstAndThird(user);
+
+    await user.keyboard('{Control>}c{/Control}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(1);
+    await user.keyboard('{Delete}');
+    expect(screen.queryByRole('region', { name: 'First' })).toBeNull();
+
+    await user.keyboard('{Control>}v{/Control}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(1);
+    expect(screen.getAllByRole('region', { name: 'Third' })).toHaveLength(1);
+    await user.keyboard('{Meta>}v{/Meta}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(2);
+    expect(screen.getAllByRole('region', { name: 'Third' })).toHaveLength(2);
+
+    // A box being typed in keeps its own paste.
+    const search = document.createElement('input');
+    document.body.append(search);
+    act(() => {
+      search.focus();
+    });
+    await user.keyboard('{Control>}v{/Control}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(2);
+    act(() => {
+      search.remove();
+    });
   });
 });
 

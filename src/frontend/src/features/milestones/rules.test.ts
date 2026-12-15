@@ -162,6 +162,7 @@ describe('MOD-016', () => {
   test('a title, a category and a forecast date are required; a sort order is a whole number from 0', () => {
     expect(checkMilestoneForm(EMPTY_MILESTONE_FORM)).toEqual({
       title: 'REQUIRED',
+      titleEn: null,
       milestoneCategoryItemId: 'REQUIRED',
       forecastDate: 'REQUIRED',
       sortOrder: null,
@@ -179,6 +180,7 @@ describe('MOD-016', () => {
       toMilestoneRequest(
         {
           title: ' Design approval ',
+          titleEn: '',
           milestoneCategoryItemId: 'cat',
           forecastDate: '2026-12-01',
           scheduleActivityId: '',
@@ -189,6 +191,7 @@ describe('MOD-016', () => {
       ),
     ).toEqual({
       title: { text: 'Design approval', language: 'en' },
+      titleEn: null,
       milestoneCategoryItemId: 'cat',
       forecastDate: '2026-12-01',
       scheduleActivityId: null,

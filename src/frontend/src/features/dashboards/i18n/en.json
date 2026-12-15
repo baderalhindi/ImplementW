@@ -23,7 +23,9 @@
   "project": {
     "title": "Project dashboard",
     "unavailable": "The project dashboard is not available to you for this project.",
-    "entityRendering": "Shown for your entity: read only, within your entity's scope"
+    "entityRendering": "Shown for your entity: read only, within your entity's scope",
+    "notActiveYet": "Shown once the project is Active.",
+    "notActiveYetNote": "This project is not Active yet, so its health, progress, financial and risk cards have nothing to report. Still missing: an active schedule baseline (Planning → Schedule, approved where the governance profile requires it), then activation (Change status → Activate the project)."
   },
   "projectLanding": {
     "intro": "Open a project to see its dashboard in its overview.",
@@ -89,7 +91,7 @@
     "noCity": "No city recorded"
   },
   "semanticState": {
-    "CURRENT_LIVE": "Live · not yet approved",
+    "CURRENT_LIVE": "Live · current value",
     "PUBLISHED_OFFICIAL": "Official · approved",
     "HISTORICAL_SNAPSHOT": "History"
   },
@@ -188,6 +190,9 @@
   },
   "units": {
     "days": "{value} days",
+    "thousand": "{value} thousand",
+    "million": "{value} million",
+    "billion": "{value} billion",
     "sar": "SAR {amount}"
   },
   "trend": {
@@ -357,14 +362,32 @@
     },
     "nav": "Design dashboard",
     "title": "Design the Portfolio dashboard",
-    "intro": "Add visuals, drag them into place, size them by their corner and choose what each one shows. The design you save is what everyone sees on the Portfolio dashboard.",
+    "intro": "Add visuals, drag them into place, size them by their corner and choose what each one shows. The design you save is what everyone sees on the Portfolio dashboard, each person with the figures of the projects they may see. The figures here are yours.",
+    "scopeNote": "The figures here are for the projects you may see. Everyone who opens the dashboard sees these visuals with the figures of their own projects.",
+    "withheld": "Hidden for your role",
+    "calculating": "Calculating…",
+    "notCalculated": "The figures could not be calculated.",
     "open": "Design this dashboard",
     "viewDashboard": "Open the dashboard",
     "gallery": "Add a visual",
     "canvasLabel": "Dashboard layout",
     "properties": "Visual settings",
     "selectHint": "Choose the pencil on a visual to change it.",
-    "keyboardHint": "Drag a visual by its handle to move it and by its corner to size it. To move several together, drag a box around them on empty space, or click them with Ctrl, ⌘ or Shift held, then drag one. With the keyboard, use the arrow keys on either handle; Delete removes the visuals selected.",
+    "hidePane": "Hide the visuals pane",
+    "showPane": "Show the visuals pane",
+    "wellLegend": "Legend",
+    "wellValues": "Values",
+    "wellValue": "Value",
+    "wellFields": "Fields",
+    "dataListHint": "Tick a field to put it in {well}.",
+    "addDataFields": "Add data fields here",
+    "legendHint": "Splits the figure by the field’s values, a colour each. Takes one value.",
+    "wellSecondaryAxis": "Secondary y-axis",
+    "addSecondary": "Add a value on the secondary y-axis",
+    "secondaryHint": "Drawn against its own scale on the right.",
+    "secondaryWithLegend": "A line with a Legend has no secondary y-axis.",
+    "addValue": "Add a value to {well}",
+    "keyboardHint": "Drag a visual by its handle to move it and by its corner to size it. To move several together, drag a box around them on empty space, or click them with Ctrl, ⌘ or Shift held, then drag one. With the keyboard, use the arrow keys on either handle; Delete removes the visuals selected, Ctrl+D (⌘D) duplicates them, and Ctrl+C then Ctrl+V (⌘C, ⌘V) copies them, on this page or another.",
     "severalSelected": "{count} visuals selected. Drag any of them, or use the arrow keys on its handle, to move them together. Choose one alone to change it.",
     "empty": "Add a visual from the list to start.",
     "moveHandle": "Move {title}",
@@ -384,7 +407,7 @@
     "save": "Save for everyone",
     "saved": "The design was saved. Everyone now sees it on the Portfolio dashboard.",
     "savedState": "Saved design",
-    "introOwn": "Add visuals, drag them into place, size them by their corner and choose what each one shows. The design you save is yours: only you see it on the Portfolio dashboard, in place of the shared one.",
+    "introOwn": "Add visuals, drag them into place, size them by their corner and choose what each one shows. The design you save is yours: only you see it on the Portfolio dashboard, in place of the shared one. The figures are those of the projects you may see.",
     "saveOwn": "Save for me",
     "savedOwn": "Your design was saved. Only you see it on the Portfolio dashboard.",
     "ownState": "Your own design — only you see it",
@@ -395,6 +418,10 @@
     "standard": "Standard design",
     "unsaved": "Unsaved changes",
     "discard": "Discard changes",
+    "undo": "Undo",
+    "undoShortcut": "Undo (Ctrl+Z)",
+    "redo": "Redo",
+    "redoShortcut": "Redo (Ctrl+Shift+Z or Ctrl+Y)",
     "noRoom": "There is no free place for that. Make the visual smaller or move another one.",
     "total": "Total",
     "notSet": "Not set",
@@ -459,7 +486,6 @@
     "other": "{count} others",
     "otherMember": "{name}: {figure}",
     "editVisual": "Edit {title}",
-    "measuresOne": "Choose one.",
     "galleryHint": "Choose a type to place it on the dashboard.",
     "sectionSettings": "A section shows its own figures; set its titles and size here.",
     "tableSectionSettings": "A section shows its own figures; set its titles, columns and size here.",
@@ -470,7 +496,6 @@
     "heightHint": "Rows, 1 to {count}, e.g. 2.5",
     "removeSection": "Remove from dashboard",
     "widgets": "Widgets",
-    "addWidget": "Add {title}",
     "add": "+ Add",
     "dataLabel": "Data",
     "searchFields": "Search fields",
@@ -481,11 +506,11 @@
     "replacedFields": "The fields were replaced by the Portfolio figure you chose: a visual shows one kind or the other.",
     "aggregationLabel": "Calculation of {field}",
     "removeValue": "Remove {field}",
+    "replaceValue": "Remove {field} and choose another value",
     "projectAttributes": "Project attributes",
     "statusFields": "Status fields",
     "filtersLabel": "Filters",
     "filtersHint": "Only projects with one of the ticked values are counted. Up to {count} filters.",
-    "filtersFieldsOnly": "Filters, and grouping by a status field, apply to values chosen from the data fields.",
     "addFilter": "+ Add filter",
     "removeFilter": "Remove the {field} filter",
     "filterNoValues": "There are no values to choose from.",
@@ -499,7 +524,8 @@
       "MAX": "Maximum",
       "COUNT_TRUE": "Count of yes",
       "SHARE_TRUE": "Share of yes",
-      "COUNT_DISTINCT": "Count distinct"
+      "COUNT_DISTINCT": "Count (distinct)",
+      "MEDIAN": "Median"
     },
     "aggregationOf": {
       "COUNT": "Count of {field}",
@@ -509,7 +535,8 @@
       "MAX": "Maximum of {field}",
       "COUNT_TRUE": "{field}: yes (count)",
       "SHARE_TRUE": "{field}: yes (share)",
-      "COUNT_DISTINCT": "Count distinct of {field}"
+      "COUNT_DISTINCT": "Count (distinct) of {field}",
+      "MEDIAN": "Median of {field}"
     },
     "fieldType": {
       "CODE": "Status",
@@ -540,8 +567,11 @@
       "SCHEDULE_SCHEDULE_HEALTH_STATUS": "Schedule (live)",
       "SUSPENSION_OPEN_REQUESTS": "Suspensions",
       "PROJECT_PROJECT_PROFILE": "Project record",
+      "PROJECT_OVERALL_PROGRESS": "Overall progress",
       "PROGRESS_PUBLISHED_PROGRESS_HISTORY": "Published progress history",
-      "RISK": "Risks"
+      "RISK": "Risks",
+      "UPDATE_REQUEST": "Update requests",
+      "FOLLOW_UP": "Projects to follow up"
     },
     "field": {
       "CHANGE_REQUEST_CHANGE_POSITION": {
@@ -612,6 +642,11 @@
       "SUSPENSION_OPEN_REQUESTS": {
         "OPEN_REQUESTS": "Open suspension requests"
       },
+      "PROJECT_OVERALL_PROGRESS": {
+        "PLANNED_PERCENT": "Overall planned progress",
+        "ACTUAL_PERCENT": "Overall actual progress",
+        "GAP_POINTS": "Overall progress gap (points)"
+      },
       "PROJECT_PROJECT_PROFILE": {
         "REGISTRATION_BUDGET": "Registration budget",
         "DECLARED_ACTUAL_PERCENT": "Declared actual progress",
@@ -656,6 +691,27 @@
         "MATERIALISED": "Materialised",
         "OPEN_ACTIONS": "Open treatment actions",
         "REOPENED": "Times reopened"
+      },
+      "UPDATE_REQUEST": {
+        "REQUEST": "Number of requests",
+        "ENTITY": "Entity",
+        "PROJECT": "Project",
+        "STATUS": "Request status",
+        "ISSUED_DATE": "Issued date",
+        "DUE_DATE": "Due date",
+        "SUBMITTED": "Submitted",
+        "ACCEPTED": "Accepted (completed)",
+        "OVERDUE": "Overdue"
+      },
+      "FOLLOW_UP": {
+        "FOLLOW_UP": "Number of projects to follow up",
+        "PROJECT": "Project",
+        "PORTFOLIO": "Portfolio",
+        "REASON": "Reason",
+        "CURRENT_OBSTACLE": "Obstacle",
+        "NEXT_ACTION": "Next action",
+        "NEXT_ACTION_OWNER": "Action owner",
+        "NEXT_ACTION_DUE_DATE": "Next action due"
       }
     },
     "filterField": "Filter on",
@@ -685,6 +741,23 @@
           "HIGH": "High",
           "VERY_HIGH": "Very high",
           "CRITICAL": "Critical"
+        }
+      },
+      "UPDATE_REQUEST": {
+        "STATUS": {
+          "ISSUED": "Issued",
+          "IN_PROGRESS": "Response in progress",
+          "RESPONDED": "Response with AHDA",
+          "CLOSED": "Closed"
+        }
+      },
+      "FOLLOW_UP": {
+        "REASON": {
+          "STALLED": "Stalled",
+          "SUSPENDED": "Suspended",
+          "LATE": "Late",
+          "ACTION_OVERDUE": "Action overdue",
+          "OPEN_OBSTACLE": "Open obstacle"
         }
       }
     },
@@ -736,15 +809,22 @@
     "showTotals": "Show totals",
     "legend": "Legend",
     "showLegend": "Show the legend",
-    "makeEditable": "Make editable",
-    "makeEditableHint": "Turns this section into a table you can change: choose its columns and how each is calculated. Discard changes brings the section back.",
-    "makeEditableBoxesHint": "Turns this section into a container of cards, one per box: change each card, size it, or add visuals into the container. Discard changes brings the section back.",
-    "makeEditableSectorSpend": "The second table (spend and portfolio split) is not carried over.",
+    "showCoverage": "Show the note under the figure",
+    "showCoverageHint": "Such as “1 of 177 projects have a value”. A second value under the figure stays.",
+    "legendPosition": "Position",
+    "legendPositionAuto": "Auto",
+    "legendPositionTOP": "Top",
+    "legendPositionBOTTOM": "Bottom",
+    "legendPositionLEFT": "Left",
+    "legendPositionRIGHT": "Right",
+    "legendColors": "Legend colours",
+    "legendColorsNone": "The Legend's values show here once the chart's figures are calculated.",
+    "legendColorOf": "Colour of {value}",
+    "legendColorDefault": "Default",
+    "legendColorDefaultOf": "Use the default colour for {value}",
     "columnAggregationLabel": "Calculation for {column}",
     "projectDetails": "Project details",
     "tableTruncated": "Only the first 500 rows are shown. Add a filter to narrow the table.",
-    "moveColumnUp": "Move {column} up",
-    "moveColumnDown": "Move {column} down",
     "removeColumn": "Remove {column}",
     "columnsFull": "The table has {count} columns, the most it takes.",
     "mapFigure": "Figure",
@@ -821,9 +901,11 @@
     "textInvalidCharacter": "Remove the tab or other control character: only line breaks are kept.",
     "source": {
       "label": "Source",
-      "hint": "What the visual counts: one row per project, or one per risk.",
+      "hint": "What the visual counts: one row per project, risk, update request, or project to follow up.",
       "PROJECTS": "Projects",
-      "RISKS": "Risks"
+      "RISKS": "Risks",
+      "UPDATE_REQUESTS": "Update requests",
+      "FOLLOW_UP": "Projects to follow up"
     },
     "replacedBySource": "The figures were replaced by the new source's first ones: a visual counts one source's records.",
     "itemFields": "Items and people",
@@ -840,6 +922,81 @@
     "heatmapColumnNames": "Column names: {field}",
     "heatmapNamesNone": "This field lists no values to name.",
     "heatmapNameAr": "Arabic name of {field} {value}",
-    "heatmapNameEn": "English name of {field} {value}"
+    "heatmapNameEn": "English name of {field} {value}",
+    "recordCount": {
+      "RISKS": "Number of risks",
+      "UPDATE_REQUESTS": "Number of requests",
+      "FOLLOW_UP": "Number of projects to follow up"
+    },
+    "recordGroupHint": {
+      "RISKS": "{count} risks",
+      "UPDATE_REQUESTS": "{count} requests",
+      "FOLLOW_UP": "{count} projects"
+    },
+    "recordFieldCoverage": {
+      "RISKS": "{count} of {total} risks have a value",
+      "UPDATE_REQUESTS": "{count} of {total} requests have a value",
+      "FOLLOW_UP": "{count} of {total} projects have a value"
+    },
+    "filtersHintRecords": {
+      "RISKS": "Only risks with one of the ticked values (theirs, or their project's) are counted. Up to {count} filters.",
+      "UPDATE_REQUESTS": "Only requests with one of the ticked values (theirs, or their project's) are counted. Up to {count} filters.",
+      "FOLLOW_UP": "Only projects to follow up with one of the ticked values are counted. Up to {count} filters."
+    },
+    "datePeriod": {
+      "THIS_MONTH": "This month",
+      "LAST_THREE_MONTHS": "Last 3 months",
+      "THIS_YEAR": "This year"
+    },
+    "topRows": {
+      "ROWS": "Show only the top rows",
+      "GROUPS": "Show only the top groups",
+      "PLACES": "Show only the top places"
+    },
+    "topRowsShow": "Show",
+    "topRowsTop": "Top",
+    "topRowsBottom": "Bottom",
+    "topRowsCount": {
+      "ROWS": "Number of rows",
+      "GROUPS": "Number of groups",
+      "PLACES": "Number of places"
+    },
+    "topRowsBy": "By",
+    "topRowsTableOrder": "Table order",
+    "topRowsSummaryHighest": {
+      "ROWS": "The {count} rows with the highest {column}.",
+      "GROUPS": "The {count} groups with the highest {column}.",
+      "PLACES": "The {count} places with the highest {column}."
+    },
+    "topRowsSummaryLowest": {
+      "ROWS": "The {count} rows with the lowest {column}.",
+      "GROUPS": "The {count} groups with the lowest {column}.",
+      "PLACES": "The {count} places with the lowest {column}."
+    },
+    "topRowsSummaryTableOrder": "The first {count} rows in the table’s order: by the first column that groups them, then the next.",
+    "topRowsRange": "From 1 to {count}.",
+    "figureFormat": {
+      "label": "Number format of {field}",
+      "labelSet": "Number format of {field} (changed)",
+      "style": "Format",
+      "automatic": "Automatic",
+      "styles": {
+        "WHOLE_NUMBER": "Whole number",
+        "DECIMAL_NUMBER": "Decimal number",
+        "PERCENT": "Percentage",
+        "CURRENCY": "Currency (SAR)"
+      },
+      "decimals": "Decimal places",
+      "units": "Display units",
+      "auto": "Auto",
+      "unitsOptions": {
+        "NONE": "None",
+        "THOUSANDS": "Thousands",
+        "MILLIONS": "Millions",
+        "BILLIONS": "Billions"
+      },
+      "percentHint": "The figure is written with a percent sign. It is not multiplied by 100.",
+      "unitsHint": "Auto writes a million or more in millions or billions."
+    }
   }
 }

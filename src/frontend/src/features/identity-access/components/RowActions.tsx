@@ -96,7 +96,7 @@ export function useRowActions<E>({
     return (
       <button
         type="button"
-        className="button button--danger"
+        className="button button--destructive"
         onClick={() => {
           setConfirmation({
             title: t('common.rowActions.deleteTitle'),

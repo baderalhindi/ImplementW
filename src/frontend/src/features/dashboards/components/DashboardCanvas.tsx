@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactElement, useId } from 'react';
+import { type CSSProperties, type ReactElement, useId, useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router';
 
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -30,16 +30,23 @@ function WidgetBody({
   filters,
   projectId,
   legend,
+  notApplicableExplanation,
 }: {
   widget: DashboardWidgetResult;
   title: string;
   filters: PortfolioFilters;
   projectId: string | null;
   legend: boolean;
+  notApplicableExplanation: string | undefined;
 }): ReactElement {
   const { t } = useI18n();
   if (widget.data === null) {
-    return <UnknownValue reason={widget.unknownReason ?? 'MISSING'} />;
+    return (
+      <UnknownValue
+        reason={widget.unknownReason ?? 'MISSING'}
+        notApplicableExplanation={notApplicableExplanation}
+      />
+    );
   }
   // A value opens its records only where the widget may drill at all (a restricted widget has no drill target).
   const linkOf =
@@ -85,6 +92,7 @@ export function WidgetCard({
   projectId,
   filters,
   legend = true,
+  notApplicableExplanation,
 }: {
   widget: DashboardWidgetResult;
   placement: WidgetPlacement;
@@ -92,9 +100,19 @@ export function WidgetCard({
   filters: PortfolioFilters;
   /** Whether a donut draws its legend: a designed visual's "Show the legend" (2 Dec 2026); always on a dashboard's grid. */
   legend?: boolean;
+  /** Replaces the general "not applicable" explanation where the page knows what is missing (5 Dec 2026). */
+  notApplicableExplanation?: string | undefined;
 }): ReactElement {
   const { t, language } = useI18n();
   const titleId = useId();
+  // In a visual, a donut widget's footer is one line, cut short where it is longer than its visual (CSS): its whole text is its tooltip.
+  const inVisual = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const footer = inVisual.current?.querySelector<HTMLElement>(':scope > .widget__footer');
+    if (footer) {
+      footer.title = footer.textContent;
+    }
+  });
   const title = widget.title[language];
   const drill = drillPath(widget.drillTargetScreenId, projectId);
   const stale = widget.projection.freshness === 'STALE';
@@ -126,6 +144,7 @@ export function WidgetCard({
         filters={filters}
         projectId={projectId}
         legend={legend}
+        notApplicableExplanation={notApplicableExplanation}
       />
       <NoteList as="div" className="widget__footer">
         {widget.coverageDetail !== null && <CoverageLine coverage={widget.coverageDetail} />}
@@ -142,7 +161,7 @@ export function WidgetCard({
   if (placement === 'visual') {
     // The visual's frame is the named region; the card is its body.
     return (
-      <div className="widget widget--in-visual" {...data}>
+      <div ref={inVisual} className="widget widget--in-visual" {...data}>
         <div className="widget__header">{status}</div>
         {content}
       </div>
@@ -171,11 +190,14 @@ export function DashboardCanvas({
   view,
   headingLevel,
   filters = {},
+  notApplicableExplanation,
 }: {
   view: DashboardView;
   headingLevel: 2 | 3;
   /** The dashboard's filters, which a value's link carries to the list it opens. */
   filters?: PortfolioFilters;
+  /** What every "not applicable" card on this dashboard is waiting for, where the page knows it. */
+  notApplicableExplanation?: string | undefined;
 }): ReactElement {
   const widgets = visibleWidgets(view.widgets);
   const spans = filledSpans(widgets.map(drawnSpan));
@@ -188,6 +210,7 @@ export function DashboardCanvas({
           placement={{ span: spans[index] ?? widget.layoutSpan, headingLevel }}
           projectId={view.projectId}
           filters={filters}
+          notApplicableExplanation={notApplicableExplanation}
         />
       ))}
     </div>

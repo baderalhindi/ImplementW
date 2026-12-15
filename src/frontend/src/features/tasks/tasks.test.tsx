@@ -238,6 +238,8 @@ describe('MOD-010 Add Task, MOD-011 Edit Task, MOD-013 Add Subtask', () => {
       scheduleActivityId: PAVING_ID,
       title: { text: 'Order signage', language: 'en' },
       description: null,
+      titleEn: null,
+      descriptionEn: null,
       assigneeUserId: ENTITY_USER_ID,
       priorityItemId: HIGH_PRIORITY_ID,
       plannedStartDate: day(5),

@@ -179,7 +179,7 @@ describe('values in words and units', () => {
       isMasked,
     });
     expect(formatFigure(figure('COUNT', '12345'), t)).toBe('12,345');
-    expect(formatFigure(figure('PERCENT', '40.25'), t)).toBe('40.25%');
+    expect(formatFigure(figure('PERCENT', '40.25'), t)).toBe('40.3%');
     expect(formatFigure(figure('DAYS', '-3'), t)).toBe(t('dashboards.units.days', { value: '-3' }));
     expect(formatFigure(figure('DAYS', '4'), t)).toBe(t('dashboards.units.days', { value: '+4' }));
     // Review round 8, point 11: a widget's riyals read compact, the full figure on hover.
@@ -209,13 +209,19 @@ describe('values in words and units', () => {
   });
 
   test("a source's own label wins, and a value with no word keeps its code, uncoloured", () => {
+    // A risk rating in its severity's colour (11 Dec 2026): High red, Medium orange, Low green; one no word knows grey.
     expect(
       labelOfValue('RISK.RISK_EXPOSURE', 'HIGH', { en: 'High', ar: 'مرتفع' }, 'ar', t),
     ).toEqual({
       text: 'مرتفع',
+      tone: 'negative',
+    });
+    expect(labelOfValue('RISK.RISK_EXPOSURE', 'MEDIUM', null, 'en', t).tone).toBe('warning');
+    expect(labelOfValue('RISK.RISK_EXPOSURE', 'LOW', null, 'en', t).tone).toBe('positive');
+    expect(labelOfValue('RISK.RISK_EXPOSURE', 'EXTREME', null, 'en', t)).toEqual({
+      text: 'EXTREME',
       tone: 'neutral',
     });
-    expect(labelOfValue('RISK.RISK_EXPOSURE', 'EXTREME', null, 'en', t).text).toBe('EXTREME');
     expect(labelOfValue('NEW.PROJECTION', 'X', null, 'en', t)).toEqual({
       text: 'X',
       tone: 'neutral',
@@ -249,7 +255,7 @@ describe('the charts a distribution is drawn as', () => {
     expect(isStatusScale('PROGRESS.PROJECT_HEALTH_STATUS')).toBe(true);
     expect(isStatusScale('FINANCIAL_KPI.KPI_CONDITION')).toBe(true);
     expect(isStatusScale('PROJECT.LIFECYCLE_STATE')).toBe(false);
-    expect(isStatusScale('RISK.RISK_EXPOSURE')).toBe(false);
+    expect(isStatusScale('RISK.RISK_EXPOSURE')).toBe(true);
     expect(isStatusScale('UNREGISTERED.PROJECTION')).toBe(false);
 
     expect(bucketColors(['positive', 'warning', 'negative', 'neutral', 'neutral'], true)).toEqual([

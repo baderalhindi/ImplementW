@@ -32,6 +32,7 @@ public enum PortfolioTableAggregation
     Max = 7,
     CountTrue = 8,
     ShareTrue = 9,
+    Median = 10,
 }
 
 /// <summary>How a table column's cells are formatted.</summary>
@@ -92,10 +93,17 @@ internal sealed partial class PortfolioDesignService
     /// The permissions a visual's projects are read under: its grouping's; for a column table, each dimension column's grouping's (the title and the ID as
     /// an ungrouped visual's), or an ungrouped visual's when it names none; then each figure's own (<see cref="PermissionOf(PortfolioMeasure)"/>, the 20 Nov
     /// 2026 box sections). An ungrouped visual whose every figure has its own permission is read under those alone, as the section its figures are boxes of.
-    /// A visual shows only the projects every one of them reaches.
+    /// A visual shows only the projects every one of them reaches. A visual of records is read under its source's permission instead
+    /// (<see cref="PermissionOf(PortfolioRecordSource?)"/>).
     /// </summary>
     internal static IReadOnlyList<string> PermissionsOf(PortfolioVisualInput v)
     {
+        // A visual of records is read under its source's permission alone: its fields carry no portfolio grouping.
+        if (IsRecords(v) && PermissionOf(v.Source) is { } recordPermission)
+        {
+            return [recordPermission];
+        }
+
         List<string?> own;
         List<string> grouping;
         if (IsColumnTable(v))
@@ -120,6 +128,19 @@ internal sealed partial class PortfolioDesignService
         return [.. grouping.Concat(own.OfType<string>()).Distinct(StringComparer.Ordinal)];
     }
 
+    /// <summary>The record fields whose rows are one project's each: a record's project, a risk's title (the 20 Nov 2026 record sources).</summary>
+    private static readonly HashSet<string> RecordProjectKeys = new(StringComparer.Ordinal)
+    {
+        PortfolioRiskFields.Project, PortfolioRiskFields.Title, PortfolioUpdateRequestFields.Project, PortfolioFollowUpFields.Project,
+    };
+
+    /// <summary>
+    /// Whether a column has a figure to rank rows by (12 Dec 2026): it is calculated — not one that groups the rows — and not the on-plan indicator, which
+    /// has no figure.
+    /// </summary>
+    private static bool Ranks(PortfolioTableColumn column, IReadOnlyDictionary<string, PortfolioFieldDescriptor> catalogue) =>
+        column.Aggregation != PortfolioTableAggregation.None && ColumnTypeOf(column, catalogue) != PortfolioTableColumnType.OnPlan;
+
     /// <summary>
     /// What is wrong with a column table, or null (its field relative to the visual): 1 to 12 columns, each a known key of its kind with a calculation it takes
     /// — a dimension none, a count or a distinct count; a field none, a distinct count or its type's own; a measure none at all — no two alike; and the visual's
@@ -135,7 +156,7 @@ internal sealed partial class PortfolioDesignService
 
         for (int index = 0; index < columns.Count; index++)
         {
-            if (ColumnIssue(columns[index], catalogue, measures: !IsRisks(v)) is { } issue)
+            if (ColumnIssue(columns[index], catalogue, measures: !IsRecords(v)) is { } issue)
             {
                 return new($"columns[{index}]{issue.Field}", issue.Code);
             }
@@ -173,7 +194,7 @@ internal sealed partial class PortfolioDesignService
                 ? [PortfolioTableAggregation.None, PortfolioTableAggregation.Count, PortfolioTableAggregation.CountDistinct]
                 : null,
             PortfolioTableColumnKind.Field => catalogue.GetValueOrDefault(column.Key) is { Grain: PortfolioFieldGrain.Project } field
-                ? [PortfolioTableAggregation.None, PortfolioTableAggregation.CountDistinct, .. field.Aggregations.Select(TableAggregationOf)]
+                ? [PortfolioTableAggregation.None, .. field.Aggregations.Select(TableAggregationOf)]
                 : null,
             PortfolioTableColumnKind.Measure => ColumnMeasures.ContainsKey(column.Key) ? [] : null,
             _ => null,
@@ -194,6 +215,8 @@ internal sealed partial class PortfolioDesignService
         PortfolioFieldAggregation.Max => PortfolioTableAggregation.Max,
         PortfolioFieldAggregation.CountTrue => PortfolioTableAggregation.CountTrue,
         PortfolioFieldAggregation.ShareTrue => PortfolioTableAggregation.ShareTrue,
+        PortfolioFieldAggregation.CountDistinct => PortfolioTableAggregation.CountDistinct,
+        PortfolioFieldAggregation.Median => PortfolioTableAggregation.Median,
         _ => throw new ArgumentOutOfRangeException(nameof(aggregation), aggregation, "Unknown aggregation."),
     };
 
@@ -206,6 +229,7 @@ internal sealed partial class PortfolioDesignService
         PortfolioTableAggregation.Max => PortfolioFieldAggregation.Max,
         PortfolioTableAggregation.CountTrue => PortfolioFieldAggregation.CountTrue,
         PortfolioTableAggregation.ShareTrue => PortfolioFieldAggregation.ShareTrue,
+        PortfolioTableAggregation.Median => PortfolioFieldAggregation.Median,
         PortfolioTableAggregation.None or PortfolioTableAggregation.CountDistinct =>
             throw new ArgumentOutOfRangeException(nameof(aggregation), aggregation, "Not a field aggregation."),
         _ => throw new ArgumentOutOfRangeException(nameof(aggregation), aggregation, "Unknown aggregation."),
@@ -275,7 +299,7 @@ internal sealed partial class PortfolioDesignService
         List<FieldRow> projects = records is not null ? FilteredRecords(visual, rows, records, catalogue) : FilteredProjects(visual, rows, cells, catalogue);
         List<int> grouped = [.. Enumerable.Range(0, columns.Count).Where(i => columns[i].Aggregation == PortfolioTableAggregation.None)];
         bool perProject = grouped.Any(i => columns[i] is { Kind: PortfolioTableColumnKind.Dimension, Key: TitleKey or FormalProjectIdKey }
-            || (records is not null && columns[i] is { Kind: PortfolioTableColumnKind.Field, Key: PortfolioRiskFields.Project or PortfolioRiskFields.Title }));
+            || (records is not null && columns[i].Kind == PortfolioTableColumnKind.Field && RecordProjectKeys.Contains(columns[i].Key)));
 
         // Each project's grouped cells, with the value its row is grouped and sorted by.
         List<(FieldRow Member, GroupedCell[] Keys)> keyed = [.. projects.Select(m => (m, grouped.Select(i => GroupedCellOf(columns[i], m)).ToArray()))];
@@ -285,13 +309,18 @@ internal sealed partial class PortfolioDesignService
                 .Select(g => (g.First().Keys, g.Select(k => k.Member).ToList()))
                 .OrderBy(g => g.Keys, GroupedCellComparer.Instance)];
 
-        List<PortfolioTableRow> tableRows = [.. groups.Take(MaxTableRows).Select(g =>
+        IEnumerable<PortfolioTableRow> calculated = groups.Select(g =>
             new PortfolioTableRow(
-                g.Members.Select(m => m.Project.Project.Id).Distinct().Count(), perProject ? g.Members[0].Project.Project.Id : null, CellsOf(g.Members, g.Keys)))];
+                g.Members.Select(m => m.Project.Project.Id).Distinct().Count(), perProject ? g.Members[0].Project.Project.Id : null, CellsOf(g.Members, g.Keys)));
+        // Ranked (12 Dec 2026, Power BI's Top N): every row is calculated, then its figure in the rank column chooses the rows kept (TopRows); unranked, only
+        // the rows kept are calculated.
+        List<PortfolioTableRow> tableRows = visual is { RowLimit: not null, RankColumn: not null }
+            ? TopRows(visual, [.. calculated], (row, at) => row.Cells[at].Value)
+            : [.. calculated.Take(visual.RowLimit ?? MaxTableRows)];
         return new PortfolioTableResult(
             [.. columns.Select(c => ColumnTypeOf(c, catalogue))], tableRows,
             visual.ShowTotals == false ? null : CellsOf(projects, null),
-            groups.Count > MaxTableRows);
+            visual.RowLimit is null && groups.Count > MaxTableRows);
 
         IReadOnlyList<PortfolioTableCell> CellsOf(List<FieldRow> members, GroupedCell[]? keys)
         {
@@ -322,7 +351,9 @@ internal sealed partial class PortfolioDesignService
                 bool masked = key is null && field is { IsSensitive: true } && !amounts;
                 BilingualLabel? name = named && key is not null ? labels.GetValueOrDefault(key) : null;
                 string? text = named ? name?.Ar ?? key : field?.Type is PortfolioFieldType.Code or PortfolioFieldType.Boolean ? key : null;
-                return new GroupedCell(key, new PortfolioTableCell(key, name, number, masked), number, text, null);
+                // A code runs in its field's order (12 Dec 2026), as a scale does: a follow-up reason most urgent first.
+                int listed = field is { Type: PortfolioFieldType.Code } && key is not null ? IndexOf(field.Values, key) : -1;
+                return new GroupedCell(key, new PortfolioTableCell(key, name, number, masked), number, text, listed >= 0 ? listed : null);
             }
 
             if (column.Key == TitleKey)
@@ -373,13 +404,26 @@ internal sealed partial class PortfolioDesignService
 
     private static PortfolioTableCell Counted(int count) => new(null, null, count);
 
+    private static int IndexOf(IReadOnlyList<string> values, string value)
+    {
+        for (int i = 0; i < values.Count; i++)
+        {
+            if (string.Equals(values[i], value, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>A measure over a row's projects: the insights' figures of the group (<paramref name="figures"/>), an amount masked without the amounts permission.</summary>
     private static PortfolioTableCell MeasureCell(TableMeasure measure, PortfolioBreakdownRow figures, IReadOnlyList<PortfolioProjectRow> members, bool amounts, int allProjects) => measure switch
     {
         TableMeasure.ValueSar => amounts ? new(null, null, ValueOf(PortfolioMeasure.ValueSar, figures, members)) : new(null, null, null, Masked: true),
         TableMeasure.Measured => new(null, null, figures.Measured),
         TableMeasure.OnPlan => new(figures.OnPlan is { } onPlan ? Code(onPlan) : null, null, null),
-        TableMeasure.ProjectShare => new(null, null, allProjects == 0 ? null : decimal.Round(figures.Projects * 100m / allProjects, 1)),
+        TableMeasure.ProjectShare => new(null, null, allProjects == 0 ? null : decimal.Round(figures.Projects * 100m / allProjects, 2, MidpointRounding.AwayFromZero)),
         TableMeasure.Projects => new(null, null, ValueOf(PortfolioMeasure.Projects, figures, members)),
         TableMeasure.InProgress => new(null, null, ValueOf(PortfolioMeasure.InProgress, figures, members)),
         TableMeasure.AveragePlanned => new(null, null, ValueOf(PortfolioMeasure.AveragePlanned, figures, members)),

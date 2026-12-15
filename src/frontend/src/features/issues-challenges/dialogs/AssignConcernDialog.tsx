@@ -5,6 +5,7 @@ import { type SessionUser } from '@/features/identity-access/session/sessionApi.
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
 import { assigneeOf, assigneeValue } from '@/features/tasks/assignee.ts';
 import { AssigneeField } from '@/features/tasks/components/AssigneeField.tsx';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type ApiResponse } from '@/shared/api/httpClient.ts';
 import { useFieldErrors } from '@/shared/forms/useFieldErrors.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -30,11 +31,11 @@ interface AssignConcernDialogProps {
  * has no unassignment.
  */
 export function AssignConcernDialog(props: AssignConcernDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   return (
     <Dialog
       open
-      title={t('issuesChallenges.assign.title', { concern: props.concern.data.title.text })}
+      title={t('issuesChallenges.assign.title', { concern: titleIn(props.concern.data, language) })}
       onClose={props.onClose}
     >
       <AssignForm {...props} />

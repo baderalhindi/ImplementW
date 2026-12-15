@@ -24,9 +24,9 @@ internal static class ImportApi
         return client.SendAsync(request);
     }
 
-    public static Task<HttpResponseMessage> TemplateAsync(this HttpClient client, string collection, string accessToken)
+    public static Task<HttpResponseMessage> TemplateAsync(this HttpClient client, string collection, string accessToken, string? language = null)
     {
-        HttpRequestMessage request = new(HttpMethod.Get, $"{collection}/import-template/content");
+        HttpRequestMessage request = new(HttpMethod.Get, $"{collection}/import-template/content{(language is null ? string.Empty : $"?language={language}")}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         return client.SendAsync(request);
     }
@@ -36,6 +36,12 @@ internal static class ImportApi
         [.. report["issues"]!.AsArray().Select(i => $"{i!["row"]} {i["column"]} {i["code"]}".Replace("  ", " ", StringComparison.Ordinal))];
 
     /// <summary>The header row of a workbook's Data sheet, by reading its first row's inline strings.</summary>
+    /// <summary>
+    /// The header the Arabic template has for a workbook of <paramref name="header"/>: text_language is still read, but no template offers it
+    /// since the Arabic and English templates (4 Dec 2026).
+    /// </summary>
+    public static string[] TemplateHeader(string[] header) => [.. header.Where(h => h != "text_language")];
+
     public static string[] HeaderOf(byte[] workbook)
     {
         using ZipArchive zip = new(new MemoryStream(workbook));

@@ -21,7 +21,13 @@ const REFRESH = /^\/sessions\/current\/refresh$/;
 
 async function saveRenamed(userId: string) {
   const session = sessionFor(['R01']);
-  const before = { ...internalUser, id: userId, displayName: 'Test Administrator' };
+  const before = {
+    ...internalUser,
+    id: userId,
+    displayName: 'Test Administrator',
+    mobileNumber: '+966500000010',
+    nationalIdMasked: '******0008',
+  };
   const api = withIdentityAccessData(mockApi());
   api.on('GET', new RegExp(`^/users/${userId}$`), { body: before, headers: { ETag: '"7"' } });
   api.on('PUT', new RegExp(`^/users/${userId}$`), {

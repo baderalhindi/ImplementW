@@ -8,6 +8,7 @@ import {
   groupBysOf,
   RECORD_SOURCES,
   sourceOf,
+  sourcesFor,
   takesSource,
   typesFor,
   withSource,
@@ -33,12 +34,22 @@ function placed(type: VisualType): Visual {
   return visual;
 }
 
-const ALLOWED: VisualType[] = ['CARD', 'BAR', 'COLUMN', 'PIE', 'DONUT', 'LINE', 'TABLE', 'HEATMAP'];
-const PROJECTS_ONLY: VisualType[] = ['GAUGE', 'MAP', 'TEXT', 'CONTAINER', 'SECTION'];
+const ALLOWED: VisualType[] = [
+  'CARD',
+  'GAUGE',
+  'BAR',
+  'COLUMN',
+  'PIE',
+  'DONUT',
+  'LINE',
+  'TABLE',
+  'HEATMAP',
+];
+const PROJECTS_ONLY: VisualType[] = ['MAP', 'TEXT', 'CONTAINER', 'SECTION'];
 
 describe('the record sources', () => {
-  test('Projects, then Risks; a visual with none counts projects', () => {
-    expect(RECORD_SOURCES).toEqual(['PROJECTS', 'RISKS']);
+  test('Projects, Risks, Update requests, Projects to follow up; a visual with none counts projects', () => {
+    expect(RECORD_SOURCES).toEqual(['PROJECTS', 'RISKS', 'UPDATE_REQUESTS', 'FOLLOW_UP']);
     expect(sourceOf({})).toBe('PROJECTS');
     expect(sourceOf({ source: null })).toBe('PROJECTS');
     expect(sourceOf({ source: 'RISKS' })).toBe('RISKS');
@@ -55,6 +66,18 @@ describe('the record sources', () => {
   test('on Risks a visual may change to the types that take a source only', () => {
     expect(typesFor('PROJECTS')).toEqual(VISUAL_TYPES);
     expect([...typesFor('RISKS')].sort()).toEqual([...ALLOWED].sort());
+    expect([...typesFor('UPDATE_REQUESTS')].sort()).toEqual([...ALLOWED].sort());
+    // A gauge takes a yes/no field's share: the projects to follow up have none.
+    expect([...typesFor('FOLLOW_UP')].sort()).toEqual(
+      ALLOWED.filter((type) => type !== 'GAUGE').sort(),
+    );
+  });
+
+  test('a gauge on a record source starts as the share of its yes/no field', () => {
+    expect(sourcesFor('GAUGE')).toEqual(['PROJECTS', 'RISKS', 'UPDATE_REQUESTS']);
+    expect(withSource(placed('GAUGE'), 'UPDATE_REQUESTS').values).toEqual([
+      { field: 'UPDATE_REQUEST.ACCEPTED', aggregation: 'SHARE_TRUE' },
+    ]);
   });
 
   test('on Risks a chart groups by a project attribute but not by stage or on plan', () => {
@@ -141,8 +164,10 @@ describe('a visual switched to Risks', () => {
   test('a visual already on the source, or a type that takes none, is returned unchanged', () => {
     const risks = withSource(placed('CARD'), 'RISKS');
     expect(withSource(risks, 'RISKS')).toBe(risks);
+    const map = placed('MAP');
+    expect(withSource(map, 'RISKS')).toBe(map);
     const gauge = placed('GAUGE');
-    expect(withSource(gauge, 'RISKS')).toBe(gauge);
+    expect(withSource(gauge, 'FOLLOW_UP')).toBe(gauge);
     const card = placed('CARD');
     expect(withSource(card, 'PROJECTS')).toBe(card);
   });

@@ -33,7 +33,11 @@ internal sealed class ProjectOverallProgressReader(
         List<Guid> bySchedule = [.. projects.Where(p => p.ProgressMethod == ProjectProgressMethod.Schedule).Select(p => p.Id)];
 
         IReadOnlySet<Guid> approved = await source.WithApprovedUpdateAsync([.. projects.Select(p => p.Id)], cancellationToken).ConfigureAwait(false);
-        ProjectStageSet? stages = byStages.Count == 0 ? null : await resolver.ResolveStagesAsync(now, cancellationToken).ConfigureAwait(false);
+        // The stage list names every project's current stage, so it is read whenever one has a current stage, not only for the stage method.
+        ProjectStageSet? stageList = byStages.Count == 0 && projects.All(p => p.CurrentStageCode is null)
+            ? null
+            : await resolver.ResolveStagesAsync(now, cancellationToken).ConfigureAwait(false);
+        ProjectStageSet? stages = byStages.Count == 0 ? null : stageList;
         ILookup<Guid, ProjectStagePlanEntry> plans = byStages.Count == 0
             ? Array.Empty<ProjectStagePlanEntry>().ToLookup(e => e.ProjectId)
             : await repository.ReadStagePlansAsync([.. byStages.Select(p => p.Id)], cancellationToken).ConfigureAwait(false);
@@ -46,13 +50,14 @@ internal sealed class ProjectOverallProgressReader(
         return project =>
         {
             bool locked = approved.Contains(project.Id) || project.DeclaredSource == DeclaredValueSource.EntityUpdate;
-            return project.ProgressMethod switch
+            ProjectOverallProgress figure = project.ProgressMethod switch
             {
                 null => Declared(project, locked),
                 ProjectProgressMethod.Schedule => Scheduled(project, schedules.GetValueOrDefault(project.Id), today, locked),
                 ProjectProgressMethod.Stages => Staged(project, stages, [.. plans[project.Id]], published.GetValueOrDefault(project.Id), today, locked),
                 _ => throw new InvalidOperationException("Unknown progress method."),
             };
+            return figure with { CurrentStageName = stageList?.Stages.FirstOrDefault(s => s.Code == project.CurrentStageCode)?.Name };
         };
     }
 

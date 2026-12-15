@@ -32,7 +32,13 @@ public sealed record RiskDetail(
     Guid CreatedBy,
     DateTimeOffset UpdatedAt,
     Guid UpdatedBy,
-    IReadOnlyList<RiskOpenTreatmentAction> OpenTreatmentActions);
+    IReadOnlyList<RiskOpenTreatmentAction> OpenTreatmentActions)
+{
+    /// <summary>The English title and description (4 Dec 2026); a screen in English shows them, else the title and description.</summary>
+    public string? TitleEn { get; init; }
+
+    public string? DescriptionEn { get; init; }
+}
 
 /// <summary>A PLANNED or IN_PROGRESS treatment action as the register lists it beside its risk.</summary>
 public sealed record RiskOpenTreatmentAction(Guid Id, NarrativeText Title, RiskTreatmentActionType ActionType, RiskTreatmentActionStatus Status, DateOnly? DueDate);

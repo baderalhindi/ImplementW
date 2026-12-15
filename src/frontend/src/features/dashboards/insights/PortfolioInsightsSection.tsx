@@ -4,7 +4,6 @@ import { Link, useLocation } from 'react-router';
 import { useCan } from '@/features/identity-access/permissions/permissions.ts';
 import { type FollowUpReason } from '@/features/projects/api/types.ts';
 import { GapValue, OnPlanBadge } from '@/features/projects/components/FollowUpBadges.tsx';
-import { languageTag } from '@/features/projects/presentation.ts';
 import { hintTip } from '@/shared/ui/hoverTip.ts';
 import { sarWhole } from '@/shared/format/money.ts';
 import { NO_STAGE, NOT_MEASURED } from '@/features/projects/register/projectFilterValues.ts';
@@ -63,6 +62,7 @@ import {
 import { ExecutiveTop } from './ExecutiveSections.tsx';
 
 import { Coverage, Percent } from './figures.tsx';
+import { projectTitle, projectTitleLanguage, textIn } from '@/features/projects/projectText.ts';
 
 type ItemName = (id: string | null) => string;
 type CardDimension = 'portfolio' | 'initiative' | 'sector';
@@ -812,7 +812,7 @@ function TopProjects({
   itemName: ItemName;
   hidden?: HiddenColumns;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const shown = (code: string) => !hidden.has(code);
   const notAvailable = t('dashboards.insights.notAvailable');
   const selection = useRowSelection();
@@ -841,7 +841,7 @@ function TopProjects({
             <tr key={project.projectId}>
               <SelectRowCell
                 id={project.projectId}
-                name={project.title.text}
+                name={projectTitle(project, language)}
                 selection={selection}
               />
               <td dir="ltr" className="cell--ltr">
@@ -851,21 +851,26 @@ function TopProjects({
                 <td>
                   <Link
                     to={`/projects/${project.projectId}`}
-                    lang={languageTag(project.title.language)}
+                    lang={projectTitleLanguage(project, language)}
                     dir="auto"
                   >
-                    {project.title.text}
+                    {projectTitle(project, language)}
                   </Link>
                 </td>
               )}
               {shown('PORTFOLIO') && <td>{itemName(project.portfolioItemId)}</td>}
               {shown('REASON') && <td>{t(`projects.followUpReason.${project.reason}`)}</td>}
               {shown('OBSTACLE') && (
-                <td dir="auto">{project.currentObstacle?.text ?? notAvailable}</td>
+                <td dir="auto">
+                  {textIn(language, project.currentObstacle, project.currentObstacleEn) ??
+                    notAvailable}
+                </td>
               )}
               {shown('NEXT_ACTION') && (
                 <td>
-                  <span dir="auto">{project.nextAction?.text ?? notAvailable}</span>
+                  <span dir="auto">
+                    {textIn(language, project.nextAction, project.nextActionEn) ?? notAvailable}
+                  </span>
                   {project.nextActionOwner !== null && (
                     <span className="cell__aside" dir="auto">
                       {project.nextActionOwner}
