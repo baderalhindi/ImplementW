@@ -33,7 +33,7 @@ import { DATA_SET, departmentId, itemId } from '../support/reference.ts';
 // Gap G-2 (test-strategy.md §7): "reporting does not become a source write path" was held only by the architecture tests. Here
 // it is held by behaviour: the consumer (the department manager, E2E-R03) uses every control the dashboard and report screens
 // give them — the department filter, refresh, the dashboard switch, a report's parameters, columns and
-// sort, a run, an export and its download, a saved view, the controlled explorer, the export history — while the journey
+// sort, a run, an export and its download, the controlled explorer, the export history — while the journey
 // records every request the page sends; then the source records are read again. Every write must be one of FG-01's or FG-02's
 // own (PROJECTION_WRITES) and every source record must be byte-for-byte the version it was.
 
@@ -216,11 +216,15 @@ test('UJ-008 read projections keep source ownership, scope and freshness, and wr
     );
     expect(csvRow[csvHeader.indexOf('Sector')]).toBe(owningDepartment);
     expect(csvRow[csvHeader.indexOf('Open risks')]).toBe('1');
-    await page.getByRole('button', { name: 'Save view' }).click();
-    const save = page.getByRole('dialog', { name: 'Save report view' });
-    await save.getByLabel(/^Name/).fill(`${title} view`);
-    await save.getByRole('button', { name: 'Save view' }).click();
-    await expectText(page.getByRole('main'), 'was saved.');
+    // The screens offer no saved views (15 Dec 2026): the API still keeps one.
+    await department.api.ok('POST', '/saved-views', {
+      name: { text: `${title} view`, language: 'en' },
+      viewType: 'REPORT_PARAMETERS',
+      reportCode: 'PROJECT_REPORT',
+      parameters: [{ code: 'PROJECT', value: project.id }],
+      columns: [],
+      filters: [],
+    });
   });
 
   await test.step('the controlled explorer and the export history: the same counts, still no write to a source', async () => {
@@ -270,7 +274,6 @@ test('UJ-008 read projections keep source ownership, scope and freshness, and wr
       'POST /reports/PROJECT_REPORT/run',
       'POST /reports/PROJECT_REPORT/export',
       'POST /report-explorer/run',
-      'POST /saved-views',
     ]) {
       expect(writes).toContain(expected);
     }

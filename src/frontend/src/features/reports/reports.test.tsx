@@ -364,30 +364,6 @@ describe("acceptance criterion 3: another user's views are seen only when shared
     expect(screen.getByRole('button', { name: en('reports.actions.saveAsNew') })).toBeTruthy();
   });
 
-  test('MOD-062 shares only with ADR-019’s roles, and keeps a view private unless one is ticked', async () => {
-    const api = at('/reports/financial/FINANCIAL_PERFORMANCE');
-    await screen.findByRole('table');
-    const dialog = await openDialog(en('reports.actions.saveView'));
-    const share = within(dialog).getByRole('group', { name: en('reports.saveView.shareWith') });
-    expect(
-      within(share)
-        .getAllByRole('checkbox')
-        .map((box) => box.getAttribute('value')),
-    ).toEqual(['R02', 'R03', 'R07']);
-    await userEvent.type(within(dialog).getByRole('textbox', { name: /Name/ }), 'Private view');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: en('reports.saveView.save') }),
-    );
-    await waitFor(() => {
-      expect(api.requestsTo('POST', /^\/saved-views$/)).toHaveLength(1);
-    });
-    expect(api.requestsTo('POST', /^\/saved-views$/)[0]?.body).toMatchObject({
-      viewType: 'REPORT_PARAMETERS',
-      reportCode: 'FINANCIAL_PERFORMANCE',
-      sharedWithRoleCodes: [],
-    });
-  });
-
   test('its owner changes who a view is shared with, sending the view whole under its ETag', async () => {
     const api = at('/reports/saved-views');
     const table = await screen.findByRole('table');
@@ -625,10 +601,10 @@ describe('MOD-060 Export Report', () => {
 });
 
 describe('navigation, accessibility and language', () => {
-  test('the builder and saved views are offered to ADR-019’s composers, the export history to whoever may export (the review, H3)', async () => {
+  test('the menu offers the Reports Center, and no report builder, saved views or export history (15 Dec 2026)', async () => {
     at('/reports', sessionFor(['R06']));
     await findMainMenu();
-    // R06 composes nothing and exports nothing: the menu holds Design dashboard first, as R06 designs the Portfolio dashboard for themselves
+    // The menu holds Design dashboard first, as R06 designs the Portfolio dashboard for themselves
     // (2 Dec 2026), and leads there; then Reports Center (Dashboards is the Portfolio menu's for whoever has it, 18 Nov 2026).
     await waitFor(() => {
       expect(menuLink('common.menu.dashboardsReports')?.getAttribute('href')).toBe(
@@ -647,18 +623,22 @@ describe('navigation, accessibility and language', () => {
     expect(openMenuNames('common.menu.dashboardsReports')).toEqual([
       en('dashboards.designer.nav'),
       en('reports.nav.center'),
-      en('reports.nav.exports'),
     ]);
-  });
+    cleanup();
 
-  test('the custom report builder is offered nowhere, to a composer either (15 Dec 2026)', async () => {
-    for (const path of ['/reports', '/reports/saved-views']) {
+    // A composer, who may export too: nothing more, in the menu or on the pages.
+    for (const path of ['/reports', '/reports/financial/FINANCIAL_PERFORMANCE']) {
       at(path);
-      await screen.findByRole('heading', { level: 1 });
+      await findMainMenu();
       await waitFor(() => {
         expect(document.querySelector('[role="status"].state--loading')).toBeNull();
       });
-      expect(document.querySelector('a[href="/reports/explorer"]')).toBeNull();
+      expect(
+        document.querySelector(
+          'a[href="/reports/explorer"], a[href="/reports/saved-views"], a[href="/reports/exports"]',
+        ),
+      ).toBeNull();
+      expect(screen.queryByRole('button', { name: en('reports.actions.saveView') })).toBeNull();
       cleanup();
     }
   });

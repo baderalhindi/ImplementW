@@ -1,9 +1,7 @@
 {
   "nav": {
     "label": "Reports",
-    "center": "Reports Center",
-    "savedViews": "Saved views",
-    "exports": "Export history"
+    "center": "Reports Center"
   },
   "family": {
     "EXECUTIVE": {
@@ -38,18 +36,13 @@
   },
   "center": {
     "title": "Reports Center",
-    "description": "The reports your roles may run, your saved views and your exports.",
+    "description": "The reports your roles may run.",
     "searchLabel": "Find a report",
     "search": "Search by name, code or description",
     "family": "Report type",
     "allFamilies": "All report types",
     "none": "No report is published for your roles.",
-    "noMatch": "No report matches your search.",
-    "savedViewsAllowed": "Views can be saved",
-    "recentViews": "Your saved views",
-    "allViews": "All saved views",
-    "recentExports": "Your latest exports",
-    "allExports": "Export history"
+    "noMatch": "No report matches your search."
   },
   "header": {
     "version": "Version {version}",
@@ -150,7 +143,6 @@
     "jobStatus": "Export:",
     "running": "Generating the file. This window follows it until it is ready.",
     "classifiedSensitive": "This file is classified Sensitive.",
-    "history": "Open export history",
     "close": "Close"
   },
   "formats": {

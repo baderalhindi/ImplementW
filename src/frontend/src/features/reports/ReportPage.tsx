@@ -1,5 +1,5 @@
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
 
 import { PAGE_SIZE } from '@/shared/api/paging.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
@@ -29,17 +29,16 @@ import {
 } from './composition.ts';
 import { ColumnsDialog } from './dialogs/ColumnsDialog.tsx';
 import { ExportDialog } from './dialogs/ExportDialog.tsx';
-import { SaveViewDialog, type SaveViewValues } from './dialogs/SaveViewDialog.tsx';
 import { FAMILIES, familyOfSlug, reportPath } from './presentation.ts';
 import { isProblem, reportProblemMessage } from './problems.ts';
-import { type SavedState, savedNotice, savedViewRequest, useOpenedView } from './useSavedView.ts';
+import { savedNotice, useOpenedView } from './useSavedView.ts';
 
 // SCR-131 to SCR-137 (FG-02 §13.2): one report shell for the seven experiences — Report Header, Parameter Panel, Active
-// Filter Summary, Coverage/Freshness Banner, Results Grid, Column Selector (MOD-061), sort, Export (MOD-060) and Save
-// View (MOD-062). The API authorises each report independently: what this screen offers (parameter options, export,
-// saving) is what the API said the person may do, and every run is authorised again on its data.
+// Filter Summary, Coverage/Freshness Banner, Results Grid, Column Selector (MOD-061), sort and Export (MOD-060). The API
+// authorises each report independently: what this screen offers (parameter options, export) is what the API said the
+// person may do, and every run is authorised again on its data. Saving a view is not offered (15 Dec 2026).
 
-type Dialogs = 'columns' | 'export' | 'save' | 'saveAs' | null;
+type Dialogs = 'columns' | 'export' | null;
 
 /** The ten reports of ADR-006: any other name in the address is no report. */
 const REPORT_CODES = new Set<string>([
@@ -81,16 +80,13 @@ function missingRequired(report: ReportView, values: Record<string, string>): st
 function ReportWorkspace({
   report,
   view,
-  viewEtag,
   isOwnView,
 }: {
   report: ReportView;
   view: SavedViewDetail | null;
-  viewEtag: string | null;
   isOwnView: boolean;
 }): ReactElement {
   const { t, language } = useI18n();
-  const navigate = useNavigate();
   const options = useMemo(() => optionsFromReport(report.columns), [report.columns]);
   const [values, setValues] = useState(() => initialParameters(report, view));
   const [composition, setComposition] = useState<Composition>(() => ({
@@ -148,30 +144,9 @@ function ReportWorkspace({
     }
   };
 
-  const saveView = async (saved: SaveViewValues, update: boolean) => {
-    const body = savedViewRequest(saved, {
-      viewType: 'REPORT_PARAMETERS',
-      reportCode: report.code,
-      parameters: toParameters(values),
-      columns: [],
-      filters: [],
-    });
-    const { data } =
-      update && view !== null
-        ? await reportsApi.updateSavedView(view.id, body, viewEtag)
-        : await reportsApi.createSavedView(body);
-    setDialog(null);
-    void navigate(`${reportPath(report.audienceFamily, report.code)}?view=${data.id}`, {
-      replace: true,
-      state: { savedViewName: data.name.text } satisfies SavedState,
-    });
-  };
-
   const shownSensitive = composition.columns.some(
     (key) => options.find((option) => option.key === key)?.isSensitive === true,
   );
-  const canSave = report.maySaveView && report.allowsSavedViews;
-
   return (
     <>
       <PageHeader
@@ -198,28 +173,6 @@ function ReportWorkspace({
                 }}
               >
                 {t('reports.actions.export')}
-              </button>
-            )}
-            {canSave && view !== null && isOwnView && (
-              <button
-                type="button"
-                className="button"
-                onClick={() => {
-                  setDialog('save');
-                }}
-              >
-                {t('reports.actions.saveChanges')}
-              </button>
-            )}
-            {canSave && (
-              <button
-                type="button"
-                className="button"
-                onClick={() => {
-                  setDialog('saveAs');
-                }}
-              >
-                {view === null ? t('reports.actions.saveView') : t('reports.actions.saveAsNew')}
               </button>
             )}
           </>
@@ -376,27 +329,6 @@ function ReportWorkspace({
           }}
         />
       )}
-      {canSave && (
-        <SaveViewDialog
-          open={dialog === 'save' || dialog === 'saveAs'}
-          title={
-            dialog === 'save' ? t('reports.saveView.titleChanges') : t('reports.saveView.title')
-          }
-          initial={
-            dialog === 'save' && view !== null
-              ? {
-                  name: view.name.text,
-                  language: view.name.language.toLowerCase() === 'ar' ? 'ar' : 'en',
-                  sharedWithRoleCodes: view.sharedWithRoleCodes,
-                }
-              : { name: '', language, sharedWithRoleCodes: [] }
-          }
-          save={(saved) => saveView(saved, dialog === 'save')}
-          onClose={() => {
-            setDialog(null);
-          }}
-        />
-      )}
     </>
   );
 }
@@ -461,7 +393,6 @@ export function ReportPage(): ReactElement {
         key={`${code}:${view?.id ?? ''}:${opened.response?.etag ?? ''}`}
         report={report.data}
         view={view}
-        viewEtag={opened.response?.etag ?? null}
         isOwnView={opened.isOwn}
       />
     </>
