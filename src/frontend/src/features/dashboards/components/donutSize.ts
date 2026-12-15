@@ -263,10 +263,11 @@ export function useDonutLayout(
       // Inside a body drawn smaller to fit its visual (a widget whose legend or figures overflow), the ring keeps its usual size: that body is
       // laid out larger than the room, and a ring sized from it would grow it further.
       const room = box.closest('.is-scaled') === null ? roomOf(box) : null;
+      // The room with its scroll bar's width: a bar that comes or goes is not a new room, or the drawing would start over and the bar flicker.
       const key =
         room === null
           ? null
-          : `${String(side)}:${String(legend)}:${String(Math.round(room.width))}x${String(Math.round(room.height))}`;
+          : `${String(side)}:${String(legend)}:${String(Math.round(room.width + parent.offsetWidth - parent.clientWidth))}x${String(Math.round(room.height + parent.offsetHeight - parent.clientHeight))}`;
       if (key !== roomKey.current) {
         roomKey.current = key;
         setCorrection(1);
