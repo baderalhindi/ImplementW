@@ -11308,6 +11308,71 @@ tr[data-flagged='true'] {
 }
 
 /*
+ * A short card keeps its figure whole (15 Dec 2026: the KPI condition made shorter cut its numbers in half): its label takes one line, its figure
+ * is a little smaller and uses the card's lower padding too. In the designer the move handle and pencil sit over the label's end while the card is
+ * pointed at, focused or selected, as in a container, so they take no height from the figure.
+ */
+@container visual (max-block-size: 4.5rem) {
+  :is(.visual-grid, .visual-container) > .visual[data-visual='CARD'] > .visual__fit {
+    margin-block: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
+  }
+
+  :is(.visual-grid, .visual-container) > .visual[data-visual='CARD'] .home__tile-value {
+    font-size: 1.25rem;
+  }
+
+  :is(.visual-grid, .visual-container) > .visual[data-visual='CARD'] .widget__title {
+    overflow: hidden;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :is(.visual-grid, .visual-container)
+    > .designer__visual[data-visual='CARD']
+    > .designer__visual-bar {
+    position: relative;
+    align-items: flex-start;
+  }
+
+  :is(.visual-grid, .visual-container)
+    > .designer__visual[data-visual='CARD']
+    > .designer__visual-bar
+    .designer__handle {
+    position: absolute;
+    inset-block-start: calc(-1 * var(--space-1));
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+  }
+
+  :is(.visual-grid, .visual-container)
+    > .designer__visual[data-visual='CARD']
+    > .designer__visual-bar
+    .designer__handle--move {
+    inset-inline-end: calc(1.75rem + var(--space-1));
+  }
+
+  :is(.visual-grid, .visual-container)
+    > .designer__visual[data-visual='CARD']
+    > .designer__visual-bar
+    .designer__edit {
+    inset-inline-end: 0;
+  }
+}
+
+@media (hover: hover) {
+  @container visual (max-block-size: 4.5rem) {
+    :is(.visual-grid, .visual-container)
+      > .designer__visual[data-visual='CARD']:not(:hover, :focus-within, .is-selected)
+      > .designer__visual-bar
+      .designer__handle {
+      opacity: 0;
+    }
+  }
+}
+
+/*
  * A small column chart keeps its columns: their figures go first, then the groups' words (each column names its group and figure on hover);
  * a very narrow bar chart keeps its bars and figures, its words going too.
  */
