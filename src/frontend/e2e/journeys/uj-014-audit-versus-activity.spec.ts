@@ -67,8 +67,8 @@ test('UJ-014 formal audit, activity and operational evidence stay distinct, corr
     await page.goto(`/projects/${project.id}/tasks`);
     await page.getByRole('button', { name: 'Add task' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add task' });
-    await dialog.getByLabel('Title').fill(taskTitle);
-    await dialog.getByLabel('Description').fill(taskNote);
+    await dialog.getByLabel(/^Title/).fill(taskTitle);
+    await dialog.getByLabel(/^Description/).fill(taskNote);
     await dialog.getByLabel('Planned start').fill(utcDate(7));
     await dialog.getByLabel('Planned finish').fill(utcDate(37));
     await dialog.getByRole('radio', { name: /^Me \(/ }).check();

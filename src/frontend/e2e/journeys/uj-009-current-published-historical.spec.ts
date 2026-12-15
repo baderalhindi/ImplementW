@@ -74,7 +74,7 @@ test('UJ-009 current, published and historical values stay distinguishable and h
   await test.step('the consumer views the current values: live and dated, with nothing published yet', async () => {
     await consumer.goto(overview);
     const schedule = widget(consumer, 'Current schedule health');
-    await expectText(schedule, 'Live · not yet approved');
+    await expectText(schedule, 'Live · current value');
     await expect(schedule.getByText('On track', { exact: true })).toBeVisible();
     await expect(schedule.getByRole('term')).toHaveText('Finish variance');
     await expectText(schedule.getByRole('definition'), '0 days');
@@ -208,7 +208,7 @@ test('UJ-009 current, published and historical values stay distinguishable and h
   await test.step('the consumer sees the current value move while the published and historical ones stand', async () => {
     await consumer.goto(overview);
     const schedule = widget(consumer, 'Current schedule health');
-    await expectText(schedule, 'Live · not yet approved');
+    await expectText(schedule, 'Live · current value');
     await expect(schedule.getByText('Off track', { exact: true })).toBeVisible();
     // Thirty days late against the frozen baseline (schedule-baseline.md D-9), RED from 20 in the e2e WORKFLOW_POLICY.
     await expectText(schedule.getByRole('definition'), '+30 days');
@@ -248,7 +248,7 @@ test('UJ-009 current, published and historical values stay distinguishable and h
     const report = consumer.getByRole('table', { name: 'Project Report' });
     await expect(
       report.getByRole('columnheader', { name: /^Current schedule health/ }),
-    ).toContainText('Live · not yet approved');
+    ).toContainText('Live · current value');
     await expect(
       report.getByRole('columnheader', { name: /^Published schedule health/ }),
     ).toContainText('Official · approved');

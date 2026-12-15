@@ -66,7 +66,7 @@ test('UJ-003 schedule and achievement keep split authority over one shared miles
     await page.goto(`/projects/${project.id}/milestones`);
     await page.getByRole('button', { name: 'Add milestone' }).click();
     const form = page.getByRole('dialog', { name: 'Add milestone' });
-    await form.getByLabel('Title').fill(title);
+    await form.getByLabel(/^Title/).fill(title);
     await form.getByLabel('Category').selectOption({ label: 'Delivery' });
     await form.getByLabel('Forecast date').fill(planned);
     await form.getByLabel('Schedule activity it completes').selectOption({ index: 1 });

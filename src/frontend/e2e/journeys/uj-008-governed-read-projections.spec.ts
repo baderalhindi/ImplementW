@@ -132,7 +132,7 @@ test('UJ-008 read projections keep source ownership, scope and freshness, and wr
     await expect(lifecycle.getByText('Active', { exact: true })).toBeVisible();
 
     const risks = widget(page, 'Open risks by rating');
-    await expectText(risks, 'Live · not yet approved');
+    await expectText(risks, 'Live · current value');
     await expectText(risks, 'Source: Risk register');
     await expect(risks.getByRole('definition').first()).toHaveText('1');
 
