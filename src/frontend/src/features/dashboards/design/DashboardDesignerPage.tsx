@@ -31,6 +31,7 @@ import {
   changedAt,
   childrenOf,
   CONTAINER_MIN_HEIGHT,
+  groupShifted,
   innerGridPlace,
   isContainer,
   moved,
@@ -93,7 +94,6 @@ import {
   MAX_VISUALS,
   newVisual,
   rowsOf,
-  shiftedTogether,
   shownTitle,
   tenth,
   VISUAL_TYPES,
@@ -137,7 +137,7 @@ interface Drag {
   /** Where on the visual (in columns and rows from its top-start corner) it was grabbed, so that point stays under the pointer. */
   grabColumn: number;
   grabRow: number;
-  /** The selected visuals that move with it (top-level ones, itself included); empty when it moves alone. */
+  /** The selected visuals that move with it (beside it on the dashboard or in its container, itself included); empty when it moves alone. */
   group: readonly string[];
   /** Whether the pointer has moved the visual yet: a press on a selected group that never moves selects that visual alone. */
   moved: boolean;
@@ -558,18 +558,23 @@ export function DashboardDesignerPage(): ReactElement {
   const deleting = deletingPage === null ? undefined : pages[deletingPage - 1];
 
   /**
-   * Adds the visual `key` to the selection, or takes it out (Ctrl, ⌘ or Shift on its bar). Only visuals on the dashboard are selected together;
-   * a container's child is selected alone, and a container selected moves with its visuals.
+   * Those of `keys` beside the visual `key`: on the dashboard with it, or in its container. Only they are selected together with it (15 Dec
+   * 2026: a container's visuals too), so a selection always moves on one grid; a container selected moves with its visuals.
    */
+  const besideOf = (key: string, keys: readonly string[]): string[] => {
+    const container = (member: string) => {
+      const path = pathOf(visuals, member);
+      return path === null ? undefined : path.child === null ? null : path.index;
+    };
+    const at = container(key);
+    return at === undefined ? [] : keys.filter((member) => container(member) === at);
+  };
+
+  /** Adds the visual `key` to the selection, or takes it out (Ctrl, ⌘ or Shift on it). */
   const toggleSelected = (key: string) => {
-    const onTop = (member: string) => visuals.some((visual) => visual.key === member);
-    if (!onTop(key)) {
-      setSelectedKey(key);
-      return;
-    }
     setSelectedKeys((keys) => {
-      const tops = keys.filter(onTop);
-      return tops.includes(key) ? tops.filter((member) => member !== key) : [...tops, key];
+      const beside = besideOf(key, keys);
+      return beside.includes(key) ? beside.filter((member) => member !== key) : [...beside, key];
     });
   };
 
@@ -689,7 +694,7 @@ export function DashboardDesignerPage(): ReactElement {
     // A selected visual pressed while others are selected too takes them along; any other press selects it alone.
     const group =
       gesture === 'move' && selectedKeys.length > 1 && selectedKeys.includes(start.key)
-        ? selectedKeys.filter((key) => visuals.some((visual) => visual.key === key))
+        ? besideOf(start.key, selectedKeys)
         : [];
     const size = step();
     const grabbed = cellAt(event.clientX, event.clientY, size);
@@ -741,19 +746,20 @@ export function DashboardDesignerPage(): ReactElement {
 
   /**
    * Box selection (21 Nov 2026, "select with the mouse, as on the desktop"): pressed on empty canvas and dragged, a box is drawn from the press
-   * to the pointer and every visual on the dashboard it touches is selected (with Ctrl, ⌘ or Shift, added to those selected already). A press
-   * that does not move clears the selection. Near the window's edge the page scrolls, and the box grows with it.
+   * to the pointer and every visual it touches is selected (with Ctrl, ⌘ or Shift, added to those selected already). Pressed on a container's
+   * empty room (`container`, its key) it selects among the container's visuals, and so does a box that reaches into one container and nothing
+   * else (15 Dec 2026). A press on empty canvas that does not move clears the selection. Near the window's edge the page scrolls, and the box
+   * grows with it.
    */
-  const startBoxSelection = (event: PointerEvent<HTMLDivElement>) => {
+  const startBoxSelection = (event: PointerEvent<HTMLElement>, container: string | null = null) => {
     const element = canvas.current;
-    if (element === null || event.button !== 0 || event.target !== element) {
+    if (element === null || event.button !== 0) {
       return;
     }
     event.preventDefault();
     const adding = addsToSelection(event);
-    const kept = adding
-      ? selectedKeys.filter((key) => visuals.some((visual) => visual.key === key))
-      : [];
+    const kept = adding ? selectedKeys : [];
+    const keptOnTop = kept.some((key) => visuals.some((visual) => visual.key === key));
     // The press, from the canvas's padding edge, so it stays put as the page scrolls.
     const origin = () => {
       const box = element.getBoundingClientRect();
@@ -778,19 +784,40 @@ export function DashboardDesignerPage(): ReactElement {
         height: Math.abs(y - startY),
       };
       setMarquee(area);
-      // The visuals on the dashboard (not a container's children) whose drawn box the selection box touches.
-      const touched = [...element.querySelectorAll<HTMLElement>(':scope > [data-visual-key]')]
-        .filter((visualElement) => {
-          const box = visualElement.getBoundingClientRect();
-          return (
-            box.left - now.x < area.left + area.width &&
-            box.right - now.x > area.left &&
-            box.top - now.y < area.top + area.height &&
-            box.bottom - now.y > area.top
-          );
-        })
-        .flatMap((visualElement) => visualElement.dataset.visualKey ?? []);
-      setSelectedKeys([...kept, ...touched.filter((key) => !kept.includes(key))]);
+      /** The visuals directly on `grid` (the canvas, or a container) whose drawn box the selection box touches. */
+      const touchedOn = (grid: Element) =>
+        [...grid.querySelectorAll<HTMLElement>(':scope > [data-visual-key]')].filter(
+          (visualElement) => {
+            const box = visualElement.getBoundingClientRect();
+            return (
+              box.left - now.x < area.left + area.width &&
+              box.right - now.x > area.left &&
+              box.top - now.y < area.top + area.height &&
+              box.bottom - now.y > area.top
+            );
+          },
+        );
+      /** A container wholly in the box is selected itself, with all it holds. */
+      const surrounds = (visualElement: Element) => {
+        const box = visualElement.getBoundingClientRect();
+        return (
+          box.left - now.x >= area.left &&
+          box.right - now.x <= area.left + area.width &&
+          box.top - now.y >= area.top &&
+          box.bottom - now.y <= area.top + area.height
+        );
+      };
+      const onTop = touchedOn(element);
+      const pressed = onTop.find((visual) => visual.dataset.visualKey === container);
+      const only = onTop.length === 1 && !keptOnTop ? onTop[0] : undefined;
+      const inside = pressed ?? (only !== undefined && !surrounds(only) ? only : undefined);
+      const within = inside === undefined ? [] : touchedOn(inside);
+      const touched = (pressed !== undefined || within.length > 0 ? within : onTop).flatMap(
+        (visualElement) => visualElement.dataset.visualKey ?? [],
+      );
+      const first = touched[0];
+      const beside = first === undefined ? kept : besideOf(first, kept);
+      setSelectedKeys([...beside, ...touched.filter((key) => !beside.includes(key))]);
     };
     const scroller = edgeScroller(drawTo);
     const onMove = (move: globalThis.PointerEvent) => {
@@ -798,7 +825,7 @@ export function DashboardDesignerPage(): ReactElement {
       scroller.update(move.clientX, move.clientY);
     };
     const onEnd = () => {
-      if (!drawn && !adding) {
+      if (!drawn && !adding && container === null) {
         setSelectedKey(null);
       }
       scroller.stop();
@@ -971,23 +998,31 @@ export function DashboardDesignerPage(): ReactElement {
       row: tenth(pointer.row - active.grabRow),
     };
     if (active.group.length > 0) {
-      // A selected group moves by the offset the grabbed visual takes, pulled onto the other visuals' lines; it stays on the dashboard.
+      // A selected group moves by the offset the grabbed visual takes; it stays on its grid. On the dashboard it is pulled onto the other
+      // visuals' lines; in a container, as one child is, it is not.
+      const container = containerOf(active.before, active.from);
       const outside = active.before.filter((visual) => !active.group.includes(visual.key));
-      const pulled = snappedPlace(
-        { ...active.start, layoutColumn: place.column, layoutRow: place.row },
-        outside,
-      );
-      const columns = pulled.column - active.start.layoutColumn;
-      const rows = pulled.row - active.start.layoutRow;
+      const pulled =
+        container === undefined
+          ? snappedPlace(
+              { ...active.start, layoutColumn: place.column, layoutRow: place.row },
+              outside,
+            )
+          : place;
+      const drawn =
+        container === undefined
+          ? { column: active.start.layoutColumn, row: active.start.layoutRow }
+          : onDashboard(container, active.start);
+      const columns = tenth(pulled.column - drawn.column);
+      const rows = tenth(pulled.row - drawn.row);
       if (!active.moved && columns === 0 && rows === 0) {
         return;
       }
       active.moved = true;
-      const result = shiftedTogether(
+      const result = groupShifted(
         active.before,
-        active.before.flatMap((visual, index) =>
-          active.group.includes(visual.key) ? [index] : [],
-        ),
+        container === undefined ? null : active.from.index,
+        (visual) => active.group.includes(visual.key),
         columns,
         rows,
       );
@@ -1041,12 +1076,13 @@ export function DashboardDesignerPage(): ReactElement {
     }
     event.preventDefault();
     // A selected group moves together on any of its move handles.
-    const group = selectedKeys.filter((member) => visuals.some((top) => top.key === member));
+    const group = besideOf(visual.key, selectedKeys);
     if (gesture === 'move' && group.length > 1 && group.includes(visual.key)) {
       relayout((all) =>
-        shiftedTogether(
+        groupShifted(
           all,
-          all.flatMap((top, index) => (group.includes(top.key) ? [index] : [])),
+          path.child === null ? null : (pathOf(all, visual.key)?.index ?? null),
+          (member) => group.includes(member.key),
           sideways,
           down,
         ),
@@ -1188,7 +1224,7 @@ export function DashboardDesignerPage(): ReactElement {
   /**
    * A press on a visual's body (24 Nov 2026, "if I press a visual and press Shift to select another visual I can't"): selects it alone, or with
    * Ctrl, ⌘ or Shift adds it to the selection or takes it out, as its bar does. Its bar and size handle keep their own presses, and a link or
-   * a box in it keeps its click; a child's press is not its container's too.
+   * a box in it keeps its click; a child's press is not its container's too. Dragged from a container's empty room, it draws a selection box.
    */
   const pressOnVisual = (event: PointerEvent<HTMLElement>, key: string) => {
     const target = event.target as Element;
@@ -1206,6 +1242,9 @@ export function DashboardDesignerPage(): ReactElement {
       toggleSelected(key);
     } else if (!(selectedKeys.length === 1 && selectedKeys[0] === key)) {
       setSelectedKey(key);
+    }
+    if (visuals.some((visual) => visual.key === key && isContainer(visual))) {
+      startBoxSelection(event, key);
     }
   };
 
@@ -1461,7 +1500,11 @@ export function DashboardDesignerPage(): ReactElement {
                 ref={canvas}
                 className="visual-grid designer__canvas"
                 style={gridRows(Math.ceil(rowsOf(visuals)) + SPARE_ROWS)}
-                onPointerDown={startBoxSelection}
+                onPointerDown={(event) => {
+                  if (event.target === event.currentTarget) {
+                    startBoxSelection(event);
+                  }
+                }}
               >
                 {visuals.map((visual) =>
                   isContainer(visual)

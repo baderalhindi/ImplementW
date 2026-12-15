@@ -910,13 +910,15 @@ export function settled<T extends Box>(visuals: T[], index: number | readonly nu
 /**
  * Several visuals moved together (21 Nov 2026: "select more than one visual and drag them up or down at once"): each of those at `indexes`
  * moves by the same `columns` and `rows`, kept as a group within the grid (the offset stops where the first of them would leave it), so they
- * keep their places to each other; what they land on moves down below them (`settled`).
+ * keep their places to each other; what they land on moves down below them (`settled`). The grid is the dashboard's, or a container's inner
+ * grid of `grid.columns` by `grid.rows`.
  */
 export function shiftedTogether<T extends Box>(
   visuals: T[],
   indexes: readonly number[],
   columns: number,
   rows: number,
+  grid: { columns: number; rows: number } = { columns: COLUMNS, rows: Infinity },
 ): T[] {
   const group = visuals.filter((_, at) => indexes.includes(at));
   if (group.length === 0) {
@@ -924,12 +926,13 @@ export function shiftedTogether<T extends Box>(
   }
   const leftmost = Math.min(...group.map((visual) => visual.layoutColumn));
   const room = Math.min(
-    ...group.map((visual) => COLUMNS - visual.layoutColumn - visual.layoutWidth),
+    ...group.map((visual) => grid.columns - visual.layoutColumn - visual.layoutWidth),
   );
   const top = Math.min(...group.map((visual) => visual.layoutRow));
+  const below = Math.max(0, grid.rows - rowsOf(group));
   const by = {
     column: tenth(Math.min(room, Math.max(-leftmost, columns))),
-    row: tenth(Math.max(-top, rows)),
+    row: tenth(Math.min(below, Math.max(-top, rows))),
   };
   return settled(
     visuals.map((visual, at) =>
