@@ -163,7 +163,7 @@ test('UJ-008 read projections keep source ownership, scope and freshness, and wr
     await filter.selectOption({ index: 1 });
     await expect(page).toHaveURL(/department=/);
     await page.getByRole('button', { name: 'Refresh' }).click();
-    await expect(page.getByRole('region', { name: 'Projects by lifecycle state' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Projects by lifecycle state' })).toBeVisible();
 
     // No personal layout any more: "Customize layout" was dropped at the user's request (62098958, dashboard-designer.md) and
     // the Portfolio dashboard is the Portfolio Manager's design for everyone, so there is no layout control to exercise here.
