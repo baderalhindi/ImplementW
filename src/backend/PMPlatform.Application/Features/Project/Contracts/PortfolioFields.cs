@@ -21,6 +21,12 @@ public enum PortfolioFieldAggregation
 
     /// <summary>Yes ÷ revealed × 100, two places; null when none is revealed.</summary>
     ShareTrue = 7,
+
+    /// <summary>The different values revealed (a yes/no by its yes or no, a date by its day); 0 when none is.</summary>
+    CountDistinct = 8,
+
+    /// <summary>The middle number (the mean of the two middle ones for an even count), two places; null when there is none.</summary>
+    Median = 9,
 }
 
 /// <summary>What a designer field holds: the register's value types.</summary>
@@ -75,18 +81,18 @@ public sealed record PortfolioFieldDescriptor(
     IReadOnlyList<string> Values, IReadOnlyList<PortfolioFieldAggregation> Aggregations, PortfolioFieldGrain Grain = PortfolioFieldGrain.Project)
 {
     /// <summary>
-    /// The aggregations a type allows: a CODE field is only counted (a filter counts one value); a percentage is never summed, since a sum of
-    /// percentages means nothing; counts, days and SAR take all five; a yes/no is counted, its yeses counted or their share taken; a date is counted or its
-    /// earliest or latest taken.
+    /// The aggregations a type allows, the first a new value's: every field is counted and its different values counted (11 Dec 2026, Power BI's
+    /// Count (Distinct)); a percentage is never summed, since a sum of percentages means nothing; counts, days and SAR take all, the median included; a
+    /// yes/no's yeses are counted or their share taken; a date's earliest or latest is taken.
     /// </summary>
     public static IReadOnlyList<PortfolioFieldAggregation> AggregationsOf(PortfolioFieldType type) => type switch
     {
-        PortfolioFieldType.Code or PortfolioFieldType.Text or PortfolioFieldType.Item => [PortfolioFieldAggregation.Count],
-        PortfolioFieldType.Percent => [PortfolioFieldAggregation.Count, PortfolioFieldAggregation.Average, PortfolioFieldAggregation.Min, PortfolioFieldAggregation.Max],
+        PortfolioFieldType.Code or PortfolioFieldType.Text or PortfolioFieldType.Item => [PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct],
+        PortfolioFieldType.Percent => [PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct, PortfolioFieldAggregation.Average, PortfolioFieldAggregation.Median, PortfolioFieldAggregation.Min, PortfolioFieldAggregation.Max],
         PortfolioFieldType.Count or PortfolioFieldType.Days or PortfolioFieldType.Sar =>
-            [PortfolioFieldAggregation.Count, PortfolioFieldAggregation.Sum, PortfolioFieldAggregation.Average, PortfolioFieldAggregation.Min, PortfolioFieldAggregation.Max],
-        PortfolioFieldType.Boolean => [PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountTrue, PortfolioFieldAggregation.ShareTrue],
-        PortfolioFieldType.Date or PortfolioFieldType.DateTime => [PortfolioFieldAggregation.Count, PortfolioFieldAggregation.Min, PortfolioFieldAggregation.Max],
+            [PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct, PortfolioFieldAggregation.Sum, PortfolioFieldAggregation.Average, PortfolioFieldAggregation.Median, PortfolioFieldAggregation.Min, PortfolioFieldAggregation.Max],
+        PortfolioFieldType.Boolean => [PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct, PortfolioFieldAggregation.CountTrue, PortfolioFieldAggregation.ShareTrue],
+        PortfolioFieldType.Date or PortfolioFieldType.DateTime => [PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct, PortfolioFieldAggregation.Min, PortfolioFieldAggregation.Max],
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown field type."),
     };
 

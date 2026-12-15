@@ -204,6 +204,7 @@
   },
   "money": {
     "sar": "{amount} ريال",
+    "thousand": "{amount} ألف ريال",
     "million": "{amount} مليون ريال",
     "billion": "{amount} مليار ريال"
   }

@@ -15,6 +15,7 @@ import { fieldMessage } from '@/features/identity-access/problems.ts';
 import { ApiError, type FieldIssue } from '@/shared/api/httpClient.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
+import { ChevronIcon } from '@/shared/ui/ActionIcons.tsx';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
 import { HelpTip } from '@/shared/ui/HelpTip.tsx';
 import { PageHeader } from '@/shared/ui/Layout.tsx';
@@ -54,7 +55,9 @@ import {
 } from './designApi.ts';
 import { MAX_PAGES, onPage, pageLabel, pageOf, pagesOf, withoutPage, withPage } from './pages.ts';
 import { PageTabs } from './PageTabs.tsx';
-import { sourceOf } from './recordSources.ts';
+import { readPaneHidden, writePaneHidden } from './paneHidden.ts';
+import { isRecordsSource, type RecordsSource } from './recordFields.ts';
+import { countsRecords, sourceOf } from './recordSources.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
 import {
   ConfirmDialog,
@@ -82,12 +85,6 @@ import { VisualBodyBox } from './FitToBox.tsx';
 import { VisualIcon } from './VisualIcon.tsx';
 import { type SizeBounds, VisualSettings } from './VisualSettings.tsx';
 import {
-  hasWidgetsToSplit,
-  newWidgetVisual,
-  splitWidgets,
-  unplacedWidgets,
-} from './widgetVisuals.ts';
-import {
   COLUMNS,
   freePlace,
   gridPlace,
@@ -95,9 +92,7 @@ import {
   MAX_HEIGHT,
   MAX_VISUALS,
   newVisual,
-  packed,
   rowsOf,
-  settled,
   shiftedTogether,
   shownTitle,
   tenth,
@@ -196,7 +191,13 @@ function withoutFigures(visual: VisualResult): Visual {
     hiddenColumns: visual.hiddenColumns,
     columns: visual.columns,
     showTotals: visual.showTotals,
+    rowLimit: visual.rowLimit,
+    rankColumn: visual.rankColumn,
+    rankOrder: visual.rankOrder,
+    formats: visual.formats,
     showLegend: visual.showLegend,
+    legendPosition: visual.legendPosition,
+    showCoverage: visual.showCoverage,
     text: visual.text,
     map: visual.map,
     ...(visual.children === undefined || visual.children === null
@@ -219,6 +220,9 @@ function figuresBasis(visual: Visual): string {
     filters,
     columns,
     showTotals,
+    rowLimit,
+    rankColumn,
+    rankOrder,
   } = normalized(visual);
   return JSON.stringify({
     visualType,
@@ -232,6 +236,9 @@ function figuresBasis(visual: Visual): string {
     filters,
     columns,
     showTotals,
+    rowLimit,
+    rankColumn,
+    rankOrder,
   });
 }
 
@@ -289,6 +296,8 @@ export function DashboardDesignerPage(): ReactElement {
   const [savedPages, setSavedPages] = useState<DesignPage[]>(pagesOf({}));
   /** The page on the canvas, from 1. */
   const [page, setPage] = useState(1);
+  // The side pane (gallery and properties) folded to a strip, as Power BI's Visualizations pane: the canvas then takes the dashboard's width.
+  const [paneHidden, setPaneHidden] = useState(readPaneHidden);
   /** The page the dialog asks about deleting; null when none. */
   const [deletingPage, setDeletingPage] = useState<number | null>(null);
   const visuals = onPage(design, page);
@@ -345,22 +354,37 @@ export function DashboardDesignerPage(): ReactElement {
   );
   // The governed fields the Data panel offers; until they load (or when they cannot be read) the Portfolio figures still are.
   const fields = useApiResource(useCallback((signal: AbortSignal) => designApi.fields(signal), []));
-  // The risk fields (record sources, 20 Nov 2026) are read once a visual counts risks or the Source select is opened, and the risk matrix that
-  // names their ratings and levels with them.
-  const [risksAsked, setRisksAsked] = useState(false);
-  const risksWanted = risksAsked || countsRisks(design);
-  const riskFields = useApiResource(
+  // A record source's fields (risks 20 Nov 2026; update requests and projects to follow up 12 Dec 2026) are read once a visual counts its
+  // records or the Source select is opened; the risk matrix that names the risks' ratings and levels with the risk fields.
+  const [recordsAsked, setRecordsAsked] = useState(false);
+  const recordsWanted = recordsAsked || countsRecords(design);
+  const risksWanted = recordsAsked || countsRisks(design);
+  const recordFields = useApiResource(
     useCallback(
-      (signal: AbortSignal) =>
-        risksWanted ? designApi.fields(signal, 'RISKS') : Promise.resolve<FieldDescriptor[]>([]),
-      [risksWanted],
+      async (signal: AbortSignal): Promise<Record<RecordsSource, FieldDescriptor[]>> => {
+        if (!recordsWanted) {
+          return { RISKS: [], UPDATE_REQUESTS: [], FOLLOW_UP: [] };
+        }
+        const [risks, requests, followUp] = await Promise.all([
+          designApi.fields(signal, 'RISKS'),
+          designApi.fields(signal, 'UPDATE_REQUESTS'),
+          designApi.fields(signal, 'FOLLOW_UP'),
+        ]);
+        return { RISKS: risks, UPDATE_REQUESTS: requests, FOLLOW_UP: followUp };
+      },
+      [recordsWanted],
     ),
   );
   const riskMatrix = useRiskMatrixWhen(risksWanted);
   /** The catalogue of a visual's source. */
-  const fieldsOf = (visual: Visual) => (sourceOf(visual) === 'RISKS' ? riskFields : fields);
+  const fieldsOf = (visual: Visual) => {
+    const source = sourceOf(visual);
+    return isRecordsSource(source)
+      ? { ...recordFields, data: recordFields.data?.[source] }
+      : fields;
+  };
   const askForRisks = useCallback(() => {
-    setRisksAsked(true);
+    setRecordsAsked(true);
   }, []);
   const showsCompletion = useShowsCompletion();
   const sources: SectionSources = {
@@ -431,14 +455,6 @@ export function DashboardDesignerPage(): ReactElement {
       controller.abort();
     };
   }, [design, pages, saved, t]);
-
-  // A design with all the widgets in one section (the standard one, or one saved before 19 Nov 2026) becomes one visual per widget once the
-  // dashboard's view says which widgets there are: an unsaved change, as any other, until it is saved. A discard goes back to the design as
-  // read, so it is split again. Adjusted while rendering, as React has state derived from other state adjusted.
-  const viewWidgets = view.data?.widgets;
-  if (viewWidgets !== undefined && hasWidgetsToSplit(visuals, viewWidgets)) {
-    setVisuals(packed(splitWidgets(visuals, viewWidgets, keyed)));
-  }
 
   /**
    * Removes the visuals `keys` (24 Nov 2026, "I can't delete more than one selection"): at once, unless a container with visuals in it is among
@@ -589,26 +605,6 @@ export function DashboardDesignerPage(): ReactElement {
     );
   };
 
-  /**
-   * Replaces the top-level visual `key` by `next`, its children included (Make editable on a box section), keeping its key so it stays
-   * selected; what it now covers moves down. Refused when the design would hold more visuals than it may.
-   */
-  const replace = (key: string, next: Visual) => {
-    if (visualCount(design) - 1 + visualCount([next]) > MAX_VISUALS) {
-      setPlaceProblem(t('dashboards.designer.noRoom'));
-      return;
-    }
-    relayout((all) => {
-      const index = all.findIndex((visual) => visual.key === key);
-      return index < 0
-        ? all
-        : settled(
-            all.map((visual, at) => (at === index ? { ...keyed(next), key } : visual)),
-            index,
-          );
-    });
-  };
-
   const append = (visual: Visual | null) => {
     if (visual === null || visualCount(design) >= MAX_VISUALS) {
       setPlaceProblem(t('dashboards.designer.noRoom'));
@@ -623,9 +619,6 @@ export function DashboardDesignerPage(): ReactElement {
   const add = (type: VisualType) => {
     append(newVisual(type, visuals, fields.data ?? []));
   };
-
-  // The view's widgets no visual draws: each can be placed again from the gallery.
-  const unplaced = view.data === undefined ? [] : unplacedWidgets(design, view.data.widgets);
 
   /** Removes the visuals the dialog asked about, the visuals in their containers with them or kept on the dashboard. */
   const removeAsked = (keepVisuals: boolean) => {
@@ -1341,6 +1334,27 @@ export function DashboardDesignerPage(): ReactElement {
     };
   };
 
+  const togglePane = (): void => {
+    setPaneHidden((hidden) => {
+      writePaneHidden(!hidden);
+      return !hidden;
+    });
+  };
+  const paneLabel = t(paneHidden ? 'dashboards.designer.showPane' : 'dashboards.designer.hidePane');
+  const paneToggle = (
+    <button
+      type="button"
+      className="button button--icon designer__pane-toggle"
+      aria-expanded={!paneHidden}
+      aria-label={paneLabel}
+      title={paneLabel}
+      onClick={togglePane}
+    >
+      <span className="shell-icon--mirrored designer__pane-chevron">
+        <ChevronIcon towards={paneHidden ? 'start' : 'end'} />
+      </span>
+    </button>
+  );
   return (
     <RiskMatrixContext value={riskMatrix}>
       <DonutSizesProvider>
@@ -1426,7 +1440,13 @@ export function DashboardDesignerPage(): ReactElement {
             panelId={PAGE_PANEL_ID}
             editing={{ onAdd: addPage, onRename: renamePage, onDelete: setDeletingPage }}
           />
-          <div className="designer__workspace">
+          <div
+            className={
+              paneHidden
+                ? 'designer__workspace designer__workspace--pane-hidden'
+                : 'designer__workspace'
+            }
+          >
             <div
               className="designer__canvas-frame"
               id={PAGE_PANEL_ID}
@@ -1471,151 +1491,123 @@ export function DashboardDesignerPage(): ReactElement {
                 )}
               </div>
             </div>
-            <aside className="designer__pane">
-              <section className="designer__gallery" aria-labelledby="designer-gallery">
-                <div className="designer__heading-row">
-                  <h2 id="designer-gallery" className="designer__heading">
+            <aside
+              className={paneHidden ? 'designer__pane designer__pane--hidden' : 'designer__pane'}
+            >
+              {paneHidden ? (
+                <>
+                  {paneToggle}
+                  <span className="designer__pane-name" aria-hidden="true">
                     {t('dashboards.designer.gallery')}
-                  </h2>
-                  <HelpTip label={t('dashboards.designer.gallery')} align="end">
-                    {t('dashboards.designer.keyboardHint')}
-                  </HelpTip>
-                </div>
-                <p className="designer__hint">{t('dashboards.designer.galleryHint')}</p>
-                <ul className="designer__types">
-                  {GALLERY_TYPES.map((type) => (
-                    <li key={type}>
-                      <button
-                        type="button"
-                        className="designer__type"
-                        // A line draws fields only: it waits for the catalogue to give it one.
-                        disabled={type === 'LINE' && lineStart(fields.data ?? []) === null}
-                        onPointerDown={(event) => {
-                          startGalleryDrag(event, t(`dashboards.designer.type.${type}`), () =>
-                            newVisual(type, visuals, fields.data ?? []),
-                          );
-                        }}
-                        onClick={() => {
-                          clickedTile(() => {
-                            add(type);
-                          });
-                        }}
-                      >
-                        <VisualIcon type={type} />
-                        <span className="designer__type-name">
-                          {t(`dashboards.designer.type.${type}`)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                  <li>
-                    <button
-                      type="button"
-                      className="designer__type"
-                      onPointerDown={(event) => {
-                        startGalleryDrag(event, t('dashboards.designer.type.CONTAINER'), () =>
-                          newContainer(visuals),
-                        );
-                      }}
-                      onClick={() => {
-                        clickedTile(() => {
-                          append(newContainer(visuals));
-                        });
-                      }}
-                    >
-                      <VisualIcon type="CONTAINER" />
-                      <span className="designer__type-name">
-                        {t('dashboards.designer.type.CONTAINER')}
-                      </span>
-                    </button>
-                  </li>
-                </ul>
-                {unplaced.length > 0 && (
-                  <section className="designer__widgets" aria-labelledby="designer-widgets">
-                    <h3 id="designer-widgets" className="designer__subheading">
-                      {t('dashboards.designer.widgets')}
-                    </h3>
-                    <ul className="designer__widget-list">
-                      {unplaced.map((widget) => (
-                        <li key={widget.code}>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <section className="designer__gallery" aria-labelledby="designer-gallery">
+                    <div className="designer__heading-row">
+                      <h2 id="designer-gallery" className="designer__heading">
+                        {t('dashboards.designer.gallery')}
+                      </h2>
+                      <HelpTip label={t('dashboards.designer.gallery')} align="end">
+                        {t('dashboards.designer.keyboardHint')}
+                      </HelpTip>
+                      {paneToggle}
+                    </div>
+                    <p className="designer__hint">{t('dashboards.designer.galleryHint')}</p>
+                    <ul className="designer__types">
+                      {GALLERY_TYPES.map((type) => (
+                        <li key={type}>
                           <button
                             type="button"
-                            className="designer__widget-tile"
-                            aria-label={t('dashboards.designer.addWidget', {
-                              title: widget.title[language],
-                            })}
+                            className="designer__type"
+                            // A line draws fields only: it waits for the catalogue to give it one.
+                            disabled={type === 'LINE' && lineStart(fields.data ?? []) === null}
                             onPointerDown={(event) => {
-                              startGalleryDrag(event, widget.title[language], () =>
-                                newWidgetVisual(widget, visuals),
+                              startGalleryDrag(event, t(`dashboards.designer.type.${type}`), () =>
+                                newVisual(type, visuals, fields.data ?? []),
                               );
                             }}
                             onClick={() => {
                               clickedTile(() => {
-                                append(newWidgetVisual(widget, visuals));
+                                add(type);
                               });
                             }}
                           >
-                            <span className="designer__widget-name">{widget.title[language]}</span>
-                            <span className="designer__widget-add" aria-hidden="true">
-                              {t('dashboards.designer.add')}
+                            <VisualIcon type={type} />
+                            <span className="designer__type-name">
+                              {t(`dashboards.designer.type.${type}`)}
                             </span>
                           </button>
                         </li>
                       ))}
+                      <li>
+                        <button
+                          type="button"
+                          className="designer__type"
+                          onPointerDown={(event) => {
+                            startGalleryDrag(event, t('dashboards.designer.type.CONTAINER'), () =>
+                              newContainer(visuals),
+                            );
+                          }}
+                          onClick={() => {
+                            clickedTile(() => {
+                              append(newContainer(visuals));
+                            });
+                          }}
+                        >
+                          <VisualIcon type="CONTAINER" />
+                          <span className="designer__type-name">
+                            {t('dashboards.designer.type.CONTAINER')}
+                          </span>
+                        </button>
+                      </li>
                     </ul>
                   </section>
-                )}
-              </section>
-              <section className="designer__settings" aria-labelledby="designer-settings">
-                <h2 id="designer-settings" className="designer__heading">
-                  {t('dashboards.designer.properties')}
-                </h2>
-                {selectedKeys.length > 1 ? (
-                  <>
-                    <p className="designer__hint" role="status">
-                      {t('dashboards.designer.severalSelected', { count: selectedKeys.length })}
-                    </p>
-                    <button
-                      type="button"
-                      className="button button--danger"
-                      onClick={() => {
-                        removeVisuals(selectedKeys);
-                      }}
-                    >
-                      {t('dashboards.designer.removeSelected', { count: selectedKeys.length })}
-                    </button>
-                  </>
-                ) : current === undefined ? (
-                  <p className="designer__hint">{t('dashboards.designer.selectHint')}</p>
-                ) : (
-                  <VisualSettings
-                    key={current.key}
-                    visual={current}
-                    fields={fieldsOf(current)}
-                    projectFields={fields.data ?? []}
-                    onSourceOpen={askForRisks}
-                    bounds={boundsOf(current)}
-                    textRefused={textRefusedOf(current.key)}
-                    drawsDonut={drawsDonutWidget(current, sources.view)}
-                    onChange={(next) => {
-                      place(current.key, next);
-                    }}
-                    onReplace={
-                      visuals.some((visual) => visual.key === current.key)
-                        ? (next) => {
-                            replace(current.key, next);
-                          }
-                        : undefined
-                    }
-                    onDuplicate={() => {
-                      duplicate(current);
-                    }}
-                    onRemove={() => {
-                      removeVisuals([current.key]);
-                    }}
-                  />
-                )}
-              </section>
+                  <section className="designer__settings" aria-labelledby="designer-settings">
+                    <h2 id="designer-settings" className="designer__heading">
+                      {t('dashboards.designer.properties')}
+                    </h2>
+                    {selectedKeys.length > 1 ? (
+                      <>
+                        <p className="designer__hint" role="status">
+                          {t('dashboards.designer.severalSelected', { count: selectedKeys.length })}
+                        </p>
+                        <button
+                          type="button"
+                          className="button button--danger"
+                          onClick={() => {
+                            removeVisuals(selectedKeys);
+                          }}
+                        >
+                          {t('dashboards.designer.removeSelected', { count: selectedKeys.length })}
+                        </button>
+                      </>
+                    ) : current === undefined ? (
+                      <p className="designer__hint">{t('dashboards.designer.selectHint')}</p>
+                    ) : (
+                      <VisualSettings
+                        key={current.key}
+                        visual={current}
+                        fields={fieldsOf(current)}
+                        projectFields={fields.data ?? []}
+                        onSourceOpen={askForRisks}
+                        bounds={boundsOf(current)}
+                        textRefused={textRefusedOf(current.key)}
+                        drawsDonut={drawsDonutWidget(current, sources.view)}
+                        onChange={(next) => {
+                          place(current.key, next);
+                        }}
+                        onDuplicate={() => {
+                          duplicate(current);
+                        }}
+                        onRemove={() => {
+                          removeVisuals([current.key]);
+                        }}
+                      />
+                    )}
+                  </section>
+                </>
+              )}
             </aside>
           </div>
           <Dialog

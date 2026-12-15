@@ -12235,14 +12235,14 @@
         "tags": [
           "Project"
         ],
-        "summary": "The data catalogue a visual may draw, group by and filter on (the 18 Nov 2026 data fields): every project-grain field of the projection register of\na type a visual calculates with, and the aggregations its type allows. A value is still read under its own projection's permission. With\n`source=RISKS` (the 20 Nov 2026 record sources), the risk fields instead, each read under `RISK_VIEW`. The designer's: the Portfolio Manager's\n(`DASHBOARD_DESIGN`) or anyone's the Portfolio dashboard is offered to, for their own design (2 Dec 2026).",
+        "summary": "The data catalogue a visual may draw, group by and filter on (the 18 Nov 2026 data fields): every project-grain field of the projection register of\na type a visual calculates with, and the aggregations its type allows. A value is still read under its own projection's permission. With\n`source=RISKS` (the 20 Nov 2026 record sources), the risk fields instead, each read under `RISK_VIEW`. The designer's: the Portfolio Manager's\n(`DASHBOARD_DESIGN`) or anyone's the Portfolio dashboard is offered to, for their own design (2 Dec 2026). `source` is read as R-19 writes\nit (`UPDATE_REQUESTS`, `FOLLOW_UP`): the framework's enum binding takes only the C# names, so it refused those two (12 Dec 2026).",
         "operationId": "Project_GetPortfolioDesignFields",
         "parameters": [
           {
             "name": "source",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/PortfolioRecordSource"
+              "type": "string"
             }
           }
         ],
@@ -38281,7 +38281,7 @@
             }
           }
         },
-        "description": "The Portfolio dashboard's design as a whole, in reading order (the 17 Nov 2026 designer). Each field is required here; how they fit together — a grouping\nthe type takes, a place on the grid no other visual holds — is checked by the service (422 `PROJECT_PORTFOLIO_DESIGN_INVALID`). A container's\n`children` (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 60. Its `pages` (the 1 Dec 2026 pages) are named\nin order; absent or null is one unnamed page, and each top-level visual names its `page`."
+        "description": "The Portfolio dashboard's design as a whole, in reading order (the 17 Nov 2026 designer). Each field is required here; how they fit together — a grouping\nthe type takes, a place on the grid no other visual holds — is checked by the service (422 `PROJECT_PORTFOLIO_DESIGN_INVALID`). A container's\n`children` (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 120. Its `pages` (the 1 Dec 2026 pages) are named\nin order; absent or null is one unnamed page, and each top-level visual names its `page`."
       },
       "PortfolioDesignView": {
         "required": [
@@ -38321,6 +38321,15 @@
         },
         "description": "The Portfolio dashboard's design with its figures. bool PortfolioDesignView.IsStandard is true while nobody has saved a design. IReadOnlyList&lt;PortfolioDesignPage&gt; PortfolioDesignView.Pages lists the design's\npages in order, at least one (the 1 Dec 2026 pages). bool PortfolioDesignView.IsPersonal is true for the caller's own design (2 Dec 2026), which only they see."
       },
+      "PortfolioDisplayUnits": {
+        "enum": [
+          "NONE",
+          "THOUSANDS",
+          "MILLIONS",
+          "BILLIONS",
+          null
+        ]
+      },
       "PortfolioFieldAggregation": {
         "enum": [
           "COUNT",
@@ -38329,7 +38338,9 @@
           "MIN",
           "MAX",
           "COUNT_TRUE",
-          "SHARE_TRUE"
+          "SHARE_TRUE",
+          "COUNT_DISTINCT",
+          "MEDIAN"
         ],
         "description": "How a visual calculates a field over the projects (or snapshots) of a group (the 18 Nov 2026 data fields), over the cells revealed to the caller only."
       },
@@ -38399,7 +38410,7 @@
             }
           }
         },
-        "description": "A visual's filter: a CODE field key or a dimension key (`PROJECT.&lt;GROUP_BY&gt;`) and the values that pass. A project passes when its value is\none of them; a value not revealed, and a dimension's null key, never passes."
+        "description": "A visual's filter: a CODE field key or a dimension key (`PROJECT.&lt;GROUP_BY&gt;`) and the values that pass. A project passes when its value is\none of them; a value not revealed, and a dimension's null key, never passes. A date field's values are years (`2026`), months (`2026-03`) or a\nperiod counted back from today (12 Dec 2026): `THIS_MONTH`, `LAST_THREE_MONTHS` (this month and the two before it) or `THIS_YEAR`."
       },
       "PortfolioFieldFilterRequest": {
         "required": [
@@ -38461,9 +38472,15 @@
           },
           "aggregation": {
             "$ref": "#/components/schemas/PortfolioFieldAggregation"
+          },
+          "secondary": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         },
-        "description": "One value a visual draws: a field of the data catalogue (string PortfolioFieldDescriptor.Key) and its calculation."
+        "description": "One value a visual draws: a field of the data catalogue (string PortfolioFieldDescriptor.Key) and its calculation. A line's value may be drawn on\nits secondary y-axis when Secondary is true (the 8 Dec 2026 field wells); null is the primary axis, and is what any other value carries."
       },
       "PortfolioFieldValueRequest": {
         "required": [
@@ -38487,9 +38504,113 @@
                 "$ref": "#/components/schemas/PortfolioFieldAggregation"
               }
             ]
+          },
+          "secondary": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         },
-        "description": "A value a visual draws: a field key of the data catalogue and its aggregation; how they fit the visual is checked by the service."
+        "description": "A value a visual draws: a field key of the data catalogue and its aggregation, and for a line whether it is on the secondary y-axis (true; false or null is\nthe primary); how they fit the visual is checked by the service."
+      },
+      "PortfolioFigureFormat": {
+        "required": [
+          "figure"
+        ],
+        "type": "object",
+        "properties": {
+          "figure": {
+            "$ref": "#/components/schemas/PortfolioTableColumn"
+          },
+          "style": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioFigureFormatStyle"
+              }
+            ]
+          },
+          "decimals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "units": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioDisplayUnits"
+              }
+            ]
+          }
+        },
+        "description": "How one of a visual's figures is written (13 Dec 2026, dashboard-designer-figure-format.md). Figure names the figure as a table column\ndoes: a column table's column, any other visual's field value (PortfolioTableColumnKind.Field with its calculation) or measure\n(PortfolioTableColumnKind.Measure by its code, with no calculation). Style dresses the number; null writes it as its type\nsays. Decimals is its decimal places, 0 to int PortfolioFigureFormat.MaxDecimals; null is the style's own (a decimal number and an amount two, a\npercentage one), and a whole number takes none. Units is the unit a whole number, a decimal number or an amount is counted in; null is\nautomatic, and no other figure takes one. The API stores and echoes a format and calculates no figure differently for it."
+      },
+      "PortfolioFigureFormatRequest": {
+        "required": [
+          "figure"
+        ],
+        "type": "object",
+        "properties": {
+          "figure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioTableColumnRequest"
+              }
+            ]
+          },
+          "style": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioFigureFormatStyle"
+              }
+            ]
+          },
+          "decimals": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "units": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioDisplayUnits"
+              }
+            ]
+          }
+        },
+        "description": "How one of a visual's figures is written (13 Dec 2026, the figure format): the figure, named as a table column is, with its style, its decimal places\n(0 to 2) and its units, each optional. Which go together is checked by the service."
+      },
+      "PortfolioFigureFormatStyle": {
+        "enum": [
+          "WHOLE_NUMBER",
+          "DECIMAL_NUMBER",
+          "PERCENT",
+          "CURRENCY",
+          null
+        ]
       },
       "PortfolioFollowUpReasons": {
         "required": [
@@ -38876,6 +38997,15 @@
         },
         "description": "What the Excel's dashboard answers (the 5 Nov 2026 review §3). A section is null when the caller holds no permission for it: permissions decide, never a role code. Averages are simple\naverages of project percentages. A project without both percentages is unmeasured, never zero."
       },
+      "PortfolioLegendPosition": {
+        "enum": [
+          "TOP",
+          "BOTTOM",
+          "LEFT",
+          "RIGHT",
+          null
+        ]
+      },
       "PortfolioMapOptions": {
         "type": "object",
         "properties": {
@@ -38989,10 +39119,19 @@
         },
         "description": "One page of the design (the 1 Dec 2026 pages): its names in Arabic and English (2 Dec 2026), both or neither; absent, null or both blank for an unnamed\npage. The length (40) is checked by the service."
       },
+      "PortfolioRankOrder": {
+        "enum": [
+          "HIGHEST",
+          "LOWEST",
+          null
+        ]
+      },
       "PortfolioRecordSource": {
         "enum": [
           "PROJECTS",
           "RISKS",
+          "UPDATE_REQUESTS",
+          "FOLLOW_UP",
           null
         ]
       },
@@ -39078,6 +39217,7 @@
           "MAX",
           "COUNT_TRUE",
           "SHARE_TRUE",
+          "MEDIAN",
           null
         ]
       },
@@ -39741,9 +39881,18 @@
                 "$ref": "#/components/schemas/BilingualLabel"
               }
             ]
+          },
+          "records": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         },
-        "description": "One group of a visual: its key (an item, department or entity id, a status, stage or on-plan code; null for the projects with none, and for the one group of an\nungrouped visual), the stage's name when it is a stage, and one value per measure in the visual's order. A value is null when it cannot be calculated (an average\nwith nothing measured) or the caller may not see it (an amount). int PortfolioVisualGroup.Measured and int PortfolioVisualGroup.ValueEntered say how many projects the averages and the\nvalue cover."
+        "description": "One group of a visual: its key (an item, department or entity id, a status, stage or on-plan code; null for the projects with none, and for the one group of an\nungrouped visual), the stage's name when it is a stage, and one value per measure in the visual's order. A value is null when it cannot be calculated (an average\nwith nothing measured) or the caller may not see it (an amount). int PortfolioVisualGroup.Measured and int PortfolioVisualGroup.ValueEntered say how many projects the averages and the\nvalue cover. int? PortfolioVisualGroup.Records is how many records (risks, update requests, follow-up items) a visual of a record source counts in the group; null on a visual\nof projects. int PortfolioVisualGroup.Projects stays the distinct projects they belong to."
       },
       "PortfolioVisualRequest": {
         "required": [
@@ -39986,6 +40135,59 @@
               "null",
               "boolean"
             ]
+          },
+          "legendPosition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioLegendPosition"
+              }
+            ]
+          },
+          "showCoverage": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "rowLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rankColumn": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rankOrder": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioRankOrder"
+              }
+            ]
+          },
+          "formats": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioFigureFormatRequest"
+            }
           }
         }
       },
@@ -40238,6 +40440,59 @@
               "null",
               "boolean"
             ]
+          },
+          "legendPosition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioLegendPosition"
+              }
+            ]
+          },
+          "showCoverage": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "rowLimit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rankColumn": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rankOrder": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PortfolioRankOrder"
+              }
+            ]
+          },
+          "formats": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioFigureFormat"
+            }
           }
         },
         "description": "A visual with its figures; IReadOnlyList&lt;PortfolioVisualGroup&gt;? PortfolioVisualResult.Groups is null when the caller holds no permission for its grouping, and the dashboard leaves it out."

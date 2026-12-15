@@ -108,7 +108,12 @@ function api(
       // The risk matrix in force names the ratings and levels.
       .on('GET', /^\/configuration-resolutions\/RISK_MATRIX$/, { body: standardMatrix() })
       .on('GET', /^\/portfolio-insights\/design\/fields$/, (request) => ({
-        body: request.query.get('source') === 'RISKS' ? riskFieldsFixture() : designFieldsFixture(),
+        body:
+          request.query.get('source') === 'RISKS'
+            ? riskFieldsFixture()
+            : request.query.get('source') === null
+              ? designFieldsFixture()
+              : { fields: [] },
       }))
       .on('POST', /^\/portfolio-insights\/design\/preview$/, (request) => ({
         body: { isStandard: false, updatedAt: null, visuals: echo(visualsSent(request.body)) },
@@ -180,16 +185,6 @@ function riskFieldName(key: string): string {
   return en(`dashboards.designer.field.RISK.${code}`);
 }
 
-/** A field tick's accessible name: the field's name, then perhaps its type's word. */
-function riskFieldPattern(key: string): RegExp {
-  const descriptor = present(
-    riskFieldsFixture().fields.find((field) => field.key === key),
-    key,
-  );
-  const typeWord = en(`dashboards.designer.fieldType.${descriptor.type}`);
-  return new RegExp(`^${escaped(riskFieldName(key))}\\s*(${escaped(typeWord)})?$`);
-}
-
 const fieldColumn = (key: string): TableColumn => ({ kind: 'FIELD', key, aggregation: 'NONE' });
 const dimension = (key: string): TableColumn => ({ kind: 'DIMENSION', key, aggregation: 'NONE' });
 
@@ -205,7 +200,7 @@ const RISK_LIST: TableColumn[] = [
 
 describe('the Source select', () => {
   test.each(['CARD', 'BAR', 'COLUMN', 'PIE', 'DONUT', 'LINE', 'TABLE'] as const)(
-    'a new %s offers Projects and Risks, starting as Projects',
+    'a new %s offers every source, starting as Projects',
     async (type) => {
       const mock = api();
       const user = userEvent.setup();
@@ -220,13 +215,30 @@ describe('the Source select', () => {
       ).toEqual([
         ['PROJECTS', en('dashboards.designer.source.PROJECTS')],
         ['RISKS', en('dashboards.designer.source.RISKS')],
+        ['UPDATE_REQUESTS', en('dashboards.designer.source.UPDATE_REQUESTS')],
+        ['FOLLOW_UP', en('dashboards.designer.source.FOLLOW_UP')],
       ]);
       // A visual starts as Projects, which is never sent.
       expect('source' in present(lastPreviewed(mock))).toBe(false);
     },
   );
 
-  test.each(['GAUGE', 'MAP', 'TEXT', 'CONTAINER'] as const)('a %s has none', async (type) => {
+  test('a new GAUGE offers the sources with a yes/no field to take the share of', async () => {
+    const mock = api();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'GAUGE');
+    await previewedLast(mock, { visualType: 'GAUGE' });
+
+    const select = await waitFor(() => present(sourceSelect(), 'The Source select of GAUGE'));
+    expect(Array.from(select.options).map((option) => option.value)).toEqual([
+      'PROJECTS',
+      'RISKS',
+      'UPDATE_REQUESTS',
+    ]);
+  });
+
+  test.each(['MAP', 'TEXT', 'CONTAINER'] as const)('a %s has none', async (type) => {
     const mock = api();
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
@@ -242,12 +254,13 @@ describe('the Source select', () => {
     await user.click(
       await screen.findByRole('button', {
         name: (name) =>
-          plain(name) === plain(en('dashboards.designer.editVisual', { title: 'By sector' })),
+          plain(name) ===
+          plain(en('dashboards.designer.editVisual', { title: 'Top 10 to follow up' })),
       }),
     );
     await waitFor(() => {
       expect(
-        within(settings()).getByRole('button', { name: en('dashboards.designer.makeEditable') }),
+        within(settings()).getByRole('button', { name: en('dashboards.designer.removeSection') }),
       ).toBeTruthy();
     });
     expect(sourceSelect()).toBeNull();
@@ -345,38 +358,41 @@ describe('a visual switched to Risks', () => {
     await previewedLast(mock, { source: 'RISKS', columns: [...RISK_LIST, dimension('SECTOR')] });
   });
 
-  test('the Data panel hides the Portfolio figures and lists the risk fields, with the project details', async () => {
+  test('the values picker hides the Portfolio figures and offers the risk fields; the X-axis the project details', async () => {
     const mock = api();
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
     await addVisual(user, 'COLUMN');
     await previewedLast(mock, { visualType: 'COLUMN' });
-    expect(
-      within(settings()).getAllByText(en('dashboards.designer.portfolioFigures')).length,
-    ).toBeGreaterThan(0);
+    const groupLabels = () =>
+      Array.from(settings().querySelectorAll('optgroup')).map((group) => group.label);
+    expect(groupLabels()).toContain(en('dashboards.designer.portfolioFigures'));
 
     await chooseSource(user, 'RISKS');
     await previewedLast(mock, { source: 'RISKS' });
     await waitFor(() => {
-      expect(within(settings()).queryByText(en('dashboards.designer.portfolioFigures'))).toBeNull();
+      expect(groupLabels()).not.toContain(en('dashboards.designer.portfolioFigures'));
     });
-    // Risks' own fields under their source, and the project dimensions under Project details.
-    expect(
-      within(settings()).getAllByText(en('dashboards.designer.fieldSource.RISK')).length,
-    ).toBeGreaterThan(0);
-    expect(
-      within(settings()).getAllByText(en('dashboards.designer.projectDetails')).length,
-    ).toBeGreaterThan(0);
+    // Risks' own fields under their source; the project dimensions group the chart on its X-axis.
+    expect(groupLabels()).toContain(en('dashboards.designer.fieldSource.RISK'));
     const pane = within(settings());
-    const count = riskFieldPattern(RISK_FIELD.RISK);
-    const tick =
-      pane.queryByRole('checkbox', { name: count }) ?? pane.getByRole('radio', { name: count });
-    expect((tick as HTMLInputElement).checked).toBe(true);
+    const xAxis = pane.getByRole<HTMLSelectElement>('combobox', {
+      name: en('dashboards.designer.axisX'),
+    });
+    expect(Array.from(xAxis.options).map((option) => option.value)).toContain('SECTOR');
+    // The number of risks is the value drawn.
+    expect(
+      Array.from(settings().querySelectorAll('.designer-data__value-name')).map((name) =>
+        plain(name.textContent),
+      ),
+    ).toContain(plain(riskFieldName(RISK_FIELD.RISK)));
     // No project field is offered for a risk.
     expect(
-      pane.queryByText(
-        en('dashboards.designer.field.FINANCIAL_KPI_FINANCIAL_POSITION.ACTUAL_EXPENDITURE_TO_DATE'),
-      ),
+      pane.queryByRole('option', {
+        name: en(
+          'dashboards.designer.field.FINANCIAL_KPI_FINANCIAL_POSITION.ACTUAL_EXPENDITURE_TO_DATE',
+        ),
+      }),
     ).toBeNull();
   });
 
@@ -611,6 +627,26 @@ describe('risk visuals drawn on the dashboard', () => {
     expect(words).toContain('4');
     expect(words).toContain('Low');
     expect(words).toContain('3');
+  });
+
+  test('risks by rating are red for High and green for Low (9 Dec 2026)', async () => {
+    api(SAVED_RISKS, RISK_TABLE);
+    renderApp({ path: DASHBOARD, session: session() });
+
+    const donut = present(
+      (await screen.findAllByText(DONUT_TITLE))
+        .map((element) => element.closest('section'))
+        .find((section) => section !== null),
+      'The donut',
+    );
+    const colours = [...donut.querySelectorAll<HTMLElement>('[data-bucket]')].map((row) => [
+      row.dataset.bucket,
+      row.style.getPropertyValue('--chart-color'),
+    ]);
+    expect(colours).toEqual([
+      ['HIGH', 'var(--chart-negative)'],
+      ['LOW', 'var(--chart-positive)'],
+    ]);
   });
 
   test('a risk list reads each cell’s words, links the project and the risk, and writes the review date', async () => {

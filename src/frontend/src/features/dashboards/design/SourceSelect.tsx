@@ -3,12 +3,12 @@ import { type ReactElement, useId, useState } from 'react';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import { type FieldDescriptor, type RecordSource, type Visual } from './designApi.ts';
-import { RECORD_SOURCES, sourceOf, withSource } from './recordSources.ts';
+import { sourceOf, sourcesFor, withSource } from './recordSources.ts';
 
 /**
- * The Data panel's Source (20 Nov 2026, docs/architecture/dashboard-designer-record-sources.md): what the visual counts, Projects or Risks.
- * Another source replaces the visual's figures with that source's first ones, and the panel says so in one line. Opening it asks for the risk
- * fields (`onOpen`), so they are in hand when Risks is chosen.
+ * The Data panel's Source (20 Nov 2026, docs/architecture/dashboard-designer-record-sources.md): what the visual counts, Projects, Risks,
+ * Update requests or Projects to follow up (12 Dec 2026). Another source replaces the visual's figures with that source's first ones, and the
+ * panel says so in one line. Opening it asks for the record sources' fields (`onOpen`), so they are in hand when one is chosen.
  */
 export function SourceSelect({
   visual,
@@ -41,7 +41,7 @@ export function SourceSelect({
           onChange(withSource(visual, event.target.value as RecordSource, projectFields));
         }}
       >
-        {RECORD_SOURCES.map((source) => (
+        {sourcesFor(visual.visualType).map((source) => (
           <option key={source} value={source}>
             {t(`dashboards.designer.source.${source}`)}
           </option>

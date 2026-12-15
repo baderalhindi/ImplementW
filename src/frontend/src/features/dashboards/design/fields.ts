@@ -8,6 +8,13 @@ import { type SelectOption } from '@/shared/ui/FormFields.tsx';
 
 import { labelOfValue } from '../presentation.ts';
 import { sentAxes } from './axes.ts';
+import {
+  type FigureUnit,
+  type FormatChoice,
+  isAutomatic,
+  sentFormats,
+  writtenFigure,
+} from './figureFormat.ts';
 import { sentHiddenColumns } from './sectionColumns.ts';
 import {
   type DateUnit,
@@ -24,14 +31,11 @@ import {
   type VisualType,
 } from './designApi.ts';
 import { mapOptionsOf } from './mapVisual.ts';
-import {
-  isRiskCount,
-  RISK_PROJECT_DIMENSIONS,
-  RISK_PROJECTION,
-  riskCodeText,
-  riskCountText,
-} from './riskFields.ts';
+import { isRecordCount, isRecordsSource, recordCountText } from './recordFields.ts';
+import { RISK_PROJECT_DIMENSIONS, RISK_PROJECTION, riskCodeText } from './riskFields.ts';
 import { sentText } from './textBox.ts';
+import { takesLegend } from './legend.ts';
+import { keptLegendPosition } from './legendPosition.ts';
 
 // The governed fields a designed visual draws (TASK-112, data fields contract): their names, the calculations each visual type takes, how a
 // calculated value reads and what a visual's filters may test. The API checks the same rules (PortfolioDesignService); nothing here
@@ -72,8 +76,8 @@ export function fieldName(key: string, language: Language): string {
 
 /** "Sum of Actual expenditure to date": a value's words, as a title, a series and a column heading read it. */
 export function fieldValueText(value: FieldValue, language: Language): string {
-  if (isRiskCount(value)) {
-    return riskCountText(language);
+  if (isRecordCount(value)) {
+    return recordCountText(value.field, language);
   }
   // translate() isolates each parameter for display; a stored title is plain text.
   return translate(language, `dashboards.designer.aggregationOf.${value.aggregation}`, {
@@ -96,7 +100,7 @@ export function valueTypeOf(
 
 /** Whether a value reads as a percentage (and a gauge, column or line chart scales it to 100): a percentage's or a yes/no share. */
 export function isPercentValue(aggregation: FieldAggregation, type: FieldType): boolean {
-  return aggregation === 'SHARE_TRUE' || (aggregation !== 'COUNT' && type === 'PERCENT');
+  return aggregation === 'SHARE_TRUE' || (!isCounted(aggregation) && type === 'PERCENT');
 }
 
 export function isDateType(type: FieldType): boolean {
@@ -113,9 +117,30 @@ export function formatDayNumber(day: number, language: Language): string {
   }).format(new Date(day * DAY_MS));
 }
 
+/** Whether a calculation counts (projects, different values or yeses), whatever the field's type. */
+export function isCounted(aggregation: FieldAggregation): boolean {
+  return (
+    aggregation === 'COUNT' || aggregation === 'COUNT_DISTINCT' || aggregation === 'COUNT_TRUE'
+  );
+}
+
+/** What a field value counts (figureFormat.ts): a count, a yes/no share in %, its field's own unit; null for a date, which takes no format. */
+export function fieldFigureUnit(aggregation: FieldAggregation, type: FieldType): FigureUnit | null {
+  if (isCounted(aggregation)) {
+    return 'NUMBER';
+  }
+  if (aggregation === 'SHARE_TRUE') {
+    return 'PERCENT';
+  }
+  if (isDateType(type)) {
+    return null;
+  }
+  return type === 'SAR' || type === 'PERCENT' || type === 'DAYS' ? type : 'NUMBER';
+}
+
 /**
  * A field value as a card, a chart and a table write it: a count as a count, a yes/no share as a percentage, a date's earliest or latest as a
- * date, else by the field's type; "not available" for null.
+ * date, else by the field's type; "not available" for null. With a `format` (13 Dec 2026, figureFormat.ts) a number is written as it says.
  */
 export function formatFieldValue(
   aggregation: FieldAggregation,
@@ -123,11 +148,16 @@ export function formatFieldValue(
   figure: number | null,
   t: Translate,
   language: Language,
+  format: FormatChoice | null = null,
 ): string {
   if (figure === null) {
     return t('dashboards.insights.notAvailable');
   }
-  if (aggregation === 'COUNT' || aggregation === 'COUNT_TRUE') {
+  const unit = fieldFigureUnit(aggregation, type);
+  if (unit !== null && format !== null && !isAutomatic(format)) {
+    return writtenFigure(figure, unit, format, t);
+  }
+  if (isCounted(aggregation)) {
     return String(figure);
   }
   if (aggregation === 'SHARE_TRUE') {
@@ -165,7 +195,7 @@ export const MAX_VALUES: Record<VisualType, number> = {
   HEATMAP: 1,
 };
 
-const GAUGE_AGGREGATIONS: readonly FieldAggregation[] = ['AVERAGE', 'MIN', 'MAX'];
+const GAUGE_AGGREGATIONS: readonly FieldAggregation[] = ['AVERAGE', 'MEDIAN', 'MIN', 'MAX'];
 const SHARE_AGGREGATIONS: readonly FieldAggregation[] = ['COUNT', 'SUM', 'COUNT_TRUE'];
 
 /** The types that draw figures over time (snapshot-grain fields): each groups by a period or the snapshot's status. */
@@ -285,6 +315,18 @@ export function filterFits(
   return field === undefined || field.grain === 'PROJECT' || grain === 'SNAPSHOT';
 }
 
+/**
+ * A visual's filters that still apply once it draws Portfolio figures (11 Dec 2026): those on projects; null when none is left. A figure counts
+ * projects, so a filter on a snapshot of their history no longer fits.
+ */
+export function figureFilters(
+  visual: Pick<Visual, 'filters'>,
+  fields: readonly FieldDescriptor[],
+): FieldFilter[] | null {
+  const kept = (visual.filters ?? []).filter((filter) => filterFits(filter, 'PROJECT', fields));
+  return kept.length === 0 ? null : kept;
+}
+
 /** The fields a visual's filter may test: the project fields of status, yes/no and date type, and over time the snapshot's statuses. */
 export function filterFieldsFor(
   grain: FieldGrain,
@@ -295,6 +337,17 @@ export function filterFieldsFor(
       (field.grain === 'PROJECT' && isFilterable(field)) ||
       (field.grain === 'SNAPSHOT' && grain === 'SNAPSHOT' && field.type === 'CODE'),
   );
+}
+
+/** The periods a date filter offers, counted back from today on the server (12 Dec 2026): this month, it and the two before it, this year. */
+export const DATE_PERIODS = ['THIS_MONTH', 'LAST_THREE_MONTHS', 'THIS_YEAR'] as const;
+
+/** The months a date filter offers (12 Dec 2026): this one and the eleven before it, latest first, as `2026-03`. */
+export function filterMonths(now: Date = new Date()): string[] {
+  return Array.from({ length: 12 }, (_, index) => {
+    const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - index, 1));
+    return `${String(month.getUTCFullYear())}-${String(month.getUTCMonth() + 1).padStart(2, '0')}`;
+  });
 }
 
 /** The years a date filter offers: the last ten, this one and the next five. */
@@ -336,21 +389,41 @@ export function valuesFor(
   type: VisualType,
   fields: readonly FieldDescriptor[],
 ): FieldValue[] {
-  return values
-    .flatMap((value) => {
-      const field = fields.find((candidate) => candidate.key === value.field);
-      if (field === undefined) {
-        // Not in the catalogue (not loaded, or no longer offered): kept as it is, and the API says if it no longer saves.
-        return [value];
-      }
-      const allowed = aggregationsFor(field, type);
-      const [first] = allowed;
-      if (first === undefined) {
-        return [];
-      }
-      return [allowed.includes(value.aggregation) ? value : { ...value, aggregation: first }];
-    })
-    .slice(0, MAX_VALUES[type]);
+  return onAxes(
+    type,
+    values
+      .flatMap((value) => {
+        const field = fields.find((candidate) => candidate.key === value.field);
+        if (field === undefined) {
+          // Not in the catalogue (not loaded, or no longer offered): kept as it is, and the API says if it no longer saves.
+          return [value];
+        }
+        const allowed = aggregationsFor(field, type);
+        const [first] = allowed;
+        if (first === undefined) {
+          return [];
+        }
+        return [allowed.includes(value.aggregation) ? value : { ...value, aggregation: first }];
+      })
+      .slice(0, MAX_VALUES[type]),
+  );
+}
+
+/** A value as it is sent and compared: its field and calculation, and `secondary` only when it is on a secondary axis. */
+function sentValue({ field, aggregation, secondary }: FieldValue): FieldValue {
+  return secondary === true ? { field, aggregation, secondary } : { field, aggregation };
+}
+
+/**
+ * The values on the axes `type` has (8 Dec 2026, the field wells): only a line has a secondary y-axis, and it keeps one value on its primary one; any
+ * other type draws every value on its one axis.
+ */
+export function onAxes(type: VisualType, values: readonly FieldValue[]): FieldValue[] {
+  const flat = values.map(({ field, aggregation }) => ({ field, aggregation }));
+  if (type !== 'LINE' || values.every((value) => value.secondary === true)) {
+    return flat;
+  }
+  return values.map(sentValue);
 }
 
 /** A visual with no field data: what a visual drawing the Portfolio figures, or a section, carries. */
@@ -364,7 +437,8 @@ export const NO_FIELD_DATA = {
 /**
  * A visual as it is compared and sent: its field data and widget code only where it has some, so a design read back equals the one sent; its axes as the API
  * takes them, null for the defaults (axes.ts); a table section's hidden columns, null when none (sectionColumns.ts); a column table's columns and
- * totals choice (tableColumns.ts); a container's children, each so; a text box's words, only on a text box; a map's options, only on a map.
+ * totals choice (tableColumns.ts); its row limit and rank where its type takes them (takesTopRows); the formats of the figures it draws
+ * (figureFormat.ts); a container's children, each so; a text box's words, only on a text box; a map's options, only on a map.
  */
 export function normalized<T extends Visual>(visual: T): T {
   const {
@@ -382,15 +456,22 @@ export function normalized<T extends Visual>(visual: T): T {
     columns,
     showTotals: _showTotals,
     showLegend: _showLegend,
+    legendPosition: _legendPosition,
+    showCoverage: _showCoverage,
+    rowLimit,
+    rankColumn,
+    rankOrder,
+    formats: _formats,
     text,
     map,
     ...rest
   } = visual;
   const hiddenColumns = sentHiddenColumns(visual);
+  const formats = sentFormats(visual);
   return {
     ...rest,
     // The record source only where it is not the projects, so a design saved before reads back equal.
-    ...(source === 'RISKS' ? { source } : {}),
+    ...(isRecordsSource(source) ? { source } : {}),
     // Children only on a container, which always sends its list (empty or not), each child as a top-level visual is sent but with no page: it
     // is on its container's (1 Dec 2026 pages).
     ...(visual.visualType === 'CONTAINER'
@@ -404,7 +485,9 @@ export function normalized<T extends Visual>(visual: T): T {
     ...(visual.visualType === 'MAP' ? { map: mapOptionsOf({ map }) } : {}),
     axes: sentAxes(visual),
     ...(widgetCode === undefined || widgetCode === null ? {} : { widgetCode }),
-    ...(values === undefined || values === null || values.length === 0 ? {} : { values }),
+    ...(values === undefined || values === null || values.length === 0
+      ? {}
+      : { values: values.map(sentValue) }),
     ...(groupField === undefined || groupField === null ? {} : { groupField }),
     // Only on a heatmap, its names for its values where it names any (heatmap.ts).
     ...(visual.visualType !== 'HEATMAP' ||
@@ -413,8 +496,10 @@ export function normalized<T extends Visual>(visual: T): T {
     labels.rows.length + labels.columns.length === 0
       ? {}
       : { labels }),
-    // Only on a heatmap, its columns (heatmap.ts).
-    ...(visual.visualType !== 'HEATMAP' || columnField === undefined || columnField === null
+    // Only on a heatmap, its columns (heatmap.ts), and on a column, bar or line chart, its Legend (legend.ts).
+    ...((visual.visualType !== 'HEATMAP' && !takesLegend(visual.visualType)) ||
+    columnField === undefined ||
+    columnField === null
       ? {}
       : { columnField }),
     ...(groupDateUnit === undefined || groupDateUnit === null ? {} : { groupDateUnit }),
@@ -428,6 +513,16 @@ export function normalized<T extends Visual>(visual: T): T {
     columns.length === 0
       ? {}
       : { columns, showTotals: visual.showTotals !== false }),
+    // Its row limit, with its rank and order, only where its type takes one and it has one: a design saved before reads back equal.
+    ...(!takesTopRows(visual) || rowLimit === undefined || rowLimit === null
+      ? {}
+      : {
+          rowLimit,
+          ...(rankColumn === undefined || rankColumn === null ? {} : { rankColumn }),
+          ...(rankOrder === undefined || rankOrder === null ? {} : { rankOrder }),
+        }),
+    // Its figures' formats only where a figure it draws has one: a design saved before reads back equal.
+    ...(formats === null ? {} : { formats }),
     // Only on a pie, a donut or a widget section (whose widget may draw a donut), and only when its legend is off: a design saved before
     // reads back equal.
     ...((visual.visualType === 'PIE' ||
@@ -436,7 +531,43 @@ export function normalized<T extends Visual>(visual: T): T {
     visual.showLegend === false
       ? { showLegend: false }
       : {}),
+    // Only where a legend is drawn, and only when it is not Auto (keptLegendPosition): a design saved before reads back equal.
+    ...(keptLegendPosition(visual) === null ? {} : { legendPosition: keptLegendPosition(visual) }),
+    // Only on a card or gauge, and only when its coverage note is off: a design saved before reads back equal.
+    ...(takesCoverage(visual) && visual.showCoverage === false ? { showCoverage: false } : {}),
   } as T;
+}
+
+/** Whether a visual writes a coverage note under its figure that its settings can turn off: a card or a gauge (11 Dec 2026). */
+export function takesCoverage(visual: Pick<Visual, 'visualType' | 'section'>): boolean {
+  return (
+    (visual.visualType === 'CARD' || visual.visualType === 'GAUGE') &&
+    (visual.section === undefined || visual.section === null)
+  );
+}
+
+/** The visuals drawn from groups (13 Dec 2026): the charts, a line, a map and a heatmap. */
+const GROUPED_TYPES: ReadonlySet<VisualType> = new Set([
+  'BAR',
+  'COLUMN',
+  'LINE',
+  'PIE',
+  'DONUT',
+  'MAP',
+  'HEATMAP',
+]);
+
+/**
+ * Whether a visual's rows can be cut to its top N (topRows.ts), as the API takes a row limit: a table drawn from columns, and every visual drawn
+ * from groups; not a card or a gauge, which draw one figure, nor a section.
+ */
+export function takesTopRows(visual: Pick<Visual, 'visualType' | 'columns' | 'section'>): boolean {
+  if (visual.section !== undefined && visual.section !== null) {
+    return false;
+  }
+  return visual.visualType === 'TABLE'
+    ? (visual.columns?.length ?? 0) > 0
+    : GROUPED_TYPES.has(visual.visualType);
 }
 
 /** The most filters a visual takes, and the most values one filter tests (contract rule 5). */
@@ -467,7 +598,7 @@ export function dimensionKey(groupBy: GroupBy): string {
 export function filterDimensionsFor(
   source: RecordSource,
 ): readonly Exclude<GroupBy, 'NONE' | 'STAGE'>[] {
-  return source === 'RISKS'
+  return isRecordsSource(source)
     ? FILTER_DIMENSIONS.filter((dimension) =>
         (RISK_PROJECT_DIMENSIONS as readonly GroupBy[]).includes(dimension),
       )
@@ -547,7 +678,18 @@ export function filterOptions(
         return ['TRUE', 'FALSE'].map((value) => ({ value, label: booleanText(value, t) }));
       }
       if (field !== undefined && isDateType(field.type)) {
-        return filterYears().map((year) => ({ value: year, label: year }));
+        // A period counted back from today first (12 Dec 2026), then the last twelve months, then the years.
+        return [
+          ...DATE_PERIODS.map((period) => ({
+            value: period,
+            label: t(`dashboards.designer.datePeriod.${period}`),
+          })),
+          ...filterMonths().map((month) => ({
+            value: month,
+            label: dateKeyText(month, 'MONTH', language),
+          })),
+          ...filterYears().map((year) => ({ value: year, label: year })),
+        ];
       }
       return (field?.values ?? []).map((value) => ({
         value,

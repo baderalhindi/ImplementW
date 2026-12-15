@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test } from 'vitest';
 
@@ -16,6 +16,7 @@ import {
   standardDesignOf,
 } from '@/test/portfolioInsightFixtures.ts';
 import { withProjectLookups } from '@/test/projectFixtures.ts';
+import { calculationsOf, chooseCalculation } from '@/test/calculationMenu.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
 import {
@@ -119,20 +120,13 @@ const listedColumns = () =>
     .getAllByRole('listitem')
     .map((item) => item);
 
-/** The calculation select of a column, labelled "Calculation for {column}". */
-function calculationFor(column: string): HTMLSelectElement {
-  const select = within(settings()).getByRole('combobox', {
+/** The ⌄ calculation menu of a column (11 Dec 2026), labelled "Calculation for {column}". */
+function calculationFor(column: string): HTMLButtonElement {
+  return within(settings()).getByRole<HTMLButtonElement>('button', {
     name: (name) =>
       plain(name) === plain(en('dashboards.designer.columnAggregationLabel', { column })),
   });
-  if (!(select instanceof HTMLSelectElement)) {
-    throw new Error(`The calculation of ${column} is not a select`);
-  }
-  return select;
 }
-
-const optionValues = (select: HTMLSelectElement) =>
-  Array.from(select.options).map((option) => option.value);
 
 async function addVisual(user: ReturnType<typeof userEvent.setup>, type: VisualType) {
   await screen.findByRole('heading', { level: 1, name: en('dashboards.designer.title') });
@@ -142,14 +136,6 @@ async function addVisual(user: ReturnType<typeof userEvent.setup>, type: VisualT
     return button;
   });
   await user.click(tile);
-}
-
-async function edit(user: ReturnType<typeof userEvent.setup>, title: string) {
-  await user.click(
-    await screen.findByRole('button', {
-      name: (name) => plain(name) === plain(en('dashboards.designer.editVisual', { title })),
-    }),
-  );
 }
 
 /** Opens Add column and picks the entry whose name is `name` (a dimension, a figure or a field). */
@@ -250,18 +236,17 @@ describe('a new table from the gallery', () => {
     expect(sent.groupField ?? null).toBeNull();
     expect(sent.showTotals).toBe(true);
     expect(plain(sent.title.en)).toBe('Projects by Sector');
-    // The Columns list names them in order; a figure has no calculation to choose.
+    // The Columns list names them in order; Projects is counted, or listed one per row (14 Dec 2026).
     const items = listedColumns().map((item) => plain(item.textContent));
     expect(items).toHaveLength(2);
     expect(present(items[0])).toContain(en('dashboards.designer.groupBy.SECTOR'));
     expect(present(items[1])).toContain(en('dashboards.designer.measure.PROJECTS'));
-    expect(optionValues(calculationFor(en('dashboards.designer.groupBy.SECTOR')))).toContain(
-      'NONE',
-    );
     expect(
-      within(present(listedColumns()[1])).queryByRole('combobox'),
-      'a figure takes no calculation',
-    ).toBeNull();
+      await calculationsOf(user, calculationFor(en('dashboards.designer.groupBy.SECTOR'))),
+    ).toContain('NONE');
+    expect(
+      await calculationsOf(user, calculationFor(en('dashboards.designer.measure.PROJECTS'))),
+    ).toEqual(['COUNT', 'NONE']);
   });
 });
 
@@ -273,25 +258,24 @@ describe('the Columns of a table', () => {
     await addVisual(user, 'TABLE');
     await previewedLast(mock, { columns: [dimension('SECTOR'), measure('PROJECTS')] });
 
-    expect(optionValues(calculationFor(en('dashboards.designer.groupBy.SECTOR')))).toEqual([
-      'NONE',
-      'COUNT',
-      'COUNT_DISTINCT',
-    ]);
+    expect(
+      await calculationsOf(user, calculationFor(en('dashboards.designer.groupBy.SECTOR'))),
+    ).toEqual(['NONE', 'COUNT', 'COUNT_DISTINCT']);
 
     const budget = fieldName(FIELD.REGISTRATION_BUDGET);
     await addColumn(user, budget);
     const calculation = await waitFor(() => calculationFor(budget));
-    expect(optionValues(calculation)).toEqual([
+    expect(await calculationsOf(user, calculation)).toEqual([
       'NONE',
       'COUNT',
       'COUNT_DISTINCT',
       'SUM',
       'AVERAGE',
+      'MEDIAN',
       'MIN',
       'MAX',
     ]);
-    await user.selectOptions(calculation, 'SUM');
+    await chooseCalculation(user, calculation, 'SUM');
     await previewedLast(mock, {
       columns: [
         dimension('SECTOR'),
@@ -301,7 +285,8 @@ describe('the Columns of a table', () => {
     });
 
     // The dimension's calculation is sent too.
-    await user.selectOptions(
+    await chooseCalculation(
+      user,
       calculationFor(en('dashboards.designer.groupBy.SECTOR')),
       'COUNT_DISTINCT',
     );
@@ -355,25 +340,105 @@ describe('the Columns of a table', () => {
     );
     await previewedLast(mock, { columns: [dimension('SECTOR'), measure('VALUE_SAR')] });
 
-    // Moving Total value up puts it first (the keyboard's way of dragging).
+    // Dragging Total value onto Sector puts it first; a column has no arrows to move it (12 Dec 2026).
     const valueItem = present(
       listedColumns().find((item) =>
         plain(item.textContent).includes(en('dashboards.designer.measure.VALUE_SAR')),
       ),
       'The Total value column',
     );
-    await user.click(
-      within(valueItem).getByRole('button', {
-        name: (name) =>
-          plain(name) ===
-          plain(
-            en('dashboards.designer.moveColumnUp', {
-              column: en('dashboards.designer.measure.VALUE_SAR'),
-            }),
-          ),
-      }),
-    );
+    expect(
+      within(valueItem)
+        .getAllByRole('button')
+        .map((button) => plain(button.getAttribute('aria-label') ?? '')),
+    ).not.toContainEqual(expect.stringMatching(/^Move /));
+    const sectorItem = present(listedColumns()[0], 'The Sector column');
+    const dataTransfer = { effectAllowed: 'none' };
+    fireEvent.dragStart(valueItem, { dataTransfer });
+    fireEvent.dragOver(sectorItem, { dataTransfer });
+    fireEvent.drop(sectorItem, { dataTransfer });
     await previewedLast(mock, { columns: [measure('VALUE_SAR'), dimension('SECTOR')] });
+  });
+
+  test('Show only the top rows ranks by a calculated column, Top or Bottom, and the rank follows its column (12 Dec 2026)', async () => {
+    const mock = api(NOTHING_SAVED);
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'TABLE');
+    await addColumn(user, en('dashboards.designer.measure.VALUE_SAR'));
+    await previewedLast(mock, {
+      columns: [dimension('SECTOR'), measure('PROJECTS'), measure('VALUE_SAR')],
+    });
+
+    // Ticked: the top 10 by the first calculated column, Projects.
+    await user.click(
+      within(settings()).getByRole('checkbox', { name: en('dashboards.designer.topRows.ROWS') }),
+    );
+    await previewedLast(mock, { rowLimit: 10, rankColumn: 1 });
+    expect(lastPreviewed(mock).at(-1)).not.toHaveProperty('rankOrder');
+
+    const by = within(settings()).getByRole<HTMLSelectElement>('combobox', {
+      name: en('dashboards.designer.topRowsBy'),
+    });
+    // Sector groups the rows: it is not offered.
+    expect(Array.from(by.options).map((option) => plain(option.text))).toEqual([
+      plain(en('dashboards.designer.measure.PROJECTS')),
+      plain(en('dashboards.designer.measure.VALUE_SAR')),
+      plain(en('dashboards.designer.topRowsTableOrder')),
+    ]);
+    await user.selectOptions(by, '2');
+    await user.click(
+      within(settings()).getByRole('button', { name: en('dashboards.designer.topRowsBottom') }),
+    );
+    await previewedLast(mock, { rowLimit: 10, rankColumn: 2, rankOrder: 'LOWEST' });
+
+    const count = within(settings()).getByRole('spinbutton', {
+      name: en('dashboards.designer.topRowsCount.ROWS'),
+    });
+    await user.clear(count);
+    await user.type(count, '5');
+    await previewedLast(mock, { rowLimit: 5, rankColumn: 2 });
+
+    // Total value dragged first: the rank goes with it.
+    const valueItem = present(
+      listedColumns().find((item) =>
+        plain(item.textContent).includes(en('dashboards.designer.measure.VALUE_SAR')),
+      ),
+      'The Total value column',
+    );
+    const dataTransfer = { effectAllowed: 'none' };
+    fireEvent.dragStart(valueItem, { dataTransfer });
+    fireEvent.dragOver(present(listedColumns()[0]), { dataTransfer });
+    fireEvent.drop(present(listedColumns()[0]), { dataTransfer });
+    await previewedLast(mock, {
+      columns: [measure('VALUE_SAR'), dimension('SECTOR'), measure('PROJECTS')],
+      rankColumn: 0,
+      rankOrder: 'LOWEST',
+    });
+
+    // Table order: the first rows as they are grouped; Bottom has no meaning there.
+    await user.selectOptions(by, '');
+    await waitFor(() => {
+      const sent = lastPreviewed(mock).at(-1);
+      expect(sent).toMatchObject({ rowLimit: 5 });
+      expect(sent).not.toHaveProperty('rankColumn');
+      expect(sent).not.toHaveProperty('rankOrder');
+    });
+    expect(
+      within(settings()).getByRole<HTMLButtonElement>('button', {
+        name: en('dashboards.designer.topRowsBottom'),
+      }).disabled,
+    ).toBe(true);
+
+    // Unticked: every row.
+    await user.click(
+      within(settings()).getByRole('checkbox', { name: en('dashboards.designer.topRows.ROWS') }),
+    );
+    await waitFor(() => {
+      const sent = lastPreviewed(mock).at(-1);
+      expect(sent).not.toHaveProperty('rowLimit');
+      expect(sent).not.toHaveProperty('rankColumn');
+    });
   });
 
   test('Show totals off sends showTotals false', async () => {
@@ -592,171 +657,5 @@ describe('a column table drawn', () => {
     const table = await drawnTable();
     expect(readTable(table).totals).toHaveLength(0);
     expect(screen.queryByText(en('dashboards.designer.tableTruncated'))).toBeNull();
-  });
-});
-
-describe('Make editable', () => {
-  // Value becomes the summed registration budget, a field whose calculation can then be changed (lead, 20 Nov 2026).
-  const VALUE_COLUMN = fieldColumn(FIELD.REGISTRATION_BUDGET, 'SUM');
-  const BREAKDOWN_COLUMNS: readonly (readonly [string, TableColumn])[] = [
-    ['PROJECTS', measure('PROJECTS')],
-    ['VALUE', VALUE_COLUMN],
-    ['MEASURED', measure('MEASURED')],
-    ['AVERAGE_PLANNED', measure('AVERAGE_PLANNED')],
-    ['AVERAGE_ACTUAL', measure('AVERAGE_ACTUAL')],
-    ['GAP', measure('GAP_POINTS')],
-    ['ON_PLAN', measure('ON_PLAN')],
-    ['NEEDING_FOLLOW_UP', measure('NEEDING_FOLLOW_UP')],
-  ];
-  const makeEditable = () =>
-    within(settings()).getByRole('button', { name: en('dashboards.designer.makeEditable') });
-
-  test('turns By sector into a table of the same place, size and titles, with its columns', async () => {
-    const mock = api();
-    const user = userEvent.setup();
-    renderApp({ path: DESIGNER, session: session() });
-    await edit(user, 'By sector');
-    await user.click(makeEditable());
-
-    await waitFor(() => {
-      expect(document.querySelector('[data-section="sector"]')).toBeNull();
-    });
-    expect(screen.getByText(en('dashboards.designer.unsaved'))).toBeTruthy();
-    const sent = await saved(mock, user);
-    const table = present(
-      sent.find((visual) => visual.title.en === 'By sector'),
-      'The By sector visual',
-    );
-    expect(table).toMatchObject({
-      visualType: 'TABLE',
-      measures: [],
-      groupBy: 'NONE',
-      layoutColumn: 0,
-      layoutRow: 31,
-      layoutWidth: 12,
-      layoutHeight: 8,
-      title: { ar: 'By sector', en: 'By sector' },
-      columns: [dimension('SECTOR'), ...BREAKDOWN_COLUMNS.map(([, column]) => column)],
-    });
-    expect(table.section ?? null).toBeNull();
-    expect(table.showTotals).toBe(true);
-    expect(sent.some((visual) => visual.section === 'SECTOR_TABLE')).toBe(false);
-    // Only a column table carries columns and showTotals.
-    for (const visual of sent.filter((one) => one !== table)) {
-      expect('columns' in visual, visual.title.en).toBe(false);
-      expect('showTotals' in visual, visual.title.en).toBe(false);
-    }
-  });
-
-  test('leaves out the section’s hidden columns', async () => {
-    const mock = api();
-    const user = userEvent.setup();
-    renderApp({ path: DESIGNER, session: session() });
-    await edit(user, 'By sector');
-    const columns = within(settings()).getByRole('group', {
-      name: en('dashboards.designer.columns'),
-    });
-    await user.click(
-      within(columns).getByRole('checkbox', { name: en('dashboards.insights.value') }),
-    );
-    await user.click(
-      within(columns).getByRole('checkbox', { name: en('dashboards.insights.gap') }),
-    );
-    await user.click(makeEditable());
-
-    const sent = await saved(mock, user);
-    expect(sent.find((visual) => visual.title.en === 'By sector')?.columns).toEqual([
-      dimension('SECTOR'),
-      ...BREAKDOWN_COLUMNS.filter(([code]) => code !== 'VALUE' && code !== 'GAP').map(
-        ([, column]) => column,
-      ),
-    ]);
-  });
-
-  // Two visuals each are titled "Projects by status" and "Projects by stage": the section is the one whose settings offer Make editable.
-  test.each([
-    [
-      'STATUS_TABLE',
-      'Projects by status',
-      [0, 39, 6, 5],
-      [dimension('STATUS'), measure('PROJECTS'), measure('PROJECT_SHARE')],
-    ],
-    [
-      'CURRENT_STAGE_TABLE',
-      'Projects by stage',
-      [6, 39, 6, 5],
-      [dimension('STAGE'), measure('PROJECTS'), VALUE_COLUMN],
-    ],
-  ] as const)('turns %s into a table of its columns', async (section, title, place, columns) => {
-    const mock = api();
-    const user = userEvent.setup();
-    renderApp({ path: DESIGNER, session: session() });
-    await waitFor(() => {
-      expect(document.querySelector('[data-section]')).not.toBeNull();
-    });
-    const editButtons = await screen.findAllByRole('button', {
-      name: (name) => plain(name) === plain(en('dashboards.designer.editVisual', { title })),
-    });
-    let found = false;
-    for (const button of editButtons) {
-      await user.click(button);
-      if (
-        within(settings()).queryByRole('button', { name: en('dashboards.designer.makeEditable') })
-      ) {
-        found = true;
-        break;
-      }
-    }
-    expect(found).toBe(true);
-    await user.click(makeEditable());
-
-    const sent = await saved(mock, user);
-    const table = present(
-      sent.find((visual) => visual.visualType === 'TABLE' && visual.title.en === title),
-      `The ${section} table`,
-    );
-    const [layoutColumn, layoutRow, layoutWidth, layoutHeight] = place;
-    expect(table).toMatchObject({
-      layoutColumn,
-      layoutRow,
-      layoutWidth,
-      layoutHeight,
-      measures: [],
-      groupBy: 'NONE',
-      columns: [...columns],
-    });
-    expect(sent.some((visual) => visual.section === section)).toBe(false);
-  });
-
-  test('is not offered on Top 10 to follow up, nor on a section that is not a table', async () => {
-    api();
-    const user = userEvent.setup();
-    renderApp({ path: DESIGNER, session: session() });
-    await edit(user, 'Top 10 to follow up');
-    expect(
-      within(settings()).queryByRole('button', { name: en('dashboards.designer.makeEditable') }),
-    ).toBeNull();
-    await edit(user, 'Update completion by entity (table)');
-    expect(
-      within(settings()).queryByRole('button', { name: en('dashboards.designer.makeEditable') }),
-    ).toBeNull();
-  });
-
-  test('Discard brings the section back', async () => {
-    const mock = api();
-    const user = userEvent.setup();
-    renderApp({ path: DESIGNER, session: session() });
-    await edit(user, 'By sector');
-    await user.click(makeEditable());
-    await waitFor(() => {
-      expect(document.querySelector('[data-section="sector"]')).toBeNull();
-    });
-
-    await user.click(screen.getByRole('button', { name: en('dashboards.designer.discard') }));
-    await waitFor(() => {
-      expect(document.querySelector('[data-section="sector"]')).not.toBeNull();
-    });
-    // The standard design reads as unsaved already (its widgets split into one visual each), so the baseline is the section and no save.
-    expect(mock.requestsTo('PUT', /^\/portfolio-insights\/design$/)).toHaveLength(0);
   });
 });

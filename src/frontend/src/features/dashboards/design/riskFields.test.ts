@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { riskMatrixOf } from '@/features/risks/riskRules.ts';
 import { translate, type TranslationKey } from '@/shared/i18n/i18n.ts';
 import { PROJECT_ID } from '@/test/projectFixtures.ts';
-import { standardMatrix } from '@/test/riskFixtures.ts';
+import { compactMatrix, standardMatrix } from '@/test/riskFixtures.ts';
 
 import { type TableCell, type TableColumn, type TableRow, type Visual } from './designApi.ts';
 import { countsRisks } from './riskMatrixContext.ts';
@@ -17,6 +17,8 @@ import {
   riskCodeText,
   riskCountText,
   riskMissingText,
+  riskRatingTone,
+  withRatingLegend,
 } from './riskFields.ts';
 
 // The Risks record source's pure parts (20 Nov 2026, docs/architecture/dashboard-designer-record-sources.md).
@@ -199,5 +201,62 @@ describe('whether a design counts risks', () => {
     };
     expect(countsRisks([{ children: [risks] }])).toBe(true);
     expect(countsRisks([{ children: [{ ...risks, source: null }] }])).toBe(false);
+  });
+});
+
+describe('a risk rating in colour (9 Dec 2026: high, medium and low are red, orange and green)', () => {
+  test('the usual ratings by their word, with or without the matrix', () => {
+    const matrix = riskMatrixOf(standardMatrix());
+    for (const at of [matrix, null]) {
+      expect(
+        ['VERY_LOW', 'LOW', 'MEDIUM', 'HIGH', 'VERY_HIGH', 'CRITICAL'].map((code) =>
+          riskRatingTone(code, at),
+        ),
+      ).toEqual(['positive', 'positive', 'warning', 'negative', 'negative', 'negative']);
+    }
+  });
+
+  test('another matrix’s ratings by their order, least severe green; a rating neither knows is neutral', () => {
+    const matrix = riskMatrixOf(compactMatrix());
+    expect(riskRatingTone('MINOR', matrix)).toBe('positive');
+    expect(riskRatingTone('MAJOR', matrix)).toBe('negative');
+    expect(riskRatingTone('UNHEARD_OF', matrix)).toBe('neutral');
+    expect(riskRatingTone('MINOR', null)).toBe('neutral');
+  });
+});
+
+describe('a risk chart split by rating (11 Dec 2026: any visual relating to risk is red, orange and green)', () => {
+  const byCategory: Visual = {
+    title: { ar: 'المخاطر حسب الفئة', en: 'Risks by category' },
+    visualType: 'BAR',
+    source: 'RISKS',
+    measures: [],
+    values: [RISK_COUNT],
+    groupBy: 'NONE',
+    groupField: 'RISK.CATEGORY',
+    columnField: null,
+    layoutColumn: 0,
+    layoutRow: 0,
+    layoutWidth: 6,
+    layoutHeight: 4,
+  };
+
+  test('a bar or column of the number of risks by another risk field takes the rating as its Legend', () => {
+    expect(withRatingLegend(byCategory).columnField).toBe('RISK.RATING');
+    expect(withRatingLegend({ ...byCategory, visualType: 'COLUMN' }).columnField).toBe(
+      'RISK.RATING',
+    );
+  });
+
+  test('a chart grouped by rating, with a Legend of its own, of another figure or of another type is left as it is', () => {
+    for (const visual of [
+      { ...byCategory, groupField: 'RISK.RATING' },
+      { ...byCategory, columnField: 'RISK.STATUS' },
+      { ...byCategory, values: [{ field: 'RISK.OPEN_ACTIONS', aggregation: 'SUM' as const }] },
+      { ...byCategory, visualType: 'DONUT' as const },
+      { ...byCategory, source: 'PROJECTS' as const },
+    ]) {
+      expect(withRatingLegend(visual)).toBe(visual);
+    }
   });
 });

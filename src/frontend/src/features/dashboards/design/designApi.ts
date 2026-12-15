@@ -153,12 +153,26 @@ export type FieldType =
   | 'TEXT'
   | 'ITEM';
 
-/** What a visual counts (20 Nov 2026, record sources): one row per project (the default), or one per risk. */
-export type RecordSource = 'PROJECTS' | 'RISKS';
+/**
+ * What a visual counts (20 Nov 2026, record sources): one row per project (the default), one per risk, one per update request issued to an
+ * external entity, or one per project to follow up (12 Dec 2026).
+ */
+export type RecordSource = 'PROJECTS' | 'RISKS' | 'UPDATE_REQUESTS' | 'FOLLOW_UP';
 
-/** A field value's calculation; COUNT_TRUE and SHARE_TRUE are a yes/no field's (the projects whose value is yes, and their share in %). */
+/**
+ * A field value's calculation; COUNT_TRUE and SHARE_TRUE are a yes/no field's (the projects whose value is yes, and their share in %); COUNT_DISTINCT
+ * counts the different values, MEDIAN is the middle number.
+ */
 export type FieldAggregation =
-  'COUNT' | 'SUM' | 'AVERAGE' | 'MIN' | 'MAX' | 'COUNT_TRUE' | 'SHARE_TRUE';
+  | 'COUNT'
+  | 'COUNT_DISTINCT'
+  | 'SUM'
+  | 'AVERAGE'
+  | 'MEDIAN'
+  | 'MIN'
+  | 'MAX'
+  | 'COUNT_TRUE'
+  | 'SHARE_TRUE';
 
 /** A field's rows: one per project, or one per published progress snapshot (figures over time). */
 export type FieldGrain = 'PROJECT' | 'SNAPSHOT';
@@ -195,7 +209,8 @@ export type TableAggregation =
   | 'MIN'
   | 'MAX'
   | 'COUNT_TRUE'
-  | 'SHARE_TRUE';
+  | 'SHARE_TRUE'
+  | 'MEDIAN';
 
 /** One column of a table visual: a dimension's, field's or figure's key and its calculation (null for a figure). */
 export interface TableColumn {
@@ -241,13 +256,42 @@ export interface TableResult {
   truncated: boolean;
 }
 
+/**
+ * How a figure's number is dressed (13 Dec 2026, as Power BI's Format): a whole number, a decimal number, a percentage (the figure with a
+ * percent sign, never multiplied) or an amount in riyals.
+ */
+export type FigureFormatStyle = 'WHOLE_NUMBER' | 'DECIMAL_NUMBER' | 'PERCENT' | 'CURRENCY';
+
+/** The unit a number or an amount is counted in, as Power BI's display units: in full, or in thousands, millions or billions. */
+export type DisplayUnits = 'NONE' | 'THOUSANDS' | 'MILLIONS' | 'BILLIONS';
+
+/**
+ * How one of a visual's figures is written (13 Dec 2026, docs/architecture/dashboard-designer-figure-format.md; figureFormat.ts). `figure`
+ * names it as a table column does: a table's column, any other visual's field value (`FIELD` with its calculation) or Portfolio figure
+ * (`MEASURE`, no calculation).
+ */
+export interface FigureFormat {
+  figure: TableColumn;
+  /** Absent or null writes the figure as its type says: a count, a percentage, an amount, days. */
+  style?: FigureFormatStyle | null | undefined;
+  /** Its decimal places, 0 to 2; absent or null is the style's own, and a whole number takes none. */
+  decimals?: number | null | undefined;
+  /** Only with a whole number, a decimal number or an amount; absent or null is Auto: a million or more in millions or billions. */
+  units?: DisplayUnits | null | undefined;
+}
+
 /** A value a visual draws from a field: the field's key and the calculation over each group's projects. */
 export interface FieldValue {
   field: string;
   aggregation: FieldAggregation;
+  /** A line's value drawn on its secondary y-axis (8 Dec 2026, the field wells); absent on the primary, and on any other visual. */
+  secondary?: boolean | undefined;
 }
 
 /** A visual's own filter: a CODE field's key or a project attribute (`PROJECT.STATUS`), and the values a project must have. */
+/** Which end of a ranked table's rows it keeps (12 Dec 2026). */
+export type RankOrder = 'HIGHEST' | 'LOWEST';
+
 export interface FieldFilter {
   field: string;
   values: string[];
@@ -328,11 +372,41 @@ export interface Visual {
    * is on, and on any other visual.
    */
   showLegend?: boolean | null | undefined;
+  /**
+   * Where its legend goes (9 Dec 2026): on a pie, a donut or a DASHBOARD_WIDGET section whose legend is on, and on a column, bar or line chart;
+   * absent or null for Auto (legendPosition.ts).
+   */
+  legendPosition?: LegendPosition | null | undefined;
+  /**
+   * Whether a CARD or GAUGE writes its coverage note under its figure, such as "1 of 177 projects have a value" (11 Dec 2026): false when it is
+   * off; absent or null when it is on, and on any other visual.
+   */
+  showCoverage?: boolean | null | undefined;
+  /**
+   * How many rows a visual shows (12 Dec 2026 on a column table, 13 Dec 2026 on a chart, line, map or heatmap; as Power BI's Top N): 1 to 500 of a
+   * table's rows, a chart's groups, a map's places or a heatmap's rows; absent or null shows them all, and on any other visual.
+   */
+  rowLimit?: number | null | undefined;
+  /**
+   * With a row limit, the place (from 0) of the figure that ranks the rows before the first are kept: a table's calculated column, any other
+   * visual's value or measure. Absent or null on a table keeps its rows in the table's own order; any other visual's limit is always ranked.
+   */
+  rankColumn?: number | null | undefined;
+  /** Which end of the ranked rows comes first: absent or null the highest figures, LOWEST the lowest. */
+  rankOrder?: RankOrder | null | undefined;
+  /**
+   * How the visual's figures are written (13 Dec 2026), one entry for each figure that is not written as its type says; absent or null when
+   * every figure is, and on a visual that draws none (a section, a container, a text box).
+   */
+  formats?: FigureFormat[] | null | undefined;
   /** A TEXT visual's words; absent or null on any other visual. */
   text?: TextBox | null | undefined;
   /** A MAP visual's options; absent or null on any other visual, and on a map that shows both. */
   map?: MapOptions | null | undefined;
 }
+
+/** Where a legend goes, as Power BI's legend position; null is Auto. */
+export type LegendPosition = 'TOP' | 'BOTTOM' | 'LEFT' | 'RIGHT';
 
 /** A heatmap's name for one value of its rows' or columns' field: the value's key as its cells carry it, and its name in both languages. */
 export interface HeatmapLabel {
@@ -350,6 +424,8 @@ export interface VisualGroup {
   key: string | null;
   label: BilingualLabel | null;
   projects: number;
+  /** On a visual of a record source, how many records (risks, requests) the group counts; `projects` is then the projects they belong to. */
+  records?: number | null;
   measured: number;
   valueEntered: number;
   values: (number | null)[];
@@ -404,13 +480,18 @@ interface ApiView extends Omit<DesignView, 'visuals'> {
   visuals: ApiVisual[];
 }
 
-/** A visual as the API takes it: no title when both languages are empty. */
-function withoutBlankTitle(visual: Visual): unknown {
+/**
+ * A visual as the API takes it: no title when both languages are empty, and no filter with nothing ticked, which the designer keeps on screen
+ * (12 Dec 2026) but which filters nothing, while the API would let no row through it.
+ */
+function asApiVisual(visual: Visual): unknown {
   const blank = visual.title.ar.trim() === '' && visual.title.en.trim() === '';
+  const filters = visual.filters?.filter((filter) => filter.values.length > 0);
   return {
     ...visual,
     title: blank ? null : visual.title,
-    ...(visual.children == null ? {} : { children: visual.children.map(withoutBlankTitle) }),
+    ...(filters === undefined ? {} : { filters: filters.length === 0 ? null : filters }),
+    ...(visual.children == null ? {} : { children: visual.children.map(asApiVisual) }),
   };
 }
 
@@ -441,7 +522,7 @@ export const designApi = {
       (
         await apiRequest<ApiView>('/portfolio-insights/design/preview', {
           method: 'POST',
-          body: { ...design, visuals: design.visuals.map(withoutBlankTitle) },
+          body: { ...design, visuals: design.visuals.map(asApiVisual) },
           signal,
         })
       ).data,
@@ -452,7 +533,7 @@ export const designApi = {
       (
         await apiRequest<ApiView>('/portfolio-insights/design', {
           method: 'PUT',
-          body: { ...design, visuals: design.visuals.map(withoutBlankTitle) },
+          body: { ...design, visuals: design.visuals.map(asApiVisual) },
         })
       ).data,
     ),
@@ -462,7 +543,7 @@ export const designApi = {
       (
         await apiRequest<ApiView>('/portfolio-insights/design/mine', {
           method: 'PUT',
-          body: { ...design, visuals: design.visuals.map(withoutBlankTitle) },
+          body: { ...design, visuals: design.visuals.map(asApiVisual) },
         })
       ).data,
     ),

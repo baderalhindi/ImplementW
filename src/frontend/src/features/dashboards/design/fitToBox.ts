@@ -26,8 +26,9 @@ export function fitScale(natural: BoxSize, box: BoxSize): number {
 }
 
 /**
- * Whether a visual's body is fitted to its box: all but the charts that draw at their box's size already (bars, columns, lines), a text box and the map,
- * whose panning and zooming read the pointer on an unscaled map.
+ * Whether a visual's body is fitted to its box: all but the charts that draw at their box's size already (bars, columns, lines) and the map,
+ * whose panning and zooming read the pointer on an unscaled map. A text box is fitted (9 Dec 2026, "the text cropped"): its words drawn smaller
+ * when they need more lines than its box has, as on a narrower screen or the designer's canvas.
  */
 export function fitsToBox(visual: {
   visualType: string;
@@ -40,15 +41,13 @@ export function fitsToBox(visual: {
 }
 
 /**
- * Visuals that draw at their box's size already: the charts, a text box, whose words wrap in its box and scroll when longer, and a map visual, as
- * the map section is not fitted.
+ * Visuals that draw at their box's size already: the charts, and a map visual, as the map section is not fitted.
  */
 const DRAWN_AT_BOX_SIZE: ReadonlySet<string> = new Set([
   'BAR',
   'COLUMN',
   'LINE',
   'TABLE',
-  'TEXT',
   'MAP',
   // A heatmap's table scrolls in its box, as a table does.
   'HEATMAP',

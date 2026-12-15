@@ -250,6 +250,9 @@ describe('the gallery places a text box', () => {
     expectTextOnlyOnTextBoxes(lastPreviewed(mock));
     // Selected: its settings are open.
     expect(within(settings()).getByLabelText(en('dashboards.designer.textEn'))).toBeTruthy();
+    // It has its text in Arabic and English and no title fields.
+    expect(within(settings()).queryByLabelText(en('dashboards.designer.titleAr'))).toBeNull();
+    expect(within(settings()).queryByLabelText(en('dashboards.designer.titleEn'))).toBeNull();
   });
 
   test('the settings edit each part of the text, which is sent and drawn so, line breaks kept', async () => {

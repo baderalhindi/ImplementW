@@ -1,5 +1,6 @@
 import { impactLabel, probabilityLabel, type RiskMatrix } from '@/features/risks/riskRules.ts';
 import { type Language, translate, type TranslationKey } from '@/shared/i18n/i18n.ts';
+import { type StatusTone } from '@/shared/ui/StatusBadge.tsx';
 
 import {
   type FieldValue,
@@ -10,6 +11,7 @@ import {
   type Visual,
   type VisualType,
 } from './designApi.ts';
+import { withLegend } from './legend.ts';
 
 // The Risks record source's fields (20 Nov 2026, docs/architecture/dashboard-designer-record-sources.md): their keys, the figures a visual
 // starts with on Risks, and how a risk's codes read, in the Risk feature's own words (its statuses) and the risk matrix in force (its ratings
@@ -105,6 +107,55 @@ export function isRiskCount(
 /** "Number of risks", as a title, a series and a column heading read it. */
 export function riskCountText(language: Language): string {
   return translate(language, 'dashboards.designer.riskCount');
+}
+
+/** The usual ratings' colours (the user, 9 Dec 2026: "anything about risks that is high, medium or low is red, orange and green"). */
+const RATING_TONES: Readonly<Record<string, StatusTone>> = {
+  VERY_LOW: 'positive',
+  LOW: 'positive',
+  MEDIUM: 'warning',
+  HIGH: 'negative',
+  VERY_HIGH: 'negative',
+  CRITICAL: 'negative',
+};
+
+/**
+ * A risk rating's colour: green, orange or red as its word says; a rating of the matrix in force with another code by its place in the
+ * matrix's order, least severe green, the middle third orange, the rest red. Neutral when neither knows it.
+ */
+export function riskRatingTone(code: string, matrix: RiskMatrix | null): StatusTone {
+  const own = RATING_TONES[code];
+  if (own !== undefined) {
+    return own;
+  }
+  const ratings = matrix?.ratings ?? [];
+  const rank = ratings.findIndex((rating) => rating.code === code);
+  if (rank === -1) {
+    return 'neutral';
+  }
+  const share = ratings.length === 1 ? 1 : rank / (ratings.length - 1);
+  return share < 1 / 3 ? 'positive' : share < 2 / 3 ? 'warning' : 'negative';
+}
+
+/**
+ * A bar or column chart of the number of risks grouped by another risk field (category, status, owner…) with no Legend of its own: split by
+ * rating, so each bar shows its High, Medium and Low risks in red, orange and green (the user, 11 Dec 2026: "any visual relating to risk").
+ * Any other visual unchanged; the designer can still change or clear the Legend.
+ */
+export function withRatingLegend(visual: Visual): Visual {
+  const [only, ...others] = visual.values ?? [];
+  const groupField = visual.groupField ?? null;
+  return visual.source === 'RISKS' &&
+    (visual.visualType === 'BAR' || visual.visualType === 'COLUMN') &&
+    groupField !== null &&
+    groupField !== RISK_GROUP_FIELD &&
+    isRiskField(groupField) &&
+    (visual.columnField ?? null) === null &&
+    only !== undefined &&
+    isRiskCount(only) &&
+    others.length === 0
+    ? withLegend(visual, RISK_GROUP_FIELD)
+    : visual;
 }
 
 /** The risk fields whose value is the current assessment's: none when the risk is not assessed. */

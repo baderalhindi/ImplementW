@@ -18,10 +18,11 @@ import {
 import { emptyPortfolioReason, hasNoData } from '../presentation.ts';
 import { childrenOf, innerGridPlace, isContainer, withoutEmptyInnerRows } from './containers.ts';
 import { designApi, type Measure, type VisualGroup, type VisualResult } from './designApi.ts';
+import { type FormatChoice, formatAt } from './figureFormat.ts';
 import { VisualBodyBox } from './FitToBox.tsx';
 import { onPage, pageFromParam, pagesOf } from './pages.ts';
 import { PageTabs } from './PageTabs.tsx';
-import { drawsFields, formatFieldValue, valueTypeOf } from './fields.ts';
+import { drawsFields, formatFieldValue, isCounted, valueTypeOf } from './fields.ts';
 import { hiddenColumnsOf } from './sectionColumns.ts';
 import { SectionBody } from './SectionBody.tsx';
 import { drawsDonutWidget, sectionShown, type SectionSources } from './sections.ts';
@@ -32,7 +33,6 @@ import {
   gridPlace,
   gridRows,
   measureSource,
-  packed,
   placeKey,
   rowsOf,
   shownTitle,
@@ -43,11 +43,11 @@ import {
 import { hasColumns } from './tableColumns.ts';
 import { frameOf, isTextBox } from './textBox.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
+import { isRecordsSource } from './recordFields.ts';
 import { countsEveryRisk } from './riskFields.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
 import { DonutSizesProvider } from '../components/DonutSizes.tsx';
 import { VisualBody } from './VisualBody.tsx';
-import { hasWidgetsToSplit, splitWidgets } from './widgetVisuals.ts';
 
 /** The words a card's or gauge's link has: how many records it opens, its figure's count for a figure that counts projects of a kind. */
 function drillHint(
@@ -64,15 +64,16 @@ function drillHint(
   });
 }
 
-/** A figure as its tooltip writes it: an amount in full ("64,605,250,000 SAR"), any other as the card does. */
+/** A figure as its tooltip writes it: an amount in full ("64,605,250,000 SAR"), any other as the card does, in the card's format. */
 function fullFigure(
   measure: Measure | undefined,
   value: number,
   t: ReturnType<typeof useI18n>['t'],
+  format: FormatChoice,
 ): string {
   return measure === 'VALUE_SAR'
     ? sarExactLabel(String(value), t)
-    : formatValue(measure ?? 'PROJECTS', value, t);
+    : formatValue(measure ?? 'PROJECTS', value, t, format);
 }
 
 /**
@@ -82,7 +83,7 @@ function fullFigure(
 function isWholeProjectField(visual: VisualResult): boolean {
   return (
     (visual.visualType === 'CARD' || visual.visualType === 'GAUGE') &&
-    visual.source !== 'RISKS' &&
+    !isRecordsSource(visual.source) &&
     (visual.values?.length ?? 0) === 1 &&
     (visual.groupField ?? null) === null &&
     (visual.filters?.length ?? 0) === 0
@@ -98,9 +99,9 @@ function fullFieldFigure(
 ): string {
   const aggregation = visual.values?.[0]?.aggregation ?? 'COUNT';
   const type = valueTypeOf(visual, 0, []);
-  return aggregation !== 'COUNT' && type === 'SAR'
+  return !isCounted(aggregation) && type === 'SAR'
     ? sarExactLabel(String(value), t)
-    : formatFieldValue(aggregation, type, value, t, language);
+    : formatFieldValue(aggregation, type, value, t, language, formatAt(visual, 0));
 }
 
 /** One visual on the dashboard: its title over its figures. A card's or gauge's title opens the records its figure counts, as a headline card's did. */
@@ -123,8 +124,9 @@ function VisualFrame({
   // projects it is worked out over (2 Dec 2026); any other field's value opens nothing: no list filters by it.
   const allRisks = whole !== undefined && countsEveryRisk(visual);
   const projectField = whole !== undefined && isWholeProjectField(visual);
+  // A visual with filters of its own opens nothing (11 Dec 2026): the lists filter by the dashboard's filters only.
   const href =
-    whole === undefined || visual.visualType === 'TABLE'
+    whole === undefined || visual.visualType === 'TABLE' || (visual.filters?.length ?? 0) > 0
       ? undefined
       : allRisks
         ? riskRegisterPath(filters)
@@ -145,7 +147,7 @@ function VisualFrame({
         ? undefined
         : projectField
           ? fullFieldFigure(visual, lead, t, language)
-          : fullFigure(allRisks ? 'PROJECTS' : visual.measures[0], lead, t),
+          : fullFigure(allRisks ? 'PROJECTS' : visual.measures[0], lead, t, formatAt(visual, 0)),
     detail: hint,
   });
   return (
@@ -451,9 +453,7 @@ export function DesignedVisuals({
     });
   };
   const onThisPage = onPage(design.data.visuals, page);
-  // Each visual where the designer placed it; what the caller may not see is left out, and a row it leaves empty is taken out. A design saved
-  // with all the widgets in one section draws each widget as its own visual, packed as the designer packs that split.
-  const split = hasWidgetsToSplit(onThisPage, view.widgets);
+  // Each visual where the designer placed it; what the caller may not see is left out, and a row it leaves empty is taken out.
   const isShown = (visual: VisualResult) =>
     // A text box is the designer's words, for everyone.
     isTextBox(visual) ||
@@ -464,11 +464,7 @@ export function DesignedVisuals({
         (!hasColumns(visual) || (visual.table !== null && visual.table !== undefined))
       : sectionShown(visual, sources));
   // A container keeps the visuals the caller may see, with the inner rows they leave empty taken out; one with none left is left out.
-  const laidOut = splitWidgets(onThisPage, view.widgets, ({ children: _children, ...visual }) => ({
-    ...visual,
-    groups: [],
-  }));
-  const visible = laidOut.flatMap((visual) => {
+  const visible = onThisPage.flatMap((visual) => {
     if (!isContainer(visual)) {
       return isShown(visual) ? [visual] : [];
     }
@@ -476,10 +472,10 @@ export function DesignedVisuals({
     return children.length === 0 ? [] : [withoutEmptyInnerRows(visual, children)];
   });
   // The room a left-out visual had goes to the visuals left in its row, then the rows left empty are taken out.
-  const hidden = laidOut.filter(
+  const hidden = onThisPage.filter(
     (visual) => !visible.some((kept) => placeKey(kept) === placeKey(visual)),
   );
-  const shown = split ? packed(visible) : withoutEmptyRows(widenedIntoHidden(visible, hidden));
+  const shown = withoutEmptyRows(widenedIntoHidden(visible, hidden));
   // With one page there are no tabs, and nothing to show is shown as nothing (as before pages).
   if (pages.length === 1 && shown.length === 0) {
     return null;

@@ -4,6 +4,7 @@ import { hoverTip } from '@/shared/ui/hoverTip.ts';
 
 import { Marks } from '../components/Charts.tsx';
 import { type Scale } from './axes.ts';
+import { useLegendSide } from './legendPosition.ts';
 import { type VisualAxes } from './designApi.ts';
 
 // A designed column or bar chart with real axes (docs/architecture/dashboard-designer-axes.md): the value axis in round ticks with gridlines
@@ -32,6 +33,24 @@ function span(scale: Scale, value: number): { start: string; size: string; below
     size: `${String(Math.abs(to - from) * 100)}%`,
     below: value < scale.base,
   };
+}
+
+/** A stacked bar's segments from zero, each from the sum before it to the sum with it, clipped at the plot's ends; a segment with no figure has none. */
+function stacked<T extends { value: number | null }>(
+  scale: Scale,
+  segments: readonly T[],
+): (T & { start: string; size: string })[] {
+  const clip = (at: number) => Math.min(1, Math.max(0, at));
+  let before = 0;
+  return segments.flatMap((segment) => {
+    if (segment.value === null || segment.value <= 0) {
+      return [];
+    }
+    const from = clip(scale.at(before));
+    before += segment.value;
+    const to = clip(scale.at(before));
+    return [{ ...segment, start: `${String(from * 100)}%`, size: `${String((to - from) * 100)}%` }];
+  });
 }
 
 /** The longest tick's characters: the width the value axis keeps for its labels. */
@@ -142,19 +161,45 @@ function GroupText({
 }
 
 /** Values side by side for each group, on the value axis at the start side and the groups along the bottom. */
+/** A chart's series named over it, each by its colour: a column chart's figures, or the values of a chart's Legend. */
+export function SeriesLegend({
+  series,
+}: {
+  series: { key: string; text: string; color: string }[];
+}): ReactElement {
+  return (
+    <ul className="grouped-columns__legend">
+      {series.map((entry) => (
+        <li key={entry.key}>
+          <span
+            className="distribution__key"
+            style={{ '--chart-color': entry.color } as CSSProperties}
+          />
+          {entry.text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function AxisColumnChart({
   groups,
   series,
   missing,
   format,
+  figures = true,
   ...props
 }: AxisProps & {
+  /** Whether each column writes its figure over it; false where they would crowd (a Legend of many values), each still in its tooltip. */
+  figures?: boolean;
   groups: {
     key: string;
     text: string;
     values: (number | null)[];
     href?: string | undefined;
     hint?: string | undefined;
+    /** The group's own colour, for one series grouped by a field whose values have colours (a risk's rating); else its series'. */
+    color?: string | undefined;
   }[];
   series: { key: string; text: string; color: string }[];
   missing: string;
@@ -163,19 +208,15 @@ export function AxisColumnChart({
 }): ReactElement {
   const { scale, axes } = props;
   const linked = groups.some((group) => group.href !== undefined);
+  const legendSide = useLegendSide();
   return (
-    <div className="axis-chart" aria-hidden={linked ? undefined : true}>
-      <ul className="grouped-columns__legend">
-        {series.map((entry) => (
-          <li key={entry.key}>
-            <span
-              className="distribution__key"
-              style={{ '--chart-color': entry.color } as CSSProperties}
-            />
-            {entry.text}
-          </li>
-        ))}
-      </ul>
+    <div
+      className="axis-chart"
+      aria-hidden={linked ? undefined : true}
+      data-legend={legendSide ?? undefined}
+    >
+      {/* Columns each in their own value's colour are named on their axis: a one-swatch legend would say the wrong colour. */}
+      {!groups.every((group) => group.color !== undefined) && <SeriesLegend series={series} />}
       <div className="axis-chart__frame axis-chart__frame--column">
         <AxisTitle
           text={props.valueTitle}
@@ -201,6 +242,7 @@ export function AxisColumnChart({
                     <span className="axis-chart__missing">{missing}</span>
                   ) : (
                     series.map((entry, index) => {
+                      const color = group.color ?? entry.color;
                       const value = group.values[index] ?? null;
                       const bar = value === null ? null : span(scale, value);
                       const figure = value === null ? missing : format(value, index);
@@ -212,7 +254,7 @@ export function AxisColumnChart({
                             name: `${group.text} · ${entry.text}`,
                             figure,
                             detail: group.hint,
-                            color: entry.color,
+                            color,
                           })}
                         >
                           {bar !== null && (
@@ -222,24 +264,26 @@ export function AxisColumnChart({
                                 {
                                   insetBlockEnd: bar.start,
                                   blockSize: bar.size,
-                                  '--chart-color': entry.color,
+                                  '--chart-color': color,
                                 } as CSSProperties
                               }
                             />
                           )}
                           {/* A figure missing beside others is a dash, named in its column's tooltip. */}
-                          <span
-                            className="axis-chart__value"
-                            dir="ltr"
-                            style={{
-                              insetBlockEnd:
-                                bar === null || bar.below
-                                  ? percentOf(scale, scale.base)
-                                  : percentOf(scale, value ?? scale.base),
-                            }}
-                          >
-                            {value === null ? '–' : format(value, index)}
-                          </span>
+                          {figures && (
+                            <span
+                              className="axis-chart__value"
+                              dir="ltr"
+                              style={{
+                                insetBlockEnd:
+                                  bar === null || bar.below
+                                    ? percentOf(scale, scale.base)
+                                    : percentOf(scale, value ?? scale.base),
+                              }}
+                            >
+                              {value === null ? '–' : format(value, index)}
+                            </span>
+                          )}
                         </span>
                       );
                     })
@@ -264,7 +308,10 @@ export function AxisColumnChart({
   );
 }
 
-/** One bar per group, the groups down the start side and the value axis along the bottom; each value's figure at the end of its row. */
+/**
+ * One bar per group, the groups down the start side and the value axis along the bottom; each value's figure at the end of its row. A bar split by
+ * a Legend (legend.ts) draws its `segments` stacked from zero, each with its own tooltip, and its whole at the row's end.
+ */
 export function AxisBarChart({
   buckets,
   active,
@@ -280,6 +327,7 @@ export function AxisBarChart({
     color: string;
     href?: string | undefined;
     hint?: string | undefined;
+    segments?: { key: string; value: number | null; name: string; figure: string; color: string }[];
   }[];
   active: string | null;
   onActive: (key: string | null) => void;
@@ -330,7 +378,27 @@ export function AxisBarChart({
                 className="bars__label axis-chart__category"
               />
               <span className="axis-chart__bar-track">
-                {bar !== null && (
+                {bucket.segments !== undefined &&
+                  stacked(scale, bucket.segments).map((segment) => (
+                    <span
+                      key={segment.key}
+                      className="widget__bar axis-chart__bar axis-chart__segment"
+                      style={
+                        {
+                          insetInlineStart: segment.start,
+                          inlineSize: segment.size,
+                          '--chart-color': segment.color,
+                        } as CSSProperties
+                      }
+                      {...hoverTip({
+                        name: `${bucket.text} · ${segment.name}`,
+                        figure: segment.figure,
+                        detail: bucket.hint,
+                        color: segment.color,
+                      })}
+                    />
+                  ))}
+                {bucket.segments === undefined && bar !== null && (
                   <span
                     className={`widget__bar axis-chart__bar${bar.below ? ' is-below' : ''}`}
                     style={

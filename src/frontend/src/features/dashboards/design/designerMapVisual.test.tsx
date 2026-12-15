@@ -8,11 +8,11 @@ import { sessionFor } from '@/test/identityAccessFixtures.ts';
 import { type MockApi, mockApi } from '@/test/mockApi.ts';
 import { designFieldsFixture, FIELD } from '@/test/portfolioInsightFixtures.ts';
 import { withProjectLookups } from '@/test/projectFixtures.ts';
+import { calculationButtons, calculationsOf, replaceValueIn } from '@/test/calculationMenu.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
 import { type DashboardPlace } from '../api/types.ts';
 import { type DesignView, type Visual, type VisualGroup, type VisualResult } from './designApi.ts';
-import { fieldName } from './fields.ts';
 import { formatValue } from './visuals.ts';
 
 // The Map visual (20 Nov 2026, docs/architecture/dashboard-designer-map-visual.md): each Map tile adds a new MAP visual (the Projects by location
@@ -436,11 +436,19 @@ describe("a map's settings", () => {
     ).toBeNull();
     // Averages and the gap are not offered: a map's figure adds up.
     expect(
-      pane().queryByRole('checkbox', { name: en('dashboards.designer.measure.AVERAGE_ACTUAL') }),
+      pane().queryByRole('option', { name: en('dashboards.designer.measure.AVERAGE_ACTUAL') }),
     ).toBeNull();
 
-    await user.click(
-      pane().getByRole('checkbox', { name: en('dashboards.designer.measure.VALUE_SAR') }),
+    // The Figure box: the figure's chip, whose × brings its picker (11 Dec 2026).
+    await replaceValueIn(
+      user,
+      pane().getByRole('group', { name: en('dashboards.designer.mapFigure') }),
+    );
+    await user.selectOptions(
+      pane().getByRole('combobox', {
+        name: en('dashboards.designer.mapFigure'),
+      }),
+      'measure:VALUE_SAR',
     );
     await user.selectOptions(
       pane().getByRole('combobox', { name: en('dashboards.designer.mapPlaces') }),
@@ -495,10 +503,15 @@ describe("a map's settings", () => {
       await waitFor(() => pane().getByRole('checkbox', { name: en('projects.status.ACTIVE') })),
     );
 
-    await user.click(
-      pane().getByRole('checkbox', {
-        name: (name) => name.startsWith(fieldName(FIELD.ACTUAL_EXPENDITURE, 'en')),
+    await replaceValueIn(
+      user,
+      pane().getByRole('group', { name: en('dashboards.designer.mapFigure') }),
+    );
+    await user.selectOptions(
+      pane().getByRole('combobox', {
+        name: en('dashboards.designer.mapFigure'),
       }),
+      `field:${FIELD.ACTUAL_EXPENDITURE}`,
     );
 
     await waitFor(() => {
@@ -509,12 +522,8 @@ describe("a map's settings", () => {
         filters: [{ field: 'PROJECT.STATUS', values: ['ACTIVE'] }],
       });
     });
-    const calculation = pane()
-      .getAllByRole('combobox')
-      .find((select) =>
-        Array.from((select as HTMLSelectElement).options).some((option) => option.value === 'SUM'),
-      ) as HTMLSelectElement;
-    expect(Array.from(calculation.options).map((option) => option.value)).toEqual(['COUNT', 'SUM']);
+    const [calculation] = calculationButtons(settings());
+    expect(await calculationsOf(user, present(calculation))).toEqual(['COUNT', 'SUM']);
   });
 });
 

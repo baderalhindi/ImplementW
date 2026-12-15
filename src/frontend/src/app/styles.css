@@ -4557,9 +4557,11 @@ select.field__input {
 }
 
 .donut__value {
-  font-size: 1.75rem;
+  /* 1.75rem, or less for a long figure (177.00%), so it stays inside the ring on one line (13 Dec 2026). */
+  font-size: min(1.75rem, calc(10.5rem * 0.9 / var(--centre-chars, 1)));
   font-weight: 700;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
 .donut__label {
@@ -8338,6 +8340,10 @@ tr[data-flagged='true'] {
     grid-template-columns: minmax(0, 1fr) 22rem;
   }
 
+  .designer__workspace--pane-hidden {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
   .designer__pane {
     position: sticky;
     inset-block-start: calc(var(--header-block-size) + var(--space-4));
@@ -8350,6 +8356,72 @@ tr[data-flagged='true'] {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+/*
+ * The pane folds (8 Dec 2026), as Power BI's Visualizations pane: a bare chevron at the gallery heading's end hides the gallery and the
+ * properties; folded, the pane is a thin strip down the screen beside the canvas, the chevron at its top over the pane's name.
+ */
+.designer__pane-toggle {
+  flex: none;
+  inline-size: 2rem;
+  min-block-size: 2rem;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-text-muted);
+}
+
+.designer__pane-toggle:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.designer__pane-toggle svg {
+  stroke-width: 1.5;
+}
+
+.designer__pane-chevron {
+  display: inline-flex;
+}
+
+.designer__pane--hidden {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--color-background);
+}
+
+.designer__pane--hidden .designer__pane-toggle {
+  margin-inline-start: 0;
+}
+
+.designer__pane-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+@media (min-width: 64rem) {
+  /* Folded, the strip holds only its chevron and name: nothing scrolls (9 Dec 2026: a 2px-wide scroll bar showed at its foot), and its chevron
+     fits its width. */
+  .designer__pane--hidden {
+    flex-direction: column;
+    inline-size: 2.5rem;
+    block-size: calc(100vh - var(--header-block-size) - 2 * var(--space-4));
+    padding-block: var(--space-2);
+    padding-inline: 0;
+    overflow: hidden;
+  }
+
+  .designer__pane--hidden .designer__pane-name {
+    writing-mode: vertical-rl;
+  }
 }
 
 .designer__gallery,
@@ -8730,6 +8802,44 @@ tr[data-flagged='true'] {
  * The Data panel (TASK-112): the chosen values over a searchable field list, grouped by source and opened per group, as Power BI's field list
  * reads; each chosen field carries its calculation. Filters reuse the rows. The list scrolls inside the pane, so the size fields stay in reach.
  */
+/*
+ * The visual's data boxes (8 Dec 2026), as Power BI's field wells: each named over a dashed box holding what is in it — the grouping's select, or
+ * the values one under another; the Data list under the boxes fills the values box.
+ */
+.designer-field-wells {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.designer-field-well {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.designer-field-well .field {
+  gap: var(--space-1);
+}
+
+.designer-field-well__label {
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.designer-field-well__box {
+  padding: var(--space-1);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+}
+
 .designer-data {
   display: flex;
   flex-direction: column;
@@ -8767,19 +8877,159 @@ tr[data-flagged='true'] {
   overflow-wrap: anywhere;
 }
 
-.designer-data__aggregation.field__input {
+.designer-data__value-calculation {
   flex: none;
-  inline-size: 7.5rem;
-  min-block-size: 2rem;
-  padding-block: 0;
-  padding-inline: var(--space-2) 1.75rem;
-  background-position: right var(--space-2) center;
-  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 
-[dir='rtl'] .designer-data__aggregation.field__input {
-  padding-inline: var(--space-2) 1.75rem;
-  background-position: left var(--space-2) center;
+/* A value's calculation behind the ⌄ on its chip (11 Dec 2026), as Power BI's field wells. */
+.calculation-menu {
+  flex: none;
+}
+
+.calculation-menu__button {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.calculation-menu__button svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.calculation-menu__button:hover,
+.calculation-menu__button[aria-expanded='true'] {
+  background: var(--color-primary-tint);
+  color: var(--color-primary);
+}
+
+.calculation-menu__button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.calculation-menu__list {
+  min-inline-size: 13rem;
+}
+
+.calculation-menu__option {
+  min-block-size: 2.25rem;
+  padding-block: var(--space-1);
+  font-size: 0.875rem;
+}
+
+.calculation-menu__option[aria-checked='true'] {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.calculation-menu__option:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.calculation-menu__tick {
+  flex: none;
+  inline-size: 1rem;
+  text-align: center;
+}
+
+/*
+ * A figure's number format (13 Dec 2026): the "123" on its chip opens the format's fields inside the chip, under its row — named in a column of
+ * their own, as the top rows box names its. The button carries a dot while the figure is not written as its type says.
+ */
+.figure-format__button {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.figure-format__button:hover,
+.figure-format__button[aria-expanded='true'] {
+  background: var(--color-primary-tint);
+  color: var(--color-primary);
+}
+
+.figure-format__button.is-set {
+  color: var(--color-primary);
+}
+
+.figure-format__button.is-set::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 0.25rem;
+  inset-inline-end: 0.125rem;
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.figure-format__button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.designer-data__value:has(.figure-format__panel) {
+  flex-wrap: wrap;
+}
+
+.figure-format__panel {
+  display: grid;
+  flex: 0 0 100%;
+  order: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block-start: var(--space-1);
+  padding-block: var(--space-2) var(--space-1);
+  padding-inline-end: var(--space-2);
+  border-block-start: 1px solid var(--color-border-subtle);
+  cursor: default;
+}
+
+.figure-format__label {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.figure-format__hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* A table column's chip starts nearer its edge, for its grip: its format's fields keep the other chips' inset. */
+.designer-columns-well__column .figure-format__panel {
+  padding-inline-start: var(--space-2);
 }
 
 .designer-data__remove {
@@ -9115,6 +9365,42 @@ tr[data-flagged='true'] {
   gap: var(--space-3);
 }
 
+/*
+ * A chart's legend at its visual's legend position (9 Dec 2026): over the chart (Auto and Top), under it, or at its start or end side as a column
+ * of values, the chart taking the rest of the width.
+ */
+:is(.axis-chart, .line-chart)[data-legend='bottom']
+  > :is(.grouped-columns__legend, .trend__legend) {
+  order: 1;
+}
+
+:is(.axis-chart, .line-chart):is([data-legend='start'], [data-legend='end']) {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+:is(.axis-chart, .line-chart):is([data-legend='start'], [data-legend='end'])
+  > :is(.grouped-columns__legend, .trend__legend) {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  align-self: center;
+  gap: var(--space-2);
+  max-inline-size: 40%;
+  max-block-size: 100%;
+  overflow-y: auto;
+}
+
+:is(.axis-chart, .line-chart)[data-legend='end'] > :is(.grouped-columns__legend, .trend__legend) {
+  order: 1;
+}
+
+:is(.axis-chart, .line-chart):is([data-legend='start'], [data-legend='end'])
+  > :is(.axis-chart__frame, .line-chart__box) {
+  flex: 1;
+  min-inline-size: 0;
+}
+
 .axis-chart > .axis-chart__frame {
   flex: 1;
   min-block-size: 0;
@@ -9366,6 +9652,16 @@ tr[data-flagged='true'] {
   border-end-end-radius: 0;
   border-start-start-radius: 4px;
   border-end-start-radius: 4px;
+}
+
+/* A bar split by its Legend (8 Dec 2026): its segments stacked edge to edge, square but for the last one's end. */
+.axis-chart__bar.widget__bar.axis-chart__segment {
+  border-radius: 0;
+}
+
+.axis-chart__bar.widget__bar.axis-chart__segment:last-child {
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
 }
 
 [dir='rtl'] .axis-chart__bar.widget__bar {
@@ -9733,18 +10029,6 @@ tr[data-flagged='true'] {
   flex: none;
 }
 
-.designer-columns-well__move:hover:not(:disabled) {
-  background: var(--color-primary-tint);
-  color: var(--color-primary);
-}
-
-.designer-columns-well__column .designer-data__aggregation.field__input {
-  order: 3;
-  flex: 1 1 100%;
-  inline-size: auto;
-  margin-inline-start: calc(0.625rem + var(--space-2));
-}
-
 .designer-columns-well__add {
   display: flex;
   flex-direction: column;
@@ -9826,9 +10110,52 @@ tr[data-flagged='true'] {
   align-items: center;
 }
 
+/*
+ * A donut widget in a visual takes the visual's height, no more (9 Dec 2026: a widget made shorter kept its full-height ring, its legend pushed
+ * below the visual's foot and scrolled away). Its card was only at least the visual's height, so the ring's room, measured from the card's body,
+ * grew with the ring; held to the visual's height, that body is what is left under the header and over the footer, and the ring and its legend
+ * are sized into it (donutSize.ts). Tables and lists keep growing and scroll inside the visual.
+ */
+.visual__body--section > .widget--in-visual:has(> .widget__body > .distribution--donut) {
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+.widget--in-visual > .widget__body:has(> .distribution--donut) {
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+/* Its footer is one line, cut short with an ellipsis, so a short or narrow visual keeps its room for the ring and legend; the whole text is its title. */
+.widget--in-visual:has(> .widget__body > .distribution--donut) > .widget__footer {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/*
+ * A ring and its legend that do not fit their room at full size are drawn smaller as one (9 Dec 2026, donutLayout's scale): zoom, unlike a
+ * transform, lays them out at the smaller size, so they take only the room they are given. Below the least readable scale the room scrolls,
+ * never cutting the legend off.
+ */
+.distribution--donut[style*='--donut-zoom'] {
+  zoom: var(--donut-zoom);
+}
+
+.widget--in-visual > .widget__body:has(> .distribution--donut[data-overflow]) {
+  overflow: auto;
+}
+
 /* A ring made larger writes its total larger too, in the same proportion (1.75rem at its usual 10.5rem). */
 .distribution--donut[style*='--donut-size'] .donut__value {
-  font-size: calc(var(--donut-size) / 6);
+  /*
+   * A sixth of the ring, or less for a long figure, so it stays inside the ring on one line (9 Dec 2026). The hole is two thirds of the ring
+   * across and narrower where the figure sits, above its word; 0.9 keeps a figure of digits and a sign to about half the ring (13 Dec 2026).
+   */
+  font-size: min(
+    calc(var(--donut-size) / 6),
+    calc(var(--donut-size) * 0.9 / var(--centre-chars, 1))
+  );
 }
 
 .distribution--donut[style*='--donut-size'] .donut__label {
@@ -9836,18 +10163,67 @@ tr[data-flagged='true'] {
 }
 
 /*
- * In a visual, DonutWithLegend puts the legend beside the ring or under it, whichever draws the larger ring (data-layout, 1 Dec 2026: a tall
- * visual left empty room above and below).
+ * In a visual, DonutWithLegend puts the legend at the side its visual sets, or at Auto where it draws the larger ring (data-layout, 1 Dec 2026;
+ * the four sides 9 Dec 2026). Beside the ring the legend is a table as wide as its values; over or under it, one wrapped line of values.
  */
-.distribution--donut[data-layout='beside'] {
-  grid-template-columns: auto minmax(0, 1fr);
+.distribution--donut:is([data-layout='start'], [data-layout='end']) {
+  grid-template-columns: auto auto;
+  justify-content: center;
   justify-items: stretch;
 }
 
-.distribution--donut[data-layout='stacked'] {
+.distribution--donut:is([data-layout='top'], [data-layout='bottom']) {
   grid-template-columns: minmax(0, 1fr);
   align-content: safe center;
   justify-items: center;
+  row-gap: var(--space-3);
+}
+
+.distribution--donut:is([data-layout='start'], [data-layout='top']) > .widget__distribution {
+  order: -1;
+}
+
+.distribution--donut[data-layout] > .widget__distribution.distribution__donut {
+  min-inline-size: 0;
+}
+
+/* The legend as one wrapped line: each value its colour key, its name and its figure, the line centred; the headings for a screen reader only. */
+.widget__distribution.distribution__donut.is-flow {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: none;
+}
+
+.widget__distribution.is-flow > thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.widget__distribution.is-flow > tbody {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+}
+
+.widget__distribution.is-flow > tbody > tr {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.widget__distribution.distribution__donut.is-flow tbody th,
+.widget__distribution.distribution__donut.is-flow tbody td {
+  padding: var(--space-1);
+  font-size: 0.875rem;
+}
+
+.widget__distribution.distribution__donut.is-flow tbody td {
+  padding-inline: 0 var(--space-2);
 }
 
 /*
@@ -9875,7 +10251,10 @@ tr[data-flagged='true'] {
 }
 
 .distribution--donut.is-unlabelled .donut__value {
-  font-size: calc(var(--donut-size) / 4.5);
+  font-size: min(
+    calc(var(--donut-size) / 4.5),
+    calc(var(--donut-size) * 1.15 / var(--centre-chars, 1))
+  );
 }
 
 /* The one tooltip (HoverTip): the hovered mark's colour key and name, its figure, then a further line; it opens towards the window's middle. */
@@ -9981,9 +10360,9 @@ tr[data-flagged='true'] {
 
 /*
  * A text box (TASK-112, 20 Nov 2026, docs/architecture/dashboard-designer-map-text.md): the designer's own words, in the page's language, line
- * breaks kept, at its size, alignment (logical: start and end mirror in Arabic) and weight. Never fitted to its box: longer, it scrolls. On the
- * dashboard it reads as text: no title bar, no card round it. In the designer it keeps its bar (its name, handle and pencil, quieter than a
- * visual's title) and a light dashed outline, so it can be found and moved.
+ * breaks kept, at its size, alignment (logical: start and end mirror in Arabic) and weight. Fitted to its box as a visual is (FitToBox). On the
+ * dashboard it reads as text: no title bar, no card round it. In the designer its handle and pencil float over its corner and a light dashed
+ * outline marks it, so it can be found and moved.
  */
 .visual-text {
   margin: 0;
@@ -10049,22 +10428,44 @@ tr[data-flagged='true'] {
 }
 
 .designer__visual[data-visual='TEXT'] {
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
+  gap: 0;
+  /* The dashboard's padding, less the dashed outline's pixel, so the words get the dashboard's room. */
+  padding: calc(var(--space-2) - 1px) calc(var(--space-1) - 1px);
   border: 1px dashed var(--color-border-subtle);
   background: transparent;
   box-shadow: none;
 }
 
+/*
+ * A text box's words get the room they get on the dashboard (9 Dec 2026, "the text cropped"): its bar takes no row of its own but floats over
+ * the box's top corner, its handle and pencil only (its name stays for a screen reader), faded until the box is hovered or selected.
+ */
+.designer__visual[data-visual='TEXT'] > .designer__visual-bar {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  gap: var(--space-1);
+}
+
+.designer__visual[data-visual='TEXT'] > .designer__visual-bar .widget__title {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (hover: hover) {
+  .designer__visual[data-visual='TEXT']:not(:hover, :focus-within, .is-selected)
+    > .designer__visual-bar {
+    opacity: 0;
+  }
+}
+
 .visual-container > .designer__visual[data-visual='TEXT'] {
   border-style: dashed;
   background: transparent;
-}
-
-.designer__visual[data-visual='TEXT'] .designer__visual-bar .widget__title {
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
 }
 
 .designer__visual[data-visual='TEXT'] .designer__handle--move,
@@ -10133,7 +10534,13 @@ tr[data-flagged='true'] {
     .visual--text-fill,
     .visual--text-border
   ) {
+  padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
   border-radius: var(--radius-widget);
+}
+
+/* With a border of its own the designer draws that border, not its dashed outline: the dashboard's padding as it is. */
+.designer__visual[data-visual='TEXT'].visual--text-border {
+  padding: var(--space-3) var(--space-4);
 }
 
 /* The format pane: groups framed under their legends, each a column of compact rows. */
@@ -10168,6 +10575,54 @@ tr[data-flagged='true'] {
   flex-basis: 100%;
   margin: 0;
   font-size: 0.75rem;
+}
+
+/*
+ * "Show only the top rows" (12 Dec 2026): under its checkbox, a framed box of two rows, Show [Top|Bottom] [N] and By [column], their names in a
+ * column of their own, and a sentence saying which rows the table shows.
+ */
+.designer-top-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.designer-top-rows__box {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-inline-start: calc(1.25rem + var(--space-2));
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.designer-top-rows__label {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.designer-top-rows__show {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.designer-top-rows__show .designer-toggle {
+  min-block-size: 2.25rem;
+}
+
+.designer-top-rows__count {
+  inline-size: 5.5rem;
+  min-inline-size: 0;
+}
+
+.designer-top-rows__summary {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 
 /* Toggle buttons in a segmented row: the pressed one filled with the primary tint. */

@@ -10,6 +10,7 @@ import { sessionFor } from '@/test/identityAccessFixtures.ts';
 import { type MockApi, mockApi, problem } from '@/test/mockApi.ts';
 import { AGGREGATIONS_OF, designFieldsFixture, FIELD } from '@/test/portfolioInsightFixtures.ts';
 import { withProjectLookups } from '@/test/projectFixtures.ts';
+import { calculationButtons, calculationsOf, chooseCalculation } from '@/test/calculationMenu.ts';
 import { renderApp } from '@/test/renderApp.tsx';
 
 import {
@@ -31,16 +32,6 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const DESIGNER = '/dashboards/design';
 const DASHBOARD = '/dashboards?dashboard=PORTFOLIO';
-const AGGREGATIONS: readonly string[] = [
-  'COUNT',
-  'SUM',
-  'AVERAGE',
-  'MIN',
-  'MAX',
-  'COUNT_TRUE',
-  'SHARE_TRUE',
-];
-
 const FIELDS = designFieldsFixture().fields;
 
 function present<T>(value: T | null | undefined, what = 'The element'): T {
@@ -61,15 +52,6 @@ function descriptor(key: string) {
 function fieldName(key: string): string {
   const { projectionCode, fieldCode } = descriptor(key);
   return en(`dashboards.designer.field.${projectionCode.replace('.', '_')}.${fieldCode}`);
-}
-
-/**
- * A field tick's accessible name: the field's name, then its type's word ("Actual progress%"), and nothing else, so "Actual progress" does not
- * also match "Actual progress over time".
- */
-function fieldNamePattern(key: string): RegExp {
-  const typeWord = en(`dashboards.designer.fieldType.${descriptor(key).type}`);
-  return new RegExp(`^${escaped(fieldName(key))}\\s*(${escaped(typeWord)})?$`);
 }
 
 /** A source's English name: dashboards.designer.fieldSource.<PROJECTION_CODE with "." → "_">. */
@@ -156,40 +138,55 @@ async function addVisual(user: ReturnType<typeof userEvent.setup>, type: VisualT
   await user.click(tile);
 }
 
-/** A field's tick in the Data panel: a checkbox where the visual takes several values, a radio where it takes one. */
-function fieldControl(key: string): HTMLInputElement {
-  const name = fieldNamePattern(key);
-  const pane = within(settings());
-  const control = pane.queryByRole('checkbox', { name }) ?? pane.getByRole('radio', { name });
-  if (!(control instanceof HTMLInputElement)) {
-    throw new Error(`The tick of ${key} is not an input`);
-  }
-  return control;
+/** The values box's picker (9 Dec 2026): the select whose options are the Portfolio figures and the fields, after "Add data fields here". */
+function valuePicker(): HTMLSelectElement {
+  return present(
+    within(settings())
+      .getAllByRole('combobox')
+      .filter((element): element is HTMLSelectElement => element instanceof HTMLSelectElement)
+      .find((select) =>
+        Array.from(select.options).some(
+          (option) => option.value.startsWith('field:') || option.value.startsWith('measure:'),
+        ),
+      ),
+    'The values picker',
+  );
 }
+
+/** A box of one value shows a chip (11 Dec 2026): its × brings the picker back to choose another in its place. */
+async function openValuePicker(user: ReturnType<typeof userEvent.setup>) {
+  const replace = within(settings()).queryAllByRole('button', {
+    name: new RegExp(
+      `^${escaped(en('dashboards.designer.replaceValue', { field: 'FIELD' })).replace('FIELD', '.+')}$`,
+    ),
+  });
+  if (replace[0] !== undefined) {
+    await user.click(replace[0]);
+  }
+  return valuePicker();
+}
+
+/** A field's option in the values picker, or null when it is not offered. */
+const fieldOption = (key: string) =>
+  Array.from(valuePicker().options).find((option) => option.value === `field:${key}`) ?? null;
 
 async function chooseField(user: ReturnType<typeof userEvent.setup>, key: string) {
-  await user.click(await waitFor(() => fieldControl(key)));
+  await openValuePicker(user);
+  await waitFor(() => present(fieldOption(key), `An option for ${key}`));
+  await user.selectOptions(valuePicker(), `field:${key}`);
 }
 
-/** The Data panel's search box. */
-function searchBox(): HTMLElement {
-  const pane = within(settings());
-  return pane.queryByRole('searchbox') ?? pane.getByRole('textbox', { name: /search|find/i });
-}
+/** The names of the values in the visual's boxes. */
+const chosenNames = () =>
+  Array.from(settings().querySelectorAll('.designer-data__value-name')).map((name) =>
+    plain(name.textContent),
+  );
 
 const optionValues = (select: HTMLSelectElement) =>
   Array.from(select.options).map((option) => option.value);
 
-/** The chosen values' calculation selects: the selects in the pane whose options are aggregations. */
-function aggregationSelects(): HTMLSelectElement[] {
-  return within(settings())
-    .getAllByRole('combobox')
-    .filter((element): element is HTMLSelectElement => element instanceof HTMLSelectElement)
-    .filter((select) => {
-      const values = optionValues(select);
-      return values.length > 0 && values.every((value) => AGGREGATIONS.includes(value));
-    });
-}
+/** The chosen values' calculation menus (11 Dec 2026): the ⌄ on each value's chip. */
+const calculationMenus = () => calculationButtons(settings());
 
 /** Picks a field in a select, by its key as the option's value or by its name as the option's words. */
 async function selectField(
@@ -216,64 +213,37 @@ async function previewed(api: MockApi, expected: Partial<Visual>) {
   });
 }
 
-/** Whether `a` comes before `b` in the document. */
-const before = (a: Node, b: Node) =>
-  (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-
-/** A source's heading in the Data panel: its name as text, not an option of a select. */
-function sourceHeading(projectionCode: string): HTMLElement {
-  return present(
-    within(settings())
-      .getAllByText(sourceName(projectionCode))
-      .find((element) => element.closest('select') === null),
-    `The heading of ${projectionCode}`,
-  );
-}
-
-describe('the Data panel', () => {
-  test('lists the portfolio figures first, then each field under its own source', async () => {
+describe('the values picker (9 Dec 2026)', () => {
+  test('offers the portfolio figures first, then each field under its own source', async () => {
     designerApi();
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
     await addVisual(user, 'COLUMN');
-    await waitFor(() => fieldControl(FIELD.ACTUAL_EXPENDITURE));
+    await waitFor(() => present(fieldOption(FIELD.ACTUAL_EXPENDITURE)));
 
-    // The eight fixed figures come before the first projection.
-    const projects = within(settings()).getByRole('checkbox', {
-      name: new RegExp(`^${escaped(en('dashboards.designer.measure.PROJECTS'))}$`),
-    });
-    expect(before(projects, sourceHeading(present(SOURCES[0])))).toBe(true);
-
-    // Each field sits after its source's heading and before the next source's.
-    SOURCES.forEach((source, index) => {
-      const heading = sourceHeading(source);
-      const next = SOURCES[index + 1];
+    const groups = Array.from(valuePicker().querySelectorAll('optgroup'));
+    expect(groups[0]?.label).toBe(en('dashboards.designer.portfolioFigures'));
+    SOURCES.forEach((source) => {
+      const group = present(
+        groups.find((one) => one.label.startsWith(sourceName(source))),
+        `The group of ${source}`,
+      );
       FIELDS.filter((field) => field.projectionCode === source).forEach((field) => {
-        const control = fieldControl(field.key);
-        expect(before(heading, control), `${field.key} after its source`).toBe(true);
-        if (next !== undefined) {
-          expect(before(control, sourceHeading(next)), `${field.key} before ${next}`).toBe(true);
-        }
+        expect(fieldOption(field.key)?.parentElement, `${field.key} in its source`).toBe(group);
       });
     });
   });
 
-  test('the search keeps only the fields whose name matches', async () => {
+  test('a field already drawn is not offered again', async () => {
     designerApi();
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
     await addVisual(user, 'COLUMN');
-    await waitFor(() => fieldControl(FIELD.ACTUAL_EXPENDITURE));
-
-    await user.type(searchBox(), 'expenditure');
+    await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
     await waitFor(() => {
-      expect(
-        within(settings()).queryByRole('checkbox', {
-          name: fieldNamePattern(FIELD.OPEN_RISKS),
-        }),
-      ).toBeNull();
+      expect(fieldOption(FIELD.ACTUAL_EXPENDITURE)).toBeNull();
     });
-    expect(fieldControl(FIELD.ACTUAL_EXPENDITURE)).toBeTruthy();
+    expect(chosenNames()).toContain(plain(fieldName(FIELD.ACTUAL_EXPENDITURE)));
   });
 });
 
@@ -292,6 +262,29 @@ describe('a value from a field', () => {
     });
     // The automatic title names the field ("Count of Actual expenditure to date").
     expect(plain(lastPreviewed(api)?.title.en)).toContain(fieldName(FIELD.ACTUAL_EXPENDITURE));
+  });
+
+  test("a card's note under its figure is shown until it is turned off, which is sent; a bar offers no such switch (11 Dec 2026)", async () => {
+    const api = designerApi();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'CARD');
+    const note = await within(settings()).findByRole('checkbox', {
+      name: en('dashboards.designer.showCoverage'),
+    });
+    expect((note as HTMLInputElement).checked).toBe(true);
+
+    await user.click(note);
+    await previewed(api, { visualType: 'CARD', showCoverage: false });
+    await user.click(note);
+    await waitFor(() => {
+      expect(lastPreviewed(api)).not.toHaveProperty('showCoverage');
+    });
+
+    await addVisual(user, 'BAR');
+    expect(
+      within(settings()).queryByRole('checkbox', { name: en('dashboards.designer.showCoverage') }),
+    ).toBeNull();
   });
 
   test("a donut's legend is shown until it is turned off, which is sent; a bar offers no such switch (1 Dec 2026)", async () => {
@@ -324,18 +317,17 @@ describe('a value from a field', () => {
     await addVisual(user, 'BAR');
 
     await chooseField(user, FIELD.ACTUAL_PERCENT);
-    const percent = await waitFor(() => present(aggregationSelects()[0], 'A calculation select'));
-    expect(optionValues(percent)).toEqual(AGGREGATIONS_OF.PERCENT);
-    expect(optionValues(percent)).not.toContain('SUM');
-    await user.selectOptions(percent, 'AVERAGE');
+    const percent = await waitFor(() => present(calculationMenus()[0], 'A calculation menu'));
+    expect(await calculationsOf(user, percent)).toEqual(AGGREGATIONS_OF.PERCENT);
+    expect(await calculationsOf(user, percent)).not.toContain('SUM');
+    await chooseCalculation(user, percent, 'AVERAGE');
     await previewed(api, { values: [{ field: FIELD.ACTUAL_PERCENT, aggregation: 'AVERAGE' }] });
 
     // An amount may be summed.
     await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
-    await waitFor(() => {
-      expect(optionValues(present(aggregationSelects()[0]))).toEqual(AGGREGATIONS_OF.SAR);
-    });
-    await user.selectOptions(present(aggregationSelects()[0]), 'SUM');
+    await previewed(api, { values: [{ field: FIELD.ACTUAL_EXPENDITURE, aggregation: 'COUNT' }] });
+    expect(await calculationsOf(user, present(calculationMenus()[0]))).toEqual(AGGREGATIONS_OF.SAR);
+    await chooseCalculation(user, present(calculationMenus()[0]), 'SUM');
     await previewed(api, {
       values: [{ field: FIELD.ACTUAL_EXPENDITURE, aggregation: 'SUM' satisfies FieldAggregation }],
     });
@@ -356,15 +348,11 @@ describe('a value from a field', () => {
     for (const key of four.slice(0, 3)) {
       await chooseField(user, key);
     }
-    // The fourth is not taken: its tick is refused (disabled) or has no effect.
-    const fourth = fieldControl(present(four[3]));
-    if (!fourth.disabled) {
-      await user.click(fourth);
-    }
+    // The box is full: its picker takes no fourth.
     await waitFor(() => {
       expect(lastPreviewed(api)?.values?.map((value) => value.field)).toEqual(four.slice(0, 3));
     });
-    expect(fieldControl(present(four[3])).checked).toBe(false);
+    expect(valuePicker().disabled).toBe(true);
 
     // A bar draws one: a second field takes the first one's place.
     await addVisual(user, 'BAR');
@@ -384,8 +372,9 @@ describe('grouping and filters', () => {
     await addVisual(user, 'BAR');
     await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
 
+    // A bar chart groups on its Y-axis box (8 Dec 2026, the field wells).
     const groupBy = within(settings()).getByRole('combobox', {
-      name: en('dashboards.designer.groupByLabel'),
+      name: en('dashboards.designer.axisY'),
     });
     await selectField(user, groupBy, FIELD.OVERALL_HEALTH);
     await previewed(api, { groupField: FIELD.OVERALL_HEALTH, groupBy: 'NONE' });
@@ -400,6 +389,51 @@ describe('grouping and filters', () => {
 
     await addFilter(user, FIELD.FINANCIAL_CONDITION, 'RED');
     await previewed(api, { filters: [{ field: FIELD.FINANCIAL_CONDITION, values: ['RED'] }] });
+  });
+
+  test('unticking a filter’s last value keeps the filter, which then filters nothing (12 Dec 2026)', async () => {
+    const api = designerApi();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'BAR');
+    await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
+    await addFilter(user, FIELD.FINANCIAL_CONDITION, 'RED');
+    await previewed(api, { filters: [{ field: FIELD.FINANCIAL_CONDITION, values: ['RED'] }] });
+
+    const word = labelOfValue(
+      descriptor(FIELD.FINANCIAL_CONDITION).projectionCode,
+      'RED',
+      null,
+      'en',
+      en,
+    ).text;
+    const red = within(settings()).getByRole<HTMLInputElement>('checkbox', {
+      name: new RegExp(`^${escaped(word)}$`),
+    });
+    await user.click(red);
+    await previewed(api, { filters: null });
+    expect(red.isConnected && !red.checked).toBe(true);
+
+    await user.click(red);
+    await previewed(api, { filters: [{ field: FIELD.FINANCIAL_CONDITION, values: ['RED'] }] });
+  });
+
+  test('a visual of Portfolio figures takes filters too, and keeps them when it draws another figure (11 Dec 2026)', async () => {
+    const api = designerApi();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'BAR');
+    await previewed(api, { visualType: 'BAR', measures: ['PROJECTS'] });
+
+    await addFilter(user, FIELD.FINANCIAL_CONDITION, 'RED');
+    const filtered = [{ field: FIELD.FINANCIAL_CONDITION, values: ['RED'] }];
+    await previewed(api, { measures: ['PROJECTS'], filters: filtered });
+
+    await addVisual(user, 'COLUMN');
+    await previewed(api, { visualType: 'COLUMN' });
+    await addFilter(user, FIELD.FINANCIAL_CONDITION, 'RED');
+    await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
+    await previewed(api, { filters: filtered });
   });
 });
 
@@ -433,13 +467,14 @@ describe('saving', () => {
     renderApp({ path: DESIGNER, session: session() });
     await addVisual(user, 'BAR');
     await chooseField(user, FIELD.ACTUAL_EXPENDITURE);
-    await user.selectOptions(
-      await waitFor(() => present(aggregationSelects()[0], 'A calculation select')),
+    await chooseCalculation(
+      user,
+      await waitFor(() => present(calculationMenus()[0], 'A calculation menu')),
       'SUM',
     );
     await selectField(
       user,
-      within(settings()).getByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
+      within(settings()).getByRole('combobox', { name: en('dashboards.designer.axisY') }),
       FIELD.OVERALL_HEALTH,
     );
     await addFilter(user, FIELD.FINANCIAL_CONDITION, 'RED');
@@ -558,8 +593,10 @@ describe('a saved data visual', () => {
 });
 
 describe('more fields: yes/no, dates and figures over time', () => {
-  const groupBySelect = () =>
-    within(settings()).getByRole('combobox', { name: en('dashboards.designer.groupByLabel') });
+  const X_AXIS = en('dashboards.designer.axisX');
+  /** The grouping's select, named after its box: a bar chart's Y-axis, a line's X-axis (8 Dec 2026, the field wells). */
+  const groupBySelect = (box = en('dashboards.designer.axisY')) =>
+    within(settings()).getByRole('combobox', { name: box });
 
   /** Adds a filter on `key` and ticks the value whose words are `word`. */
   async function addFilterTick(
@@ -594,13 +631,16 @@ describe('more fields: yes/no, dates and figures over time', () => {
     await chooseField(user, FIELD.IS_STRATEGIC);
     await previewed(api, { values: [{ field: FIELD.IS_STRATEGIC, aggregation: 'COUNT' }] });
 
-    const calculation = await waitFor(() =>
-      present(aggregationSelects()[0], 'A calculation select'),
-    );
-    expect(optionValues(calculation)).toEqual(['COUNT', 'COUNT_TRUE', 'SHARE_TRUE']);
-    await user.selectOptions(calculation, 'COUNT_TRUE');
+    const calculation = await waitFor(() => present(calculationMenus()[0], 'A calculation menu'));
+    expect(await calculationsOf(user, calculation)).toEqual([
+      'COUNT',
+      'COUNT_DISTINCT',
+      'COUNT_TRUE',
+      'SHARE_TRUE',
+    ]);
+    await chooseCalculation(user, calculation, 'COUNT_TRUE');
     await previewed(api, { values: [{ field: FIELD.IS_STRATEGIC, aggregation: 'COUNT_TRUE' }] });
-    await user.selectOptions(present(aggregationSelects()[0]), 'SHARE_TRUE');
+    await chooseCalculation(user, present(calculationMenus()[0]), 'SHARE_TRUE');
     await previewed(api, { values: [{ field: FIELD.IS_STRATEGIC, aggregation: 'SHARE_TRUE' }] });
 
     await addFilterTick(user, FIELD.IS_STRATEGIC, en('dashboards.designer.yes'));
@@ -653,16 +693,18 @@ describe('more fields: yes/no, dates and figures over time', () => {
     await addVisual(user, 'LINE');
 
     // The history's source is marked as over time.
-    expect(
-      within(settings()).getAllByText(en('dashboards.designer.overTime')).length,
-    ).toBeGreaterThan(0);
     await waitFor(() => {
-      expect(fieldControl(FIELD.HISTORY_ACTUAL_PERCENT).checked).toBe(true);
+      expect(chosenNames()).toContain(plain(fieldName(FIELD.HISTORY_ACTUAL_PERCENT)));
     });
+    expect(
+      Array.from((await openValuePicker(user)).querySelectorAll('optgroup')).some((group) =>
+        group.label.includes(en('dashboards.designer.overTime')),
+      ),
+    ).toBe(true);
     await chooseField(user, FIELD.HISTORY_PLANNED_PERCENT);
-    await selectField(user, groupBySelect(), FIELD.HISTORY_PERIOD_END);
+    await selectField(user, groupBySelect(X_AXIS), FIELD.HISTORY_PERIOD_END);
     // A line groups by its fields only: no project attribute is offered.
-    expect(optionValues(groupBySelect() as HTMLSelectElement)).not.toContain('PORTFOLIO');
+    expect(optionValues(groupBySelect(X_AXIS) as HTMLSelectElement)).not.toContain('PORTFOLIO');
 
     await previewed(api, {
       visualType: 'LINE',
@@ -696,16 +738,12 @@ describe('more fields: yes/no, dates and figures over time', () => {
       groupField: FIELD.HISTORY_PERIOD_START,
       groupDateUnit: 'MONTH',
     });
-    expect(fieldControl(FIELD.ACTUAL_EXPENDITURE).checked).toBe(false);
+    expect(chosenNames()).not.toContain(plain(fieldName(FIELD.ACTUAL_EXPENDITURE)));
 
     // A card draws no figure over time: the history is not offered there.
     await addVisual(user, 'CARD');
-    await waitFor(() => fieldControl(FIELD.ACTUAL_EXPENDITURE));
-    expect(
-      within(settings()).queryByRole('checkbox', {
-        name: fieldNamePattern(FIELD.HISTORY_ACTUAL_PERCENT),
-      }),
-    ).toBeNull();
+    await waitFor(() => present(fieldOption(FIELD.ACTUAL_EXPENDITURE)));
+    expect(fieldOption(FIELD.HISTORY_ACTUAL_PERCENT)).toBeNull();
   }, 15000);
 
   describe('drawn', () => {
@@ -858,17 +896,19 @@ describe('the gallery without the sections list (19 Nov 2026)', () => {
       'TEXT',
       'CONTAINER',
     ];
-    // The visual types, the Map and Text box tiles (20 Nov 2026), the Container tile (19 Nov 2026), and the Widgets group of the view's
-    // widgets no visual draws (its own test is below). The Map places the one section the gallery offers (designerMapText.test.tsx).
-    const widgets = within(gallery).getByRole('region', {
-      name: en('dashboards.designer.widgets'),
-    });
+    // The visual types, the Map and Text box tiles (20 Nov 2026) and the Container tile (19 Nov 2026): no widget or section (9 Dec 2026,
+    // every visual a normal visual).
+    expect(
+      within(gallery).queryByRole('region', { name: en('dashboards.designer.widgets') }),
+    ).toBeNull();
     expect(
       within(gallery)
         .getAllByRole('button')
-        // The gallery's "?" (its note, 24 Nov 2026) is not a tile.
+        // The gallery's "?" (its note, 24 Nov 2026) and the pane's hide chevron (8 Dec 2026) are not tiles.
         .filter(
-          (button) => !widgets.contains(button) && !button.classList.contains('help-tip__button'),
+          (button) =>
+            !button.classList.contains('help-tip__button') &&
+            !button.classList.contains('designer__pane-toggle'),
         )
         .map((button) => plain(button.textContent)),
     ).toEqual(types.map((type) => en(`dashboards.designer.type.${type}`)));
@@ -907,18 +947,19 @@ describe('chart axes (19 Nov 2026, axes contract)', () => {
     const user = userEvent.setup();
     renderApp({ path: DESIGNER, session: session() });
 
+    // The grouping's select is named after the category box, the values are listed in the value box (8 Dec 2026, the field wells).
     await addVisual(user, 'COLUMN');
+    expect(within(settings()).getByRole('combobox', { name: X })).toBeTruthy();
     expect(
-      within(dataBox(X)).getByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
+      within(dataBox(Y)).getByRole('list', { name: en('dashboards.designer.measuresLabel') }),
     ).toBeTruthy();
-    expect(within(dataBox(Y)).getByRole('searchbox')).toBeTruthy();
     expect(formatBox(X)).toBeTruthy();
 
+    // A bar takes one value: its box is the value's chip, as Power BI's (11 Dec 2026); its × brings the picker back.
     await addVisual(user, 'BAR');
-    expect(
-      within(dataBox(Y)).getByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
-    ).toBeTruthy();
-    expect(within(dataBox(X)).getByRole('searchbox')).toBeTruthy();
+    expect(within(settings()).getByRole('combobox', { name: Y })).toBeTruthy();
+    expect(within(dataBox(X)).getByRole('list', { name: X })).toBeTruthy();
+    expect(dataBox(X).contains(await openValuePicker(user))).toBe(true);
 
     // Any other type keeps its one Data box and has no Format part.
     await addVisual(user, 'TABLE');
@@ -1083,5 +1124,32 @@ describe('chart axes (19 Nov 2026, axes contract)', () => {
       expect(body.queryByText('100%')).toBeNull();
       expect(body.queryByText('Average progress')).toBeNull();
     });
+  });
+});
+
+describe('the data boxes (8 Dec 2026, Power BI field wells)', () => {
+  test('a donut names its grouping Legend and its figure Values, one select showing the figure it draws', async () => {
+    designerApi();
+    const user = userEvent.setup();
+    renderApp({ path: DESIGNER, session: session() });
+    await addVisual(user, 'DONUT');
+
+    expect(
+      within(settings()).getByRole('combobox', { name: en('dashboards.designer.wellLegend') }),
+    ).toBeTruthy();
+    const valuesBox = within(settings()).getByRole('group', {
+      name: en('dashboards.designer.wellValues'),
+    });
+    // One value: its chip, no "Add data fields here" (11 Dec 2026); a figure has no calculation to choose. Its × brings the picker.
+    expect(chosenNames()).toEqual([en('dashboards.designer.measure.PROJECTS')]);
+    expect(calculationButtons(valuesBox)).toEqual([]);
+    expect(valuesBox.contains(await openValuePicker(user))).toBe(true);
+    await user.selectOptions(valuePicker(), 'measure:VALUE_SAR');
+    await waitFor(() => {
+      expect(chosenNames()).toEqual([en('dashboards.designer.measure.VALUE_SAR')]);
+    });
+    expect(
+      within(settings()).queryByRole('combobox', { name: en('dashboards.designer.groupByLabel') }),
+    ).toBeNull();
   });
 });

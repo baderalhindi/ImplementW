@@ -28,7 +28,7 @@ aggregation — by default Don't summarize, otherwise Count, Count distinct, Sum
   (group by its value) and `COUNT_DISTINCT`.
 - **MEASURE** keys: the portfolio figures `PROJECTS`, `IN_PROGRESS`, `VALUE_SAR`, `AVERAGE_PLANNED`, `AVERAGE_ACTUAL`, `GAP_POINTS`,
   `NEEDING_FOLLOW_UP`, `OVERDUE_ACTIONS`, plus new `MEASURED` (projects with progress measured), `ON_PLAN` (the row's on-plan status, as a
-  breakdown row has it) and `PROJECT_SHARE` (the row's projects ÷ all the table's projects × 100). `aggregation` is null: a measure is
+  breakdown row has it) and `PROJECT_SHARE` (the row's projects ÷ all the table's projects × 100, to two places since 13 Dec 2026). `aggregation` is null: a measure is
   calculated over the row's projects exactly as the insights calculate it for a group (same masking of amounts).
 - Rules (422 `PROJECT_PORTFOLIO_DESIGN_INVALID`, path `visuals[i].columns[j]…`): only on `TABLE` (`NOT_ALLOWED`); 1–12 columns; a known key of
   its kind; an aggregation allowed for it (`NONE` allowed for DIMENSION and FIELD only; MEASURE takes null); no two equal (kind, key,

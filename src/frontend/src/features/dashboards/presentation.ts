@@ -14,6 +14,7 @@ import {
   type WidgetUnknownReason,
 } from './api/types.ts';
 import { type PortfolioFilters } from './api/dashboardsApi.ts';
+import { riskRatingTone } from './design/riskFields.ts';
 import { sarCompact } from '@/shared/format/money.ts';
 
 // How FG-01's widget values read on screen. Every value is the source's own word for its own state, labelled as the
@@ -119,8 +120,9 @@ function valueTone(dimension: Dimension, key: string): StatusTone {
       return RAG.has(key) ? ragTone(key as Parameters<typeof ragTone>[0]) : 'neutral';
     case 'reporting':
       return key === 'OVERDUE' ? 'warning' : 'info';
-    // A rating's colours are its matrix's, which the projection does not carry: no colour is invented for it.
+    // A rating red, orange or green as its word says (High, Medium, Low; 11 Dec 2026); "Not assessed" grey.
     case 'riskRating':
+      return riskRatingTone(key, null);
     case 'definitionState':
       return 'neutral';
   }
@@ -159,6 +161,7 @@ const STATUS_SCALES = new Set<Dimension>([
   'financialStatus',
   'kpiCondition',
   'reporting',
+  'riskRating',
 ]);
 
 /** Whether a projection's values are drawn in their status colours; any other is told apart by categorical fills. */

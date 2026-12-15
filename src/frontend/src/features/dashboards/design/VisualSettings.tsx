@@ -5,9 +5,13 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import { AxesFormat } from './AxesFormat.tsx';
 import { takesAxes } from './axes.ts';
-import { boxesContainer, isBoxSection } from './boxSections.ts';
 import { DataPanel } from './DataPanel.tsx';
-import { type FieldDescriptor, type Visual, type VisualType } from './designApi.ts';
+import {
+  type FieldDescriptor,
+  type LegendPosition,
+  type Visual,
+  type VisualType,
+} from './designApi.ts';
 import {
   hiddenColumnsOf,
   isLastShown,
@@ -23,11 +27,14 @@ import {
   heatmapLabel,
   withHeatmapLabel,
 } from './heatmap.ts';
-import { fieldName } from './fields.ts';
+import { fieldName, takesCoverage } from './fields.ts';
+import { withFormatsKept } from './figureFormat.ts';
+import { legendOf } from './legend.ts';
+import { LEGEND_POSITIONS } from './legendPosition.ts';
 import { mapOptionsOf } from './mapVisual.ts';
-import { isEditableSection, madeEditable } from './tableColumns.ts';
 import { TextBoxSettings } from './TextBoxSettings.tsx';
 import { sourceOf, typesFor } from './recordSources.ts';
+import { withTopRowsKept } from './topRows.ts';
 import { asLine, MAX_HEIGHT, retitled, tenth, withType } from './visuals.ts';
 
 /** The sizes a visual may take where it is: a container's least size, and a child's columns (its container's width). */
@@ -279,61 +286,66 @@ function HeatmapNames({
 }
 
 /**
- * Make editable (20 Nov 2026, docs/architecture/dashboard-designer-power-table.md): the table section becomes a table visual with the same
- * columns, at the same place, size and titles, whose columns and calculations can then be changed; a box section becomes a container of a card
- * per box (dashboard-designer-box-sections.md). An unsaved change as any other.
- */
-function MakeEditable({
-  hint,
-  sectorSpend,
-  onClick,
-}: {
-  hint: 'dashboards.designer.makeEditableHint' | 'dashboards.designer.makeEditableBoxesHint';
-  sectorSpend: boolean;
-  onClick: () => void;
-}): ReactElement {
-  const { t } = useI18n();
-  const id = useId();
-  return (
-    <div className="field designer-make-editable">
-      <button type="button" className="button" aria-describedby={id} onClick={onClick}>
-        {t('dashboards.designer.makeEditable')}
-      </button>
-      <p id={id} className="field__hint">
-        {t(hint)}
-        {sectorSpend && <> {t('dashboards.designer.makeEditableSectorSpend')}</>}
-      </p>
-    </div>
-  );
-}
-
-/**
- * A pie's or donut's legend (1 Dec 2026): shown, beside the ring or under it as its box gives the larger ring; or hidden, the ring alone filling
- * its box, each value named on hover.
+ * A visual's legend: a pie's or donut's shown or hidden (1 Dec 2026), the ring alone filling its box when hidden, each value named on hover; and
+ * where it goes (9 Dec 2026, as Power BI's legend position): Auto, the place that draws the chart largest, or over, under, left or right of it.
+ * A column, bar or line chart's legend is always shown, so it has the position only.
  */
 function LegendChoice({
   visual,
   onChange,
+  toggles,
 }: {
   visual: Visual;
   onChange: (next: Visual) => void;
+  /** Whether the legend can be hidden: a pie's, a donut's, a widget's donut. */
+  toggles: boolean;
 }): ReactElement {
   const { t } = useI18n();
+  const id = useId();
+  const shown = !toggles || visual.showLegend !== false;
   return (
     <fieldset className="field field--group designer-well">
       <legend className="field__label designer-well__label">
         {t('dashboards.designer.legend')}
       </legend>
-      <label className="field__checkbox">
-        <input
-          type="checkbox"
-          checked={visual.showLegend !== false}
-          onChange={(event) => {
-            onChange({ ...visual, showLegend: event.target.checked ? null : false });
-          }}
-        />
-        {t('dashboards.designer.showLegend')}
-      </label>
+      {toggles && (
+        <label className="field__checkbox">
+          <input
+            type="checkbox"
+            checked={shown}
+            onChange={(event) => {
+              onChange({ ...visual, showLegend: event.target.checked ? null : false });
+            }}
+          />
+          {t('dashboards.designer.showLegend')}
+        </label>
+      )}
+      {shown && (
+        <div className="field">
+          <label className="field__label" htmlFor={`${id}-legend-position`}>
+            {t('dashboards.designer.legendPosition')}
+          </label>
+          <select
+            id={`${id}-legend-position`}
+            className="field__input"
+            value={visual.legendPosition ?? 'AUTO'}
+            onChange={(event) => {
+              const position = event.target.value;
+              onChange({
+                ...visual,
+                legendPosition: position === 'AUTO' ? null : (position as LegendPosition),
+              });
+            }}
+          >
+            <option value="AUTO">{t('dashboards.designer.legendPositionAuto')}</option>
+            {LEGEND_POSITIONS.map((position) => (
+              <option key={position} value={position}>
+                {t(`dashboards.designer.legendPosition${position}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </fieldset>
   );
 }
@@ -352,7 +364,6 @@ export function VisualSettings({
   textRefused,
   drawsDonut = false,
   onChange,
-  onReplace,
   onDuplicate,
   onRemove,
 }: {
@@ -369,8 +380,6 @@ export function VisualSettings({
   /** What the API refused in a text box's words, by language. */
   textRefused?: Partial<Record<'ar' | 'en', string>> | undefined;
   onChange: (next: Visual) => void;
-  /** Replaces the visual by another, children included: a box section made a container; absent where that cannot go (inside a container). */
-  onReplace?: ((next: Visual) => void) | undefined;
   onDuplicate: () => void;
   onRemove: () => void;
 }): ReactElement {
@@ -380,50 +389,56 @@ export function VisualSettings({
   const isSection = visual.visualType === 'SECTION';
   const isTable = isSection && isTableSection(visual.section);
   const isContainer = visual.visualType === 'CONTAINER';
-  // A text box has its words, not data: its titles are its name.
+  // A text box has its words, not data, and no title.
   const isText = visual.visualType === 'TEXT';
   // A map is a map: it changes its figure, places, filters and options, not its type.
   const isMap = visual.visualType === 'MAP';
-  // A change of type, values or grouping renames the visual while its titles are still the automatic ones.
+  // A change of type, values or grouping renames the visual while its titles are still the automatic ones; its row limit's rank follows its
+  // figure, and goes with a type that takes no limit (topRows.ts); each figure's format stays with its figure (figureFormat.ts).
   const change = (next: Visual) => {
-    onChange(retitled(visual, next));
+    onChange(retitled(visual, withFormatsKept(visual, withTopRowsKept(visual, next))));
   };
 
   return (
     <div className="form designer__form">
-      <div className="field">
-        <label className="field__label" htmlFor={`${id}-ar`}>
-          {t('dashboards.designer.titleAr')}
-        </label>
-        <input
-          id={`${id}-ar`}
-          className="field__input"
-          dir="rtl"
-          lang="ar"
-          maxLength={100}
-          value={visual.title.ar}
-          onChange={(event) => {
-            onChange({ ...visual, title: { ...visual.title, ar: event.target.value } });
-          }}
-        />
-      </div>
-      <div className="field">
-        <label className="field__label" htmlFor={`${id}-en`}>
-          {t('dashboards.designer.titleEn')}
-        </label>
-        <input
-          id={`${id}-en`}
-          className="field__input"
-          dir="ltr"
-          lang="en"
-          maxLength={100}
-          value={visual.title.en}
-          onChange={(event) => {
-            onChange({ ...visual, title: { ...visual.title, en: event.target.value } });
-          }}
-        />
-      </div>
-      <p className="designer__hint">{t('dashboards.designer.titleOptional')}</p>
+      {/* A text box has its words in Arabic and English and no title (the user, 9 Dec 2026): the dashboard draws none for it. */}
+      {!isText && (
+        <>
+          <div className="field">
+            <label className="field__label" htmlFor={`${id}-ar`}>
+              {t('dashboards.designer.titleAr')}
+            </label>
+            <input
+              id={`${id}-ar`}
+              className="field__input"
+              dir="rtl"
+              lang="ar"
+              maxLength={100}
+              value={visual.title.ar}
+              onChange={(event) => {
+                onChange({ ...visual, title: { ...visual.title, ar: event.target.value } });
+              }}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor={`${id}-en`}>
+              {t('dashboards.designer.titleEn')}
+            </label>
+            <input
+              id={`${id}-en`}
+              className="field__input"
+              dir="ltr"
+              lang="en"
+              maxLength={100}
+              value={visual.title.en}
+              onChange={(event) => {
+                onChange({ ...visual, title: { ...visual.title, en: event.target.value } });
+              }}
+            />
+          </div>
+          <p className="designer__hint">{t('dashboards.designer.titleOptional')}</p>
+        </>
+      )}
       {isContainer ? (
         <p className="designer__hint">{t('dashboards.designer.containerSettings')}</p>
       ) : isText ? (
@@ -445,25 +460,7 @@ export function VisualSettings({
                   : 'dashboards.designer.sectionSettings',
             )}
           </p>
-          {drawsDonut && <LegendChoice visual={visual} onChange={onChange} />}
-          {isBoxSection(visual.section) && onReplace !== undefined && (
-            <MakeEditable
-              hint="dashboards.designer.makeEditableBoxesHint"
-              sectorSpend={false}
-              onClick={() => {
-                onReplace(boxesContainer(visual));
-              }}
-            />
-          )}
-          {isEditableSection(visual.section) && (
-            <MakeEditable
-              hint="dashboards.designer.makeEditableHint"
-              sectorSpend={visual.section === 'SECTOR_TABLE'}
-              onClick={() => {
-                onChange(madeEditable(visual, hiddenColumnsOf(visual)));
-              }}
-            />
-          )}
+          {drawsDonut && <LegendChoice visual={visual} onChange={onChange} toggles />}
           {isTable && <ColumnChoice visual={visual} onChange={onChange} />}
         </>
       ) : (
@@ -508,12 +505,36 @@ export function VisualSettings({
           />
           {isMap && <MapOptionsChoice visual={visual} onChange={onChange} />}
           {(visual.visualType === 'PIE' || visual.visualType === 'DONUT') && (
-            <LegendChoice visual={visual} onChange={onChange} />
+            <LegendChoice visual={visual} onChange={onChange} toggles />
+          )}
+          {/* A column or line chart always names its values; a bar chart only when split by its Legend. */}
+          {(visual.visualType === 'COLUMN' ||
+            visual.visualType === 'LINE' ||
+            legendOf(visual) !== null) && (
+            <LegendChoice visual={visual} onChange={onChange} toggles={false} />
           )}
           {visual.visualType === 'HEATMAP' && (
             <HeatmapNames visual={visual} fields={fields.data ?? []} onChange={onChange} />
           )}
           {takesAxes(visual.visualType) && <AxesFormat visual={visual} onChange={onChange} />}
+          {takesCoverage(visual) && (
+            <div className="field">
+              <label className="field__checkbox">
+                <input
+                  type="checkbox"
+                  checked={visual.showCoverage !== false}
+                  aria-describedby={`${id}-coverage`}
+                  onChange={(event) => {
+                    onChange({ ...visual, showCoverage: event.target.checked ? null : false });
+                  }}
+                />
+                {t('dashboards.designer.showCoverage')}
+              </label>
+              <p id={`${id}-coverage`} className="field__hint">
+                {t('dashboards.designer.showCoverageHint')}
+              </p>
+            </div>
+          )}
         </>
       )}
       <div className="designer__size">

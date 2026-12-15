@@ -11,7 +11,7 @@ namespace PMPlatform.Api.Models.Project;
 /// <summary>
 /// The Portfolio dashboard's design as a whole, in reading order (the 17 Nov 2026 designer). Each field is required here; how they fit together — a grouping
 /// the type takes, a place on the grid no other visual holds — is checked by the service (422 <c>PROJECT_PORTFOLIO_DESIGN_INVALID</c>). A container's
-/// <c>children</c> (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 60. Its <c>pages</c> (the 1 Dec 2026 pages) are named
+/// <c>children</c> (the 19 Nov 2026 containers) are visuals of the same shape, counted in the design's 120. Its <c>pages</c> (the 1 Dec 2026 pages) are named
 /// in order; absent or null is one unnamed page, and each top-level visual names its <c>page</c>.
 /// </summary>
 public sealed record PortfolioDesignRequest(IReadOnlyList<PortfolioVisualRequest?>? Visuals, IReadOnlyList<PortfolioPageRequest?>? Pages = null)
@@ -109,7 +109,13 @@ public sealed record PortfolioVisualRequest(
     string? ColumnField = null,
     PortfolioHeatmapLabelsRequest? Labels = null,
     int? Page = null,
-    bool? ShowLegend = null)
+    bool? ShowLegend = null,
+    PortfolioLegendPosition? LegendPosition = null,
+    bool? ShowCoverage = null,
+    int? RowLimit = null,
+    int? RankColumn = null,
+    PortfolioRankOrder? RankOrder = null,
+    IReadOnlyList<PortfolioFigureFormatRequest?>? Formats = null)
 {
     internal void Validate(string at, List<FieldError> errors)
     {
@@ -162,6 +168,14 @@ public sealed record PortfolioVisualRequest(
             }
         }
 
+        for (int i = 0; i < (Formats?.Count ?? 0); i++)
+        {
+            if (Formats![i] is not { Figure: { Kind: not null, Key: not null } })
+            {
+                errors.Add(new FieldError($"{at}.formats[{i}]", FieldError.Required));
+            }
+        }
+
         Axes?.Validate($"{at}.axes", errors);
         Labels?.Validate($"{at}.labels", errors);
         Text?.Validate($"{at}.text", errors);
@@ -180,11 +194,12 @@ public sealed record PortfolioVisualRequest(
 
     internal PortfolioVisualInput ToInput() =>
         new(IsUntitled(Title) ? null : Title!.ToLabel(), VisualType!.Value, Measures ?? [], GroupBy!.Value, LayoutColumn!.Value, LayoutRow!.Value, LayoutWidth!.Value, LayoutHeight!.Value, Section,
-            Values?.Select(v => new PortfolioFieldValue(v!.Field!, v.Aggregation!.Value)).ToList(), GroupField,
+            Values?.Select(v => new PortfolioFieldValue(v!.Field!, v.Aggregation!.Value, v.Secondary == true ? true : null)).ToList(), GroupField,
             Filters?.Select(f => new PortfolioFieldFilter(f!.Field!, f.Values!)).ToList(), GroupDateUnit, Axes?.ToAxes(), WidgetCode,
             Children?.Select(c => c!.ToInput()).ToList(), HiddenColumns?.Select(c => c!).ToList(),
             Columns?.Select(c => new PortfolioTableColumn(c!.Kind!.Value, c.Key!, c.Aggregation)).ToList(), ShowTotals, Text?.ToTextBox(),
-            Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels(), Page, ShowLegend);
+            Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels(), Page, ShowLegend, LegendPosition, ShowCoverage, RowLimit, RankColumn, RankOrder,
+            Formats?.Select(f => new PortfolioFigureFormat(new PortfolioTableColumn(f!.Figure!.Kind!.Value, f.Figure.Key!, f.Figure.Aggregation), f.Style, f.Decimals, f.Units)).ToList());
 
     /// <summary>No title: none sent, or both languages blank.</summary>
     private static bool IsUntitled(BilingualLabelRequest? title) =>
@@ -270,14 +285,24 @@ public sealed record PortfolioMapOptionsRequest(bool? ShowList = null, bool? Sho
     internal PortfolioMapOptions ToOptions() => new(ShowList ?? true, ShowCounts ?? true);
 }
 
-/// <summary>A value a visual draws: a field key of the data catalogue and its aggregation; how they fit the visual is checked by the service.</summary>
-public sealed record PortfolioFieldValueRequest(string? Field, PortfolioFieldAggregation? Aggregation);
+/// <summary>
+/// A value a visual draws: a field key of the data catalogue and its aggregation, and for a line whether it is on the secondary y-axis (true; false or null is
+/// the primary); how they fit the visual is checked by the service.
+/// </summary>
+public sealed record PortfolioFieldValueRequest(string? Field, PortfolioFieldAggregation? Aggregation, bool? Secondary = null);
 
 /// <summary>
 /// A column of a TABLE visual (the 20 Nov 2026 Power BI-style table): its kind, its key and its calculation (null for a measure); whether they fit is checked
 /// by the service.
 /// </summary>
 public sealed record PortfolioTableColumnRequest(PortfolioTableColumnKind? Kind, string? Key, PortfolioTableAggregation? Aggregation = null);
+
+/// <summary>
+/// How one of a visual's figures is written (13 Dec 2026, the figure format): the figure, named as a table column is, with its style, its decimal places
+/// (0 to 2) and its units, each optional. Which go together is checked by the service.
+/// </summary>
+public sealed record PortfolioFigureFormatRequest(
+    PortfolioTableColumnRequest? Figure, PortfolioFigureFormatStyle? Style = null, int? Decimals = null, PortfolioDisplayUnits? Units = null);
 
 /// <summary>A visual's filter: a CODE field key or a dimension key, and the values that pass; their shape is checked by the service.</summary>
 public sealed record PortfolioFieldFilterRequest(string? Field, IReadOnlyList<string>? Values);

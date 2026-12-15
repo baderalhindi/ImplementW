@@ -44,3 +44,12 @@ export function DesignIcon(): ReactElement {
     </Icon>
   );
 }
+
+/** A chevron along the reading direction (towards the end, or back to the start): hide or show a side pane. Mirror it in Arabic. */
+export function ChevronIcon({ towards }: { towards: 'start' | 'end' }): ReactElement {
+  return (
+    <Icon>
+      <path d={towards === 'end' ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'} />
+    </Icon>
+  );
+}

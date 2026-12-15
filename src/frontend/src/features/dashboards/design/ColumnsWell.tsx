@@ -5,26 +5,33 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 
 import {
   type FieldDescriptor,
-  type TableAggregation,
   type TableColumn,
   type TableColumnKind,
   type Visual,
 } from './designApi.ts';
 import { fieldName, sourceName } from './fields.ts';
-import { FieldGroup, RemoveButton } from './FieldList.tsx';
+import { formatOf, takesFormat, withFormat } from './figureFormat.ts';
+import { FigureFormatField } from './FigureFormatField.tsx';
+import { CalculationMenu, FieldGroup, RemoveButton } from './FieldList.tsx';
 import {
   addedColumn,
   asColumnTable,
+  columnHeading,
   columnId,
   columnName,
   columnsOf,
   freeAggregations,
+  isProjectsCount,
   MAX_COLUMNS,
   movedColumn,
+  PROJECT_ROWS,
+  sameColumn,
   tableDimensionsFor,
   tableMeasuresFor,
 } from './tableColumns.ts';
 import { sourceOf } from './recordSources.ts';
+import { rankFigures, topRowsOf, withTopRows } from './topRows.ts';
+import { TopRowsField } from './TopRowsField.tsx';
 import { measureHint } from './visuals.ts';
 
 const DETAILS = 'DETAILS';
@@ -43,9 +50,10 @@ interface Offer {
 
 /**
  * A table's Columns (20 Nov 2026, docs/architecture/dashboard-designer-power-table.md), as Power BI's: an ordered list, each column with its
- * calculation ("Don't summarize" groups the rows by it), moved by dragging or by its arrows and removed by its ×; Add column opens the field
- * list (Project details, Portfolio figures, then each data source), searched as the Data panel's; and Show totals. A table saved with measures
- * or field values shows them as columns, and becomes a column table at its first change.
+ * calculation ("Don't summarize" groups the rows by it), moved by dragging (12 Dec 2026: no arrows) and removed by its ×; Add column opens the field
+ * list (Project details, Portfolio figures, then each data source), searched as the Data panel's; and Show totals. A column of numbers has its
+ * number format on its chip (13 Dec 2026, figureFormat.ts). A table saved with measures or field values shows them as columns, and becomes a
+ * column table at its first change.
  */
 export function ColumnsWell({
   visual,
@@ -65,6 +73,7 @@ export function ColumnsWell({
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set());
   const [dragged, setDragged] = useState<number | null>(null);
 
+  // A row limit's rank follows its column when the columns change, where every change of the visual passes (VisualSettings, topRows.ts).
   const change = (next: TableColumn[]) => {
     onChange(asColumnTable(visual, next, catalogue));
   };
@@ -174,6 +183,7 @@ export function ColumnsWell({
           return (
             <li
               key={columnId(column)}
+              data-menu-anchor=""
               className={`designer-data__value designer-columns-well__column${
                 dragged === index ? ' is-dragging' : ''
               }`}
@@ -203,46 +213,69 @@ export function ColumnsWell({
                 {name}
               </span>
               {column.aggregation !== null && (
-                <select
-                  className="field__input designer-data__aggregation"
-                  aria-label={t('dashboards.designer.columnAggregationLabel', { column: name })}
-                  value={column.aggregation}
-                  disabled={allowed.length <= 1}
-                  onChange={(event) => {
-                    const aggregation = event.target.value as TableAggregation;
+                <span className="designer-data__value-calculation">
+                  {t(`dashboards.designer.aggregation.${column.aggregation}`)}
+                </span>
+              )}
+              {column.aggregation !== null && (
+                <CalculationMenu
+                  label={t('dashboards.designer.columnAggregationLabel', { column: name })}
+                  chosen={column.aggregation}
+                  options={allowed.flatMap((aggregation) =>
+                    aggregation === null
+                      ? []
+                      : [
+                          {
+                            value: aggregation,
+                            label: t(`dashboards.designer.aggregation.${aggregation}`),
+                          },
+                        ],
+                  )}
+                  onChoose={(aggregation) => {
                     change(
                       columns.map((other, at) =>
                         at === index ? { ...other, aggregation } : other,
                       ),
                     );
                   }}
-                >
-                  {allowed.map((aggregation) =>
-                    aggregation === null ? null : (
-                      <option key={aggregation} value={aggregation}>
-                        {t(`dashboards.designer.aggregation.${aggregation}`)}
-                      </option>
-                    ),
-                  )}
-                </select>
+                />
+              )}
+              {isProjectsCount(column) && (
+                <>
+                  <span className="designer-data__value-calculation">
+                    {t('dashboards.designer.aggregation.COUNT')}
+                  </span>
+                  <CalculationMenu
+                    label={t('dashboards.designer.columnAggregationLabel', { column: name })}
+                    chosen="COUNT"
+                    options={(['COUNT', 'NONE'] as const)
+                      .filter(
+                        (aggregation) =>
+                          aggregation === 'COUNT' ||
+                          !columns.some((other) => sameColumn(other, PROJECT_ROWS)),
+                      )
+                      .map((aggregation) => ({
+                        value: aggregation,
+                        label: t(`dashboards.designer.aggregation.${aggregation}`),
+                      }))}
+                    onChoose={(aggregation) => {
+                      if (aggregation === 'NONE') {
+                        change(columns.map((other, at) => (at === index ? PROJECT_ROWS : other)));
+                      }
+                    }}
+                  />
+                </>
+              )}
+              {takesFormat(column, catalogue) && (
+                <FigureFormatField
+                  name={columnHeading(column, language)}
+                  choice={formatOf(visual, column)}
+                  onChange={(choice) => {
+                    onChange(withFormat(asColumnTable(visual, columns, catalogue), column, choice));
+                  }}
+                />
               )}
               <span className="designer-columns-well__actions">
-                <MoveButton
-                  label={t('dashboards.designer.moveColumnUp', { column: name })}
-                  up
-                  disabled={index === 0}
-                  onClick={() => {
-                    move(index, index - 1);
-                  }}
-                />
-                <MoveButton
-                  label={t('dashboards.designer.moveColumnDown', { column: name })}
-                  up={false}
-                  disabled={index === columns.length - 1}
-                  onClick={() => {
-                    move(index, index + 1);
-                  }}
-                />
                 <RemoveButton
                   label={t('dashboards.designer.removeColumn', { column: name })}
                   disabled={columns.length === 1}
@@ -352,33 +385,16 @@ export function ColumnsWell({
         />
         {t('dashboards.designer.showTotals')}
       </label>
+      <TopRowsField
+        id={`${id}-top-rows`}
+        kind="ROWS"
+        figures={rankFigures({ ...visual, columns })}
+        ownOrder
+        rows={topRowsOf(visual)}
+        onChange={(rows) => {
+          onChange(withTopRows(asColumnTable(visual, columns, catalogue), rows));
+        }}
+      />
     </fieldset>
-  );
-}
-
-function MoveButton({
-  label,
-  up,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  up: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}): ReactElement {
-  return (
-    <button
-      type="button"
-      className="designer-data__remove designer-columns-well__move"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <path d={up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
-      </svg>
-    </button>
   );
 }

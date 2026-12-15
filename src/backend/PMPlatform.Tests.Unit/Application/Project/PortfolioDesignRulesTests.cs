@@ -389,7 +389,7 @@ public sealed class PortfolioDesignRulesTests
         Assert.Equal(Catalogue.OrderBy(f => f.Grain).Select(f => f.Key), Catalogue.Select(f => f.Key));
         PortfolioFieldDescriptor spend = Assert.Single(Catalogue, f => f.Key == Spend);
         Assert.Equal((PortfolioFieldType.Sar, true, "WF-14"), (spend.Type, spend.IsSensitive, spend.SourceDomain));
-        Assert.Equal([PortfolioFieldAggregation.Count], Assert.Single(Catalogue, f => f.Key == Health).Aggregations);
+        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct], Assert.Single(Catalogue, f => f.Key == Health).Aggregations);
         Assert.DoesNotContain(PortfolioFieldAggregation.Sum, Assert.Single(Catalogue, f => f.Key == ActualPercent).Aggregations);
     }
 
@@ -474,6 +474,8 @@ public sealed class PortfolioDesignRulesTests
     [InlineData(PortfolioFieldAggregation.Average, "116.83")]
     [InlineData(PortfolioFieldAggregation.Min, "0.25")]
     [InlineData(PortfolioFieldAggregation.Max, "250.00")]
+    [InlineData(PortfolioFieldAggregation.CountDistinct, "3")]
+    [InlineData(PortfolioFieldAggregation.Median, "100.25")]
     public void AnAggregationCountsTheRevealedCellsOnly(PortfolioFieldAggregation aggregation, string expected) =>
         Assert.Equal(decimal.Parse(expected, System.Globalization.CultureInfo.InvariantCulture),
             PortfolioDesignService.Aggregate(aggregation, PortfolioFieldType.Sar, ["100.25", null, "250.00", "0.25", null]));
@@ -483,10 +485,23 @@ public sealed class PortfolioDesignRulesTests
     [InlineData(PortfolioFieldAggregation.Average)]
     [InlineData(PortfolioFieldAggregation.Min)]
     [InlineData(PortfolioFieldAggregation.Max)]
+    [InlineData(PortfolioFieldAggregation.Median)]
     public void NothingRevealedIsNotAvailable(PortfolioFieldAggregation aggregation)
     {
         Assert.Null(PortfolioDesignService.Aggregate(aggregation, PortfolioFieldType.Sar, [null, null]));
         Assert.Equal(0m, PortfolioDesignService.Aggregate(PortfolioFieldAggregation.Count, PortfolioFieldType.Sar, [null, null]));
+    }
+
+    [Fact]
+    public void AnEvenCountsMedianIsTheMeanOfTheTwoMiddleNumbers() =>
+        Assert.Equal(15m, PortfolioDesignService.Aggregate(PortfolioFieldAggregation.Median, PortfolioFieldType.Count, ["40", "10", "20", "5", null]));
+
+    [Fact]
+    public void DistinctValuesAreCountedOnceEach()
+    {
+        Assert.Equal(2m, PortfolioDesignService.Aggregate(PortfolioFieldAggregation.CountDistinct, PortfolioFieldType.Code, ["RED", "GREEN", "RED", null]));
+        Assert.Equal(2m, PortfolioDesignService.Aggregate(PortfolioFieldAggregation.CountDistinct, PortfolioFieldType.Boolean, ["true", "TRUE", "false"]));
+        Assert.Equal(0m, PortfolioDesignService.Aggregate(PortfolioFieldAggregation.CountDistinct, PortfolioFieldType.Code, [null]));
     }
 
     [Fact]
@@ -545,8 +560,8 @@ public sealed class PortfolioDesignRulesTests
             [PortfolioFieldType.Sar, .. Enumerable.Repeat(PortfolioFieldType.Percent, 5), .. Enumerable.Repeat(PortfolioFieldType.Code, 3), PortfolioFieldType.Boolean,
                 PortfolioFieldType.Boolean, PortfolioFieldType.Date, PortfolioFieldType.Date, PortfolioFieldType.Date, PortfolioFieldType.DateTime, PortfolioFieldType.DateTime],
             profile.Select(f => f.Type));
-        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountTrue, PortfolioFieldAggregation.ShareTrue], ByKey[Strategic].Aggregations);
-        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.Min, PortfolioFieldAggregation.Max], ByKey[ActivatedAt].Aggregations);
+        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct, PortfolioFieldAggregation.CountTrue, PortfolioFieldAggregation.ShareTrue], ByKey[Strategic].Aggregations);
+        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct, PortfolioFieldAggregation.Min, PortfolioFieldAggregation.Max], ByKey[ActivatedAt].Aggregations);
     }
 
     [Fact]
@@ -627,14 +642,33 @@ public sealed class PortfolioDesignRulesTests
 
     /// <summary>Rule 5 widened: a yes/no filters by TRUE or FALSE, a date by year.</summary>
     [Fact]
-    public void YesNoAndDateFieldsFilterByYesNoAndYear()
+    public void YesNoAndDateFieldsFilterByYesNoAndYearMonthOrPeriod()
     {
         Assert.Null(Issue(Drawing(filters: [new(Strategic, ["TRUE"]), new(PlannedEnd, ["2026", "2027"]), new(ActivatedAt, ["2025"])])));
+        Assert.Null(Issue(Drawing(filters: [new(PlannedEnd, ["2026-03", "THIS_MONTH", "LAST_THREE_MONTHS", "THIS_YEAR"])])));
         Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(Strategic, ["true"])]))?.Code);
         Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(Strategic, ["YES"])]))?.Code);
         Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(PlannedEnd, ["26"])]))?.Code);
-        Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(PlannedEnd, ["2026-03"])]))?.Code);
+        Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(PlannedEnd, ["2026-13"])]))?.Code);
+        Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(PlannedEnd, ["LAST_YEAR"])]))?.Code);
+        Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(Strategic, ["THIS_MONTH"])]))?.Code);
         Assert.Equal(FieldIssue.NotAllowed, Issue(Drawing(filters: [new(Budget, ["1"])]))?.Code);
+    }
+
+    /// <summary>A date filter's periods are counted back from today: this month, it and the two before it, this year; years and months stay as they are.</summary>
+    [Fact]
+    public void ADateFiltersPeriodsAreResolvedOnTodaysDate()
+    {
+        PortfolioVisualInput visual = Drawing(filters: [new(PlannedEnd, ["LAST_THREE_MONTHS", "2024"]), new(ActivatedAt, ["THIS_MONTH"]), new(Strategic, ["TRUE"])]);
+
+        PortfolioVisualInput resolved = PortfolioDesignService.WithPeriods(visual, new DateOnly(2027, 2, 14));
+
+        Assert.Equal(["2026-12", "2027-01", "2027-02", "2024"], resolved.Filters![0].Values);
+        Assert.Equal(["2027-02"], resolved.Filters[1].Values);
+        Assert.Equal(["TRUE"], resolved.Filters[2].Values);
+        Assert.Equal(["2027"], PortfolioDesignService.WithPeriods(Drawing(filters: [new(PlannedEnd, ["THIS_YEAR"])]), new DateOnly(2027, 2, 14)).Filters![0].Values);
+        PortfolioVisualInput noPeriod = Drawing(filters: [new(PlannedEnd, ["2026"])]);
+        Assert.Same(noPeriod, PortfolioDesignService.WithPeriods(noPeriod, new DateOnly(2027, 2, 14)));
     }
 
     /// <summary>A line draws one to three field values, never fixed measures, and is grouped by a field only.</summary>
@@ -987,13 +1021,15 @@ public sealed class PortfolioDesignRulesTests
     private static PortfolioVisualInput Full(short row, int children) =>
         Container(row: row, width: 12, height: 24, children: [.. Enumerable.Range(0, children).Select(i => SmallCard((short)(i % 12), (short)(i / 12), 1, 1))]);
 
-    /// <summary>Rule 5: at most 60 visuals, children counted, and at most 20 children in a container.</summary>
+    /// <summary>Rule 5: at most 120 visuals (60 before 9 Dec 2026), children counted, and at most 20 children in a container.</summary>
     [Fact]
-    public void AtMostSixtyVisualsChildrenCountedAndTwentyPerContainer()
+    public void AtMost120VisualsChildrenCountedAndTwentyPerContainer()
     {
-        PortfolioVisualInput[] cards = [.. Enumerable.Range(0, 18).Select(i => SmallCard((short)(i % 12), (short)(48 + (i / 12)), 1, 1))];
-        Assert.Null(Issue([Full(0, 20), Full(24, 20), .. cards]));
-        Assert.Equal(new FieldIssue("visuals", FieldIssue.OutsideRange), Issue([Full(0, 20), Full(24, 20), .. cards, SmallCard(0, 60, 1, 1)]));
+        // Five full containers are 105 visuals, and 15 cards make 120.
+        PortfolioVisualInput[] containers = [.. Enumerable.Range(0, 5).Select(i => Full((short)(i * 24), 20))];
+        PortfolioVisualInput[] cards = [.. Enumerable.Range(0, 15).Select(i => SmallCard((short)(i % 12), (short)(120 + (i / 12)), 1, 1))];
+        Assert.Null(Issue([.. containers, .. cards]));
+        Assert.Equal(new FieldIssue("visuals", FieldIssue.OutsideRange), Issue([.. containers, .. cards, SmallCard(0, 122, 1, 1)]));
         Assert.Equal(new FieldIssue("visuals[0].children", FieldIssue.OutsideRange), Issue(Full(0, 21)));
     }
 
@@ -1268,7 +1304,8 @@ public sealed class PortfolioDesignRulesTests
 
         Assert.Equal(new PortfolioTableCell(null, null, null), table.Totals![0]);
         Assert.Equal([3m, 130m, all.AveragePlannedPercent, 100m], table.Totals.Skip(1).Select(c => c.Value));
-        Assert.Equal([33.3m, 66.7m], table.Rows.Select(r => r.Cells[4].Value));
+        // The share to two places, as an average and a yes share are (13 Dec 2026): a figure written with two decimal places shows what was calculated.
+        Assert.Equal([33.33m, 66.67m], table.Rows.Select(r => r.Cells[4].Value));
         Assert.Null(Table(ColumnTable(Dim("SECTOR"), Msr("PROJECTS")) with { ShowTotals = false }, rows).Totals);
     }
 
@@ -1568,6 +1605,22 @@ public sealed class PortfolioDesignRulesTests
         Assert.Equal(
             [PermissionCatalogue.PortfolioSummaryView, followUp],
             PortfolioDesignService.PermissionsOf(ColumnTable(Msr("FOLLOW_UP_LATE"), Fld(Budget, PortfolioTableAggregation.Sum))));
+    }
+
+    /// <summary>
+    /// A visual of records is read under its source's permission alone (12 Dec 2026), not the portfolio summary's: a project manager who may see their
+    /// projects' update requests but not the summary figures sees the update completion gauge.
+    /// </summary>
+    [Theory]
+    [InlineData(PortfolioRecordSource.Risks, PermissionCatalogue.RiskView)]
+    [InlineData(PortfolioRecordSource.UpdateRequests, PermissionCatalogue.ExternalRequestView)]
+    [InlineData(PortfolioRecordSource.FollowUp, PermissionCatalogue.PortfolioFollowUpView)]
+    public void AVisualOfRecordsIsReadUnderItsSourcesPermission(PortfolioRecordSource source, string permission)
+    {
+        Assert.Equal([permission], PortfolioDesignService.PermissionsOf(Visual(PortfolioVisualType.Gauge, PortfolioGroupBy.None, measures: []) with { Source = source }));
+        Assert.Equal([permission], PortfolioDesignService.PermissionsOf(ColumnTable(Dim("SECTOR")) with { Source = source }));
+        Assert.Equal([PermissionCatalogue.PortfolioSummaryView], PortfolioDesignService.PermissionsOf(
+            Visual(PortfolioVisualType.Gauge, PortfolioGroupBy.None, measures: [PortfolioMeasure.Projects]) with { Source = PortfolioRecordSource.Projects }));
     }
 
     private const string ArabicWords = "عنوان القسم\nملاحظة على سطر ثانٍ";
@@ -2056,6 +2109,61 @@ public sealed class PortfolioDesignRulesTests
         Assert.Null(PortfolioDesignService.ResultOf(table, _ => [], types).ShowLegend);
     }
 
+    /// <summary>A card's or gauge's coverage note (11 Dec 2026): off is stored and echoed as false; on (the default) stores nothing; no other visual keeps it.</summary>
+    [Fact]
+    public void ACoverageNoteSwitchIsKeptOnlyOffOnACardOrGauge()
+    {
+        IReadOnlyDictionary<string, PortfolioFieldType> types = new Dictionary<string, PortfolioFieldType>(StringComparer.Ordinal);
+        PortfolioVisualInput card = Visual(PortfolioVisualType.Card, PortfolioGroupBy.None) with { ShowCoverage = false };
+
+        Assert.False(JsonNode.Parse(PortfolioDesignService.DataFieldsOf(card)!)!["showCoverage"]!.GetValue<bool>());
+        Assert.False(PortfolioDesignService.ResultOf(card, _ => [], types).ShowCoverage);
+        Assert.False(PortfolioDesignService.ResultOf(Visual(PortfolioVisualType.Gauge, PortfolioGroupBy.None) with { ShowCoverage = false }, _ => [], types).ShowCoverage);
+
+        Assert.Null(PortfolioDesignService.DataFieldsOf(card with { ShowCoverage = true }));
+        Assert.Null(PortfolioDesignService.ResultOf(card with { ShowCoverage = true }, _ => [], types).ShowCoverage);
+        Assert.Null(PortfolioDesignService.ResultOf(Visual(PortfolioVisualType.Column) with { ShowCoverage = false }, _ => [], types).ShowCoverage);
+        Assert.Null(PortfolioDesignService.DataFieldsOf(Visual(PortfolioVisualType.Column) with { ShowCoverage = false }));
+    }
+
+    /// <summary>
+    /// A legend's position (9 Dec 2026): stored and echoed on a visual that draws a legend (a donut whose legend is on, a widget section, a column, bar or
+    /// line chart); dropped on a donut whose legend is off and on any other visual; Auto (null) stores nothing.
+    /// </summary>
+    [Fact]
+    public void ALegendPositionIsKeptOnlyWhereALegendIsDrawn()
+    {
+        IReadOnlyDictionary<string, PortfolioFieldType> types = new Dictionary<string, PortfolioFieldType>(StringComparer.Ordinal);
+        PortfolioVisualInput donut = Visual(PortfolioVisualType.Donut) with { LegendPosition = PortfolioLegendPosition.Bottom };
+
+        Assert.Equal("BOTTOM", JsonNode.Parse(PortfolioDesignService.DataFieldsOf(donut)!)!["legendPosition"]!.GetValue<string>());
+        Assert.Equal(PortfolioLegendPosition.Bottom, PortfolioDesignService.ResultOf(donut, _ => [], types).LegendPosition);
+        Assert.Equal(
+            PortfolioLegendPosition.Left,
+            PortfolioDesignService.ResultOf(Visual(PortfolioVisualType.Column) with { LegendPosition = PortfolioLegendPosition.Left }, _ => [], types).LegendPosition);
+        Assert.Equal(
+            PortfolioLegendPosition.Top,
+            PortfolioDesignService.ResultOf(Visual() with { LegendPosition = PortfolioLegendPosition.Top }, _ => [], types).LegendPosition);
+
+        Assert.Null(PortfolioDesignService.DataFieldsOf(Visual(PortfolioVisualType.Donut)));
+        PortfolioVisualInput hidden = donut with { ShowLegend = false };
+        Assert.Null(JsonNode.Parse(PortfolioDesignService.DataFieldsOf(hidden)!)!["legendPosition"]);
+        Assert.Null(PortfolioDesignService.ResultOf(hidden, _ => [], types).LegendPosition);
+
+        PortfolioVisualInput card = Visual(PortfolioVisualType.Card, PortfolioGroupBy.None) with { LegendPosition = PortfolioLegendPosition.Right };
+        Assert.Null(PortfolioDesignService.ResultOf(card, _ => [], types).LegendPosition);
+
+        PortfolioVisualInput widget = Visual(PortfolioVisualType.Section, PortfolioGroupBy.None) with
+        {
+            Measures = [],
+            Section = PortfolioSection.DashboardWidget,
+            WidgetCode = "PROJECTS_BY_LIFECYCLE",
+            LegendPosition = PortfolioLegendPosition.Right,
+        };
+        Assert.Equal(PortfolioLegendPosition.Right, PortfolioDesignService.ResultOf(widget, _ => [], types).LegendPosition);
+        Assert.Null(PortfolioDesignService.ResultOf(widget with { Section = PortfolioSection.PortfolioTable, WidgetCode = null }, _ => [], types).LegendPosition);
+    }
+
     /// <summary>What <c>data_fields</c> holds for a map: its options (the defaults when sent none) beside its values and filters; read back as saved.</summary>
     [Fact]
     public void AMapsOptionsAreStoredInItsDataFieldsAndReadBack()
@@ -2196,5 +2304,192 @@ public sealed class PortfolioDesignRulesTests
 
         Assert.Equal(Figures(bar), Figures(map));
         Assert.Equal([2m, 1m, 1m, 0m], map.Select(g => g.Values.Single()));
+    }
+
+    // The 8 Dec 2026 field wells: a line's value on its secondary y-axis, and a line's Legend by a project field.
+
+    private static PortfolioFieldValue OnSecondary(string field, PortfolioFieldAggregation aggregation) => new(field, aggregation, Secondary: true);
+
+    [Fact]
+    public void ALineDrawsAValueOnItsSecondaryAxisBesideOneOnItsPrimary() =>
+        Assert.Null(Issue(Line(values: [Value(HistoryActual, PortfolioFieldAggregation.Average), OnSecondary("PROGRESS.PUBLISHED_PROGRESS_HISTORY.PLANNED_PERCENT", PortfolioFieldAggregation.Average)])));
+
+    [Fact]
+    public void TheSecondaryAxisIsALinesAlongsideItsPrimaryAndNeverWithALegend()
+    {
+        PortfolioFieldValue secondary = OnSecondary("PROGRESS.PUBLISHED_PROGRESS_HISTORY.PLANNED_PERCENT", PortfolioFieldAggregation.Average);
+        Assert.Equal(new FieldIssue("visuals[0].values", FieldIssue.NotAllowed), Issue(Line(values: [secondary])));
+        Assert.Equal(
+            new FieldIssue("visuals[0].values", FieldIssue.NotAllowed),
+            Issue(ByField(PortfolioVisualType.Column, Health, null, null, Value(Spend, PortfolioFieldAggregation.Sum), OnSecondary(ActualPercent, PortfolioFieldAggregation.Average))));
+        // A Legend takes one value, so a second one on the secondary axis is refused with it.
+        Assert.NotNull(Issue(Line(values: [Value(HistoryActual, PortfolioFieldAggregation.Average), secondary]) with { ColumnField = Funding }));
+    }
+
+    [Fact]
+    public void ALineOverTheHistoryTakesALegendByAProjectField() =>
+        Assert.Null(Issue(Line() with { ColumnField = Funding }));
+
+    [Fact]
+    public void AValueOnTheSecondaryAxisIsStoredOnlyWhenItIsAndReadBack()
+    {
+        string? stored = PortfolioDesignService.DataFieldsOf(Line(values: [Value(HistoryActual, PortfolioFieldAggregation.Average), OnSecondary("PROGRESS.PUBLISHED_PROGRESS_HISTORY.PLANNED_PERCENT", PortfolioFieldAggregation.Average)]));
+        Assert.Contains("\"secondary\":true", stored, StringComparison.Ordinal);
+        Assert.DoesNotContain("secondary", PortfolioDesignService.DataFieldsOf(Line()), StringComparison.Ordinal);
+    }
+
+    // The 13 Dec 2026 top rows: a chart of fixed measures and a map take the column table's row limit, ranked by a measure.
+
+    /// <summary>A map with a row limit keeps the places of the highest figures, or of the lowest, from that end; the projects with no place are one place.</summary>
+    [Fact]
+    public void AMapKeepsThePlacesOfTheHighestOrLowestFigures()
+    {
+        PortfolioVisualInput map = MapOf(measures: PortfolioMeasure.ValueSar) with { RowLimit = 2, RankColumn = 0 };
+
+        Assert.Null(Issue(map));
+        Assert.Equal([(Riyadh.ToString(), 150m), (Jeddah.ToString(), 100m)], Groups(map, Places, []).Select(g => (g.Key, g.Values.Single())));
+        Assert.Equal(
+            [(null, 10m), (Dammam.ToString(), 20m)],
+            Groups(map with { RankOrder = PortfolioRankOrder.Lowest }, Places, []).Select(g => (g.Key, g.Values.Single())));
+    }
+
+    /// <summary>
+    /// A chart of fixed measures ranks by the measure its rank names, from 0. Its row limit is stored though it names no data field, and read back; a card
+    /// takes none.
+    /// </summary>
+    [Fact]
+    public void AChartOfMeasuresTakesARowLimitRankedByAMeasure()
+    {
+        PortfolioVisualInput columns = Visual(PortfolioVisualType.Column, PortfolioGroupBy.City, measures: [PortfolioMeasure.Projects, PortfolioMeasure.ValueSar]);
+        PortfolioVisualInput ranked = columns with { RowLimit = 1, RankColumn = 1, RankOrder = PortfolioRankOrder.Lowest };
+
+        Assert.Null(Issue(ranked));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.OutsideRange), Issue(ranked with { RankColumn = 2 }));
+        Assert.Equal(new FieldIssue("visuals[0].rowLimit", FieldIssue.NotAllowed), Issue(Visual(PortfolioVisualType.Card, PortfolioGroupBy.None) with { RowLimit = 1 }));
+        Assert.Equal([(null, 1m, 10m)], Groups(ranked, Places, []).Select(g => (g.Key, g.Values[0], g.Values[1])));
+        Assert.Equal([(Riyadh.ToString(), 3m, 150m)], Groups(ranked with { RankOrder = null }, Places, []).Select(g => (g.Key, g.Values[0], g.Values[1])));
+
+        Assert.Null(PortfolioDesignService.DataFieldsOf(columns));
+        PortfolioVisual saved = Saved(1, PortfolioVisualType.Column, "Projects by city");
+        saved.DataFields = PortfolioDesignService.DataFieldsOf(ranked);
+        PortfolioVisualInput read = Assert.Single(PortfolioDesignService.Nested([saved]));
+        Assert.Equal((1, 1, PortfolioRankOrder.Lowest), (read.RowLimit, read.RankColumn, read.RankOrder));
+    }
+
+    /// <summary>
+    /// A scale's groups stay in the scale's order under a row limit, which then only chooses them: the two statuses of the most projects, or of the
+    /// fewest, as the lifecycle runs.
+    /// </summary>
+    [Fact]
+    public void AScaleKeepsItsOrderUnderARowLimit()
+    {
+        IReadOnlyList<PortfolioProjectRow> rows =
+        [
+            Row(ProjectLifecycleState.ApprovedPlanned), Row(ProjectLifecycleState.ApprovedPlanned), Row(), Row(ProjectLifecycleState.Suspended),
+            Row(ProjectLifecycleState.Suspended), Row(ProjectLifecycleState.Suspended),
+        ];
+        PortfolioVisualInput bar = Visual(groupBy: PortfolioGroupBy.Status) with { RowLimit = 2, RankColumn = 0 };
+
+        Assert.Equal([("APPROVED_PLANNED", 2m), ("SUSPENDED", 3m)], Groups(bar, rows, []).Select(g => (g.Key, g.Values.Single())));
+        Assert.Equal(
+            [("APPROVED_PLANNED", 2m), ("ACTIVE", 1m)],
+            Groups(bar with { RankOrder = PortfolioRankOrder.Lowest }, rows, []).Select(g => (g.Key, g.Values.Single())));
+    }
+
+    private static PortfolioFigureFormat Format(
+        PortfolioTableColumn figure, PortfolioFigureFormatStyle? style = null, int? decimals = null, PortfolioDisplayUnits? units = null) =>
+        new(figure, style, decimals, units);
+
+    /// <summary>
+    /// The 13 Dec 2026 figure format (dashboard-designer-figure-format.md): a format names one of the visual's figures as a table column does — a measure,
+    /// a field value with its calculation, a table's column — with a style, 0 to 2 decimal places and units; a whole number takes no decimal places, and only
+    /// a whole number, a decimal number or an amount takes units; no two formats name the same figure.
+    /// </summary>
+    [Fact]
+    public void AFigureFormatNamesAFigureWithItsStyleDecimalPlacesAndUnits()
+    {
+        PortfolioTableColumn projects = Msr("PROJECTS"), spend = Fld(Spend, PortfolioTableAggregation.Sum);
+        PortfolioVisualInput card = Visual(PortfolioVisualType.Card, PortfolioGroupBy.None, measures: [PortfolioMeasure.Projects, PortfolioMeasure.ValueSar]);
+
+        Assert.Null(Issue(card with { Formats = [Format(projects, PortfolioFigureFormatStyle.WholeNumber, units: PortfolioDisplayUnits.Thousands)] }));
+        Assert.Null(Issue(card with { Formats = [Format(Msr("VALUE_SAR"), PortfolioFigureFormatStyle.Currency, 2, PortfolioDisplayUnits.Millions), Format(projects, decimals: 0)] }));
+        Assert.Null(Issue(Drawing() with { Formats = [Format(spend, PortfolioFigureFormatStyle.DecimalNumber, 1, PortfolioDisplayUnits.None)] }));
+        Assert.Null(Issue(Drawing() with { Formats = [Format(spend, PortfolioFigureFormatStyle.Percent, 0)] }));
+        Assert.Null(Issue(ColumnTable(Dim("SECTOR"), Msr("AVERAGE_PLANNED")) with { Formats = [Format(Msr("AVERAGE_PLANNED"), decimals: 2)] }));
+
+        Assert.Equal(new FieldIssue("visuals[0].formats[0].decimals", FieldIssue.OutsideRange), Issue(card with { Formats = [Format(projects, decimals: 3)] }));
+        Assert.Equal(new FieldIssue("visuals[0].formats[0].decimals", FieldIssue.OutsideRange), Issue(card with { Formats = [Format(projects, decimals: -1)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats[0].decimals", FieldIssue.NotAllowed),
+            Issue(card with { Formats = [Format(projects, PortfolioFigureFormatStyle.WholeNumber, 0)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats[0].units", FieldIssue.NotAllowed),
+            Issue(card with { Formats = [Format(projects, PortfolioFigureFormatStyle.Percent, units: PortfolioDisplayUnits.Millions)] }));
+        Assert.Equal(new FieldIssue("visuals[0].formats[0].units", FieldIssue.NotAllowed), Issue(card with { Formats = [Format(projects, units: PortfolioDisplayUnits.None)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats[0].units", FieldIssue.NotAllowed),
+            Issue(card with { Formats = [Format(projects, PortfolioFigureFormatStyle.Currency, units: (PortfolioDisplayUnits)9)] }));
+        Assert.Equal(new FieldIssue("visuals[0].formats[0].style", FieldIssue.NotAllowed), Issue(card with { Formats = [Format(projects, (PortfolioFigureFormatStyle)9)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats[0].figure", FieldIssue.NotAllowed),
+            Issue(card with { Formats = [Format(new PortfolioTableColumn((PortfolioTableColumnKind)9, "PROJECTS", null), decimals: 1)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats[1]", FieldIssue.Duplicate),
+            Issue(card with { Formats = [Format(projects, decimals: 1), Format(projects, PortfolioFigureFormatStyle.Percent)] }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].formats", FieldIssue.OutsideRange),
+            Issue(card with { Formats = [.. Enumerable.Range(0, PortfolioDesignService.MaxTableColumns + 1).Select(i => Format(Msr($"FIGURE_{i}"), decimals: 1))] }));
+    }
+
+    /// <summary>
+    /// A visual keeps the formats of the figures it draws, in the order sent: one for a figure it does not draw, or that sets nothing, is dropped and never an
+    /// error, so a figure taken off a visual leaves nothing to put right. A measure and a table's measure column are the same figure, as a field value and a
+    /// table's field column of the same calculation are. A section, a container and a text box draw no figure of their own and keep none.
+    /// </summary>
+    [Fact]
+    public void AVisualKeepsTheFormatsOfTheFiguresItDraws()
+    {
+        PortfolioFigureFormat value = Format(Msr("VALUE_SAR"), PortfolioFigureFormatStyle.Currency, 2, PortfolioDisplayUnits.Millions);
+        PortfolioFigureFormat spend = Format(Fld(Spend, PortfolioTableAggregation.Sum), PortfolioFigureFormatStyle.DecimalNumber, 1);
+        PortfolioVisualInput card = Visual(PortfolioVisualType.Card, PortfolioGroupBy.None, measures: [PortfolioMeasure.Projects, PortfolioMeasure.ValueSar]) with
+        {
+            Formats = [Format(Msr("AVERAGE_PLANNED"), decimals: 2), value, Format(Msr("PROJECTS")), spend],
+        };
+
+        Assert.Null(Issue(card));
+        Assert.Equal([value], PortfolioDesignService.FormatsOf(card));
+        Assert.Equal([spend], PortfolioDesignService.FormatsOf(Drawing() with { Formats = [value, spend] }));
+        Assert.Null(PortfolioDesignService.FormatsOf(Drawing(values: Value(Spend, PortfolioFieldAggregation.Average)) with { Formats = [spend] }));
+        Assert.Equal([value, spend], PortfolioDesignService.FormatsOf(ColumnTable(Dim("SECTOR"), Fld(Spend, PortfolioTableAggregation.Sum), Msr("VALUE_SAR")) with { Formats = [value, spend] }));
+        Assert.Null(PortfolioDesignService.FormatsOf(Visual(PortfolioVisualType.Container, PortfolioGroupBy.None) with { Formats = [Format(Msr("PROJECTS"), decimals: 1)] }));
+        Assert.Null(PortfolioDesignService.FormatsOf(card with { Section = PortfolioSection.SectorTable }));
+    }
+
+    /// <summary>The formats a visual keeps are stored with it, read back and echoed; a visual of fixed measures with none stores nothing, as before.</summary>
+    [Fact]
+    public void AVisualsFormatsAreStoredAndEchoed()
+    {
+        PortfolioFigureFormat value = Format(Msr("VALUE_SAR"), PortfolioFigureFormatStyle.Currency, 2, PortfolioDisplayUnits.Millions);
+        PortfolioVisualInput plain = Visual(PortfolioVisualType.Card, PortfolioGroupBy.None, measures: [PortfolioMeasure.ValueSar]);
+        PortfolioVisualInput card = plain with { Formats = [value, Format(Msr("PROJECTS"), decimals: 1)] };
+        Dictionary<string, PortfolioFieldType> types = Catalogue.ToDictionary(f => f.Key, f => f.Type, StringComparer.Ordinal);
+
+        Assert.Null(PortfolioDesignService.DataFieldsOf(plain));
+        string stored = PortfolioDesignService.DataFieldsOf(card)!;
+        Assert.Contains(
+            "\"formats\":[{\"figure\":{\"kind\":\"MEASURE\",\"key\":\"VALUE_SAR\",\"aggregation\":null},\"style\":\"CURRENCY\",\"decimals\":2,\"units\":\"MILLIONS\"}]",
+            stored, StringComparison.Ordinal);
+
+        PortfolioVisual saved = Saved(1, PortfolioVisualType.Card, "Value");
+        saved.Measures = ["VALUE_SAR"];
+        saved.DataFields = stored;
+        Assert.Equal([value], Assert.Single(PortfolioDesignService.Nested([saved])).Formats);
+
+        Assert.Equal([value], PortfolioDesignService.ResultOf(card, _ => [], types).Formats);
+        Assert.Null(PortfolioDesignService.ResultOf(plain, _ => [], types).Formats);
+        PortfolioFigureFormat share = Format(Msr("PROJECT_SHARE"), PortfolioFigureFormatStyle.Percent, 2);
+        PortfolioVisualInput table = ColumnTable(Dim("SECTOR"), Msr("PROJECT_SHARE")) with { Formats = [share] };
+        Assert.Equal([share], PortfolioDesignService.ResultOf(table, _ => [], types).Formats);
+        Assert.Contains("\"style\":\"PERCENT\"", PortfolioDesignService.DataFieldsOf(table)!, StringComparison.Ordinal);
     }
 }

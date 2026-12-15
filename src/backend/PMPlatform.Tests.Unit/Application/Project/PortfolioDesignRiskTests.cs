@@ -93,8 +93,8 @@ public sealed class PortfolioDesignRiskTests
     public void TheNumberOfRisksIsOnlyCountedAndTextAndItemsAreCounted()
     {
         Assert.Equal([PortfolioFieldAggregation.Count], RiskCatalogue[PortfolioRiskFields.Risk].Aggregations);
-        Assert.Equal([PortfolioFieldAggregation.Count], RiskCatalogue[PortfolioRiskFields.Title].Aggregations);
-        Assert.Equal([PortfolioFieldAggregation.Count], RiskCatalogue[PortfolioRiskFields.Owner].Aggregations);
+        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct], RiskCatalogue[PortfolioRiskFields.Title].Aggregations);
+        Assert.Equal([PortfolioFieldAggregation.Count, PortfolioFieldAggregation.CountDistinct], RiskCatalogue[PortfolioRiskFields.Owner].Aggregations);
         Assert.Equal(PortfolioFieldDescriptor.AggregationsOf(PortfolioFieldType.Count), RiskCatalogue[PortfolioRiskFields.Score].Aggregations);
     }
 
@@ -125,11 +125,18 @@ public sealed class PortfolioDesignRiskTests
         Assert.Null(Issue(Risks(PortfolioVisualType.Table, groupField: null)));
     }
 
-    [Theory]
-    [InlineData(PortfolioVisualType.Gauge)]
-    [InlineData(PortfolioVisualType.Map)]
-    public void AGaugeAndAMapDoNotCountRisks(PortfolioVisualType type) =>
-        Assert.Equal(new FieldIssue("visuals[0].source", FieldIssue.NotAllowed), Issue(Risks(type, groupField: null, groupBy: PortfolioGroupBy.City)));
+    /// <summary>A gauge counts records too (12 Dec 2026): the yes share of a yes/no field.</summary>
+    [Fact]
+    public void AGaugeTakesTheYesShareOfARiskField()
+    {
+        Assert.Null(Issue(Risks(PortfolioVisualType.Gauge, groupField: null, values: [new(PortfolioRiskFields.ReviewOverdue, PortfolioFieldAggregation.ShareTrue)])));
+        Assert.Equal(new FieldIssue("visuals[0].values", FieldIssue.NotAllowed), Issue(Risks(PortfolioVisualType.Gauge, groupField: null)));
+    }
+
+    [Fact]
+    public void AMapDoesNotCountRisks() =>
+        Assert.Equal(
+            new FieldIssue("visuals[0].source", FieldIssue.NotAllowed), Issue(Risks(PortfolioVisualType.Map, groupField: null, groupBy: PortfolioGroupBy.City)));
 
     [Fact]
     public void ASectionATextBoxAndAContainerDoNotCountRisks()
@@ -294,7 +301,7 @@ public sealed class PortfolioDesignRiskTests
         PortfolioVisualGroup card = Assert.Single(Groups(RiskCard(), [a, b, none], records));
 
         Assert.Equal(3m, card.Values[0]);
-        Assert.Equal((2, 3), (card.Projects, card.Measured));
+        Assert.Equal((2, 3, 3), (card.Projects, card.Measured, card.Records));
     }
 
     [Fact]
@@ -349,6 +356,7 @@ public sealed class PortfolioDesignRiskTests
         IReadOnlyList<PortfolioVisualGroup> groups = Groups(Risks(groupField: null, groupBy: PortfolioGroupBy.Sector), [a, b, c], records);
 
         Assert.Equal([(Health.ToString(), 3m, 2), (Education.ToString(), 1m, 1)], groups.Select(g => (g.Key, g.Values[0], g.Projects)));
+        Assert.Equal([3, 1], groups.Select(g => g.Records));
     }
 
     [Fact]
@@ -411,6 +419,75 @@ public sealed class PortfolioDesignRiskTests
         Assert.False(table.Truncated);
     }
 
+    /// <summary>A column table shows its first rows only when it has a row limit (12 Dec 2026); the totals still count every row, and it is not cut short.</summary>
+    [Fact]
+    public void AColumnTableShowsOnlyItsRowLimit()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(null, Risk(a, rating: "HIGH"), Risk(a, rating: "LOW"), Risk(a, rating: "MEDIUM"));
+        PortfolioVisualInput table = RiskTable(Field(PortfolioRiskFields.Rating), Field(PortfolioRiskFields.Risk, PortfolioTableAggregation.Count));
+
+        PortfolioTableResult limited = Table(table with { RowLimit = 2 }, [a], records);
+
+        Assert.Equal(["LOW", "MEDIUM"], limited.Rows.Select(r => r.Cells[0].Key));
+        Assert.Equal(3m, limited.Totals![1].Value);
+        Assert.False(limited.Truncated);
+        Assert.Null(Issue(table with { RowLimit = 500 }));
+        Assert.Equal(new FieldIssue("visuals[0].rowLimit", FieldIssue.OutsideRange), Issue(table with { RowLimit = 0 }));
+        Assert.Equal(new FieldIssue("visuals[0].rowLimit", FieldIssue.NotAllowed), Issue(RiskCard() with { RowLimit = 5 }));
+    }
+
+    /// <summary>
+    /// A ranked column table (12 Dec 2026, Power BI's Top N) keeps the rows of the highest figures in its rank column, or the lowest; rows of the same figure
+    /// keep their grouped order; the totals still count every row.
+    /// </summary>
+    [Fact]
+    public void ARankedColumnTableKeepsTheRowsOfTheHighestOrLowestFigures()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(
+            null, Risk(a, rating: "HIGH"), Risk(a, rating: "LOW"), Risk(a, rating: "LOW"), Risk(a, rating: "LOW"), Risk(a, rating: "MEDIUM"), Risk(a, rating: "MEDIUM"));
+        PortfolioVisualInput table = RiskTable(Field(PortfolioRiskFields.Rating), Field(PortfolioRiskFields.Risk, PortfolioTableAggregation.Count)) with { RowLimit = 2 };
+
+        PortfolioTableResult highest = Table(table with { RankColumn = 1 }, [a], records);
+        PortfolioTableResult lowest = Table(table with { RankColumn = 1, RankOrder = PortfolioRankOrder.Lowest }, [a], records);
+
+        Assert.Equal([("LOW", 3m), ("MEDIUM", 2m)], highest.Rows.Select(r => (r.Cells[0].Key, r.Cells[1].Value!.Value)));
+        Assert.Equal([("HIGH", 1m), ("MEDIUM", 2m)], lowest.Rows.Select(r => (r.Cells[0].Key, r.Cells[1].Value!.Value)));
+        Assert.Equal(6m, highest.Totals![1].Value);
+
+        // Saved with the table, the rank column and order only when it has them.
+        string stored = PortfolioDesignService.DataFieldsOf(table with { RankColumn = 1, RankOrder = PortfolioRankOrder.Lowest })!;
+        Assert.Contains("\"rankColumn\":1", stored, StringComparison.Ordinal);
+        Assert.Contains("\"rankOrder\":\"LOWEST\"", stored, StringComparison.Ordinal);
+        Assert.DoesNotContain("rank", PortfolioDesignService.DataFieldsOf(table)!, StringComparison.Ordinal);
+    }
+
+    /// <summary>A rank needs a row limit and a column the table calculates; an order needs a rank column (12 Dec 2026).</summary>
+    [Fact]
+    public void ARankNamesACalculatedColumnOfARowLimitedTable()
+    {
+        PortfolioVisualInput table = RiskTable(Field(PortfolioRiskFields.Rating), Field(PortfolioRiskFields.Risk, PortfolioTableAggregation.Count));
+
+        Assert.Null(Issue(table with { RowLimit = 5, RankColumn = 1, RankOrder = PortfolioRankOrder.Lowest }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.NotAllowed), Issue(table with { RankColumn = 1 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.NotAllowed), Issue(table with { RowLimit = 5, RankColumn = 0 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.OutsideRange), Issue(table with { RowLimit = 5, RankColumn = 2 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankOrder", FieldIssue.NotAllowed), Issue(table with { RowLimit = 5, RankOrder = PortfolioRankOrder.Highest }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.NotAllowed), Issue(RiskCard() with { RankColumn = 0 }));
+    }
+
+    /// <summary>A date filter keeps the records of its years and months (12 Dec 2026).</summary>
+    [Fact]
+    public void ADateFilterKeepsTheRecordsOfItsMonths()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(null, Risk(a, identified: "2026-03-01"), Risk(a, identified: "2026-03-31"), Risk(a, identified: "2026-04-01"));
+
+        Assert.Equal(2m, Groups(RiskCard() with { Filters = [new(PortfolioRiskFields.IdentifiedDate, ["2026-03"])] }, [a], records)[0].Values[0]);
+        Assert.Equal(3m, Groups(RiskCard() with { Filters = [new(PortfolioRiskFields.IdentifiedDate, ["2026"])] }, [a], records)[0].Values[0]);
+    }
+
     [Fact]
     public void ARiskTableGroupedByRatingCountsItsRisksAndTheirProjects()
     {
@@ -420,7 +497,8 @@ public sealed class PortfolioDesignRiskTests
                 Field(PortfolioRiskFields.Project, PortfolioTableAggregation.CountDistinct)),
             [a, b], Records(null, Risk(a, rating: "HIGH"), Risk(a, rating: "HIGH"), Risk(b, rating: "HIGH"), Risk(b, rating: "LOW")));
 
-        Assert.Equal([("HIGH", 3m, 2m, 2), ("LOW", 1m, 1m, 1)], table.Rows.Select(r => (r.Cells[0].Key, r.Cells[1].Value, r.Cells[2].Value, r.Projects)));
+        // A code runs in its field's order (12 Dec 2026): the matrix's, low first.
+        Assert.Equal([("LOW", 1m, 1m, 1), ("HIGH", 3m, 2m, 2)], table.Rows.Select(r => (r.Cells[0].Key, r.Cells[1].Value, r.Cells[2].Value, r.Projects)));
         Assert.All(table.Rows, r => Assert.Null(r.ProjectId));
     }
 
@@ -713,8 +791,46 @@ public sealed class PortfolioDesignRiskTests
     }
 
     [Fact]
-    public void OnlyAHeatmapNamesAColumnField() =>
-        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.NotAllowed), Issue(Risks() with { ColumnField = PortfolioRiskFields.Impact }));
+    public void OnlyAHeatmapOrAColumnBarOrLineChartNamesAColumnField()
+    {
+        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.NotAllowed), Issue(Risks(PortfolioVisualType.Donut) with { ColumnField = PortfolioRiskFields.Impact }));
+        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.NotAllowed), Issue(RiskCard() with { ColumnField = PortfolioRiskFields.Impact }));
+    }
+
+    // The 8 Dec 2026 field wells: a column, bar or line chart splits its one figure by a Legend field, a series per value.
+
+    private static PortfolioVisualInput WithLegend(PortfolioVisualType type = PortfolioVisualType.Bar, string legend = PortfolioRiskFields.Impact) =>
+        Risks(type, groupField: PortfolioRiskFields.Probability) with { ColumnField = legend };
+
+    [Fact]
+    public void AChartTakesALegendForItsOneFigure()
+    {
+        Assert.Null(Issue(WithLegend()));
+        Assert.Null(Issue(WithLegend(PortfolioVisualType.Column)));
+        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.NotAllowed), Issue(WithLegend(PortfolioVisualType.Column) with { Values = [Count(), Count(PortfolioRiskFields.Score)] }));
+        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.Duplicate), Issue(WithLegend(legend: PortfolioRiskFields.Probability)));
+        Assert.Equal(new FieldIssue("visuals[0].columnField", FieldIssue.NotAllowed), Issue(WithLegend(legend: PortfolioRiskFields.IdentifiedDate)));
+    }
+
+    [Fact]
+    public void ALegendSplitsEachGroupIntoTheSameSeriesInOrder()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(
+            null, Risk(a, probability: "3", impact: "3"), Risk(a, probability: "3", impact: "1"), Risk(a, probability: "1", impact: "3"));
+
+        IReadOnlyList<PortfolioVisualGroup> groups = Groups(WithLegend(PortfolioVisualType.Column), [a], records);
+
+        // Each probability level carries every impact level the risks have, in the field's own order, a count of 0 where none.
+        Assert.Equal([("1", "1"), ("1", "2"), ("1", "3")], groups.Where(g => g.Key == "1").Take(3).Select(g => (g.Key, g.ColumnKey)));
+        Assert.Equal(1m, groups.Single(g => (g.Key, g.ColumnKey) == ("3", "3")).Values[0]);
+        Assert.Equal(0m, groups.Single(g => (g.Key, g.ColumnKey) == ("1", "1")).Values[0]);
+        Assert.Equal(groups.Count(g => g.Key == "1"), groups.Count(g => g.Key == "3"));
+    }
+
+    [Fact]
+    public void AChartsLegendIsStoredAndReadBack() =>
+        Assert.Contains("\"columnField\":\"RISK.IMPACT\"", PortfolioDesignService.DataFieldsOf(WithLegend()), StringComparison.Ordinal);
 
     [Fact]
     public void AHeatmapHasACellForEveryPairOfLevelsInTheirOrderTheUnassessedLast()
@@ -779,4 +895,146 @@ public sealed class PortfolioDesignRiskTests
             Issue(Heatmap() with { Labels = new([new("5 or more", five.Label)], []) }));
     }
 
+    // The 13 Dec 2026 top rows: every visual drawn from groups takes the column table's row limit and rank.
+
+    private static PortfolioFieldValue Overdue() => new(PortfolioRiskFields.ReviewOverdue, PortfolioFieldAggregation.CountTrue);
+
+    /// <summary>
+    /// A chart with a row limit keeps the groups of the highest figures of the value its rank names, or of the lowest, and they run from that end, groups
+    /// of the same figure in their own order.
+    /// </summary>
+    [Fact]
+    public void AChartKeepsTheGroupsOfTheHighestOrLowestFiguresFromThatEnd()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(
+            null, Risk(a, rating: "LOW"), Risk(a, rating: "LOW"), Risk(a, rating: "LOW"), Risk(a, rating: "MEDIUM", overdue: true),
+            Risk(a, rating: "MEDIUM", overdue: true), Risk(a, rating: "HIGH", overdue: true));
+        PortfolioVisualInput chart = Risks(PortfolioVisualType.Column, values: [Count(), Overdue()]) with { RowLimit = 2 };
+
+        IEnumerable<(string? Key, decimal? Risks, decimal? Overdue)> Kept(PortfolioVisualInput visual) =>
+            Groups(visual, [a], records).Select(g => (g.Key, g.Values[0], g.Values[1]));
+
+        Assert.Equal([("LOW", 3m, 0m), ("MEDIUM", 2m, 2m), ("HIGH", 1m, 1m)], Kept(chart with { RowLimit = null }));
+        Assert.Equal([("LOW", 3m, 0m), ("MEDIUM", 2m, 2m)], Kept(chart with { RankColumn = 0 }));
+        Assert.Equal([("MEDIUM", 2m, 2m), ("HIGH", 1m, 1m)], Kept(chart with { RankColumn = 1 }));
+        Assert.Equal([("LOW", 3m, 0m), ("HIGH", 1m, 1m)], Kept(chart with { RankColumn = 1, RankOrder = PortfolioRankOrder.Lowest }));
+        Assert.Equal([("HIGH", 1m, 1m), ("MEDIUM", 2m, 2m)], Kept(chart with { RankColumn = 0, RankOrder = PortfolioRankOrder.Lowest }));
+    }
+
+    /// <summary>A date's groups stay in time order when they are ranked: the months of the most risks, as they came.</summary>
+    [Fact]
+    public void ARankedDateAxisStaysInTimeOrder()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(
+            null, Risk(a, identified: "2026-01-10"), Risk(a, identified: "2026-01-20"), Risk(a, identified: "2026-02-05"), Risk(a, identified: "2026-03-01"),
+            Risk(a, identified: "2026-03-02"), Risk(a, identified: "2026-03-03"));
+        PortfolioVisualInput line = Risks(PortfolioVisualType.Line, PortfolioRiskFields.IdentifiedDate, unit: PortfolioDateUnit.Month) with { RowLimit = 2, RankColumn = 0 };
+
+        Assert.Equal([("2026-01", 2m), ("2026-03", 3m)], Groups(line, [a], records).Select(g => (g.Key, g.Values[0])));
+        Assert.Equal([("2026-01", 2m), ("2026-02", 1m)], Groups(line with { RankOrder = PortfolioRankOrder.Lowest }, [a], records).Select(g => (g.Key, g.Values[0])));
+    }
+
+    /// <summary>A chart split by a Legend keeps whole groups, ranked by their figure before the split; its series are those of the groups kept.</summary>
+    [Fact]
+    public void ALegendSplitsTheGroupsARowLimitKept()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(
+            null, Risk(a, probability: "2"), Risk(a, probability: "2"), Risk(a, probability: "2"), Risk(a, probability: "3"), Risk(a, probability: "3"),
+            Risk(a, probability: "1", category: Financial));
+        PortfolioVisualInput chart = WithLegend(PortfolioVisualType.Column, PortfolioRiskFields.Category);
+
+        // Three probability levels across the two categories the risks have.
+        Assert.Equal(6, Groups(chart, [a], records).Count);
+        Assert.Equal(
+            [("2", Operational.ToString(), 3m), ("3", Operational.ToString(), 2m)],
+            Groups(chart with { RowLimit = 2, RankColumn = 0 }, [a], records).Select(g => (g.Key, g.ColumnKey, g.Values[0])));
+        Assert.Equal(
+            [("1", Financial.ToString(), 1m)],
+            Groups(chart with { RowLimit = 1, RankColumn = 0, RankOrder = PortfolioRankOrder.Lowest }, [a], records).Select(g => (g.Key, g.ColumnKey, g.Values[0])));
+    }
+
+    /// <summary>A heatmap with a row limit keeps whole rows, ranked by the figure of all a row's risks, and the columns of the rows kept.</summary>
+    [Fact]
+    public void AHeatmapKeepsWholeRowsAndTheirColumns()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(null, Risk(a, rating: "HIGH"), Risk(a, rating: "HIGH"), Risk(a, rating: "LOW"), Risk(a, category: Financial));
+        PortfolioVisualInput heatmap = Heatmap(PortfolioRiskFields.Category, PortfolioRiskFields.Rating);
+
+        // Two categories across the three ratings and the unassessed.
+        Assert.Equal(8, Groups(heatmap, [a], records).Count);
+        Assert.Null(Issue(heatmap with { RowLimit = 1, RankColumn = 0 }));
+        Assert.Equal(
+            [(Operational.ToString(), "LOW", 1m), (Operational.ToString(), "MEDIUM", 0m), (Operational.ToString(), "HIGH", 2m)],
+            Groups(heatmap with { RowLimit = 1, RankColumn = 0 }, [a], records).Select(c => (c.Key, c.ColumnKey, c.Values[0])));
+        Assert.Equal(
+            [(Financial.ToString(), "LOW", 0m), (Financial.ToString(), "MEDIUM", 0m), (Financial.ToString(), "HIGH", 0m), (Financial.ToString(), null, 1m)],
+            Groups(heatmap with { RowLimit = 1, RankColumn = 0, RankOrder = PortfolioRankOrder.Lowest }, [a], records).Select(c => (c.Key, c.ColumnKey, c.Values[0])));
+    }
+
+    /// <summary>
+    /// Every visual drawn from groups takes a row limit, always ranked: only a table has an order of its own to keep its first rows in. A rank needs a
+    /// limit and names one of the visual's values, from 0; an order is one of the two.
+    /// </summary>
+    [Fact]
+    public void AVisualDrawnFromGroupsTakesARowLimitAndARankOfItsValues()
+    {
+        PortfolioVisualInput ranked = Risks() with { RowLimit = 10, RankColumn = 0 };
+
+        Assert.Null(Issue(ranked));
+        Assert.Null(Issue(ranked with { VisualType = PortfolioVisualType.Pie, RankOrder = PortfolioRankOrder.Lowest }));
+        Assert.Null(Issue(Risks(PortfolioVisualType.Donut) with { RowLimit = 500, RankColumn = 0 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.Required), Issue(Risks() with { RowLimit = 10 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.Required), Issue(Heatmap() with { RowLimit = 3 }));
+        Assert.Null(Issue(Risks(PortfolioVisualType.Column, values: [Count(), Overdue()]) with { RowLimit = 10, RankColumn = 1 }));
+        Assert.Null(Issue(Risks(PortfolioVisualType.Line, PortfolioRiskFields.IdentifiedDate, unit: PortfolioDateUnit.Month) with { RowLimit = 12, RankColumn = 0 }));
+        Assert.Null(Issue(Heatmap() with { RowLimit = 3, RankColumn = 0 }));
+        Assert.Null(Issue(WithLegend() with { RowLimit = 3, RankColumn = 0 }));
+        Assert.Equal(new FieldIssue("visuals[0].rowLimit", FieldIssue.OutsideRange), Issue(Risks() with { RowLimit = 501 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.OutsideRange), Issue(ranked with { RankColumn = 1 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.OutsideRange), Issue(ranked with { RankColumn = -1 }));
+        Assert.Equal(new FieldIssue("visuals[0].rankColumn", FieldIssue.NotAllowed), Issue(ranked with { RowLimit = null }));
+        Assert.Equal(new FieldIssue("visuals[0].rankOrder", FieldIssue.NotAllowed), Issue(Risks() with { RowLimit = 10, RankOrder = PortfolioRankOrder.Lowest }));
+        Assert.Equal(new FieldIssue("visuals[0].rankOrder", FieldIssue.NotAllowed), Issue(ranked with { RankOrder = (PortfolioRankOrder)9 }));
+        Assert.Equal(
+            new FieldIssue("visuals[0].rowLimit", FieldIssue.NotAllowed),
+            Issue(Risks(PortfolioVisualType.Gauge, groupField: null, values: [new(PortfolioRiskFields.ReviewOverdue, PortfolioFieldAggregation.ShareTrue)]) with { RowLimit = 5 }));
+    }
+
+    /// <summary>A chart's row limit, rank and order are stored with it and echoed; a chart with none stores none.</summary>
+    [Fact]
+    public void AChartsRowLimitAndRankAreStoredAndEchoed()
+    {
+        PortfolioVisualInput ranked = Risks() with { RowLimit = 10, RankColumn = 0, RankOrder = PortfolioRankOrder.Lowest };
+
+        string stored = PortfolioDesignService.DataFieldsOf(ranked)!;
+        Assert.Contains("\"rowLimit\":10", stored, StringComparison.Ordinal);
+        Assert.Contains("\"rankColumn\":0", stored, StringComparison.Ordinal);
+        Assert.Contains("\"rankOrder\":\"LOWEST\"", stored, StringComparison.Ordinal);
+        Assert.DoesNotContain("rowLimit", PortfolioDesignService.DataFieldsOf(Risks())!, StringComparison.Ordinal);
+
+        PortfolioVisualResult echoed = PortfolioDesignService.ResultOf(ranked, _ => [], RiskFields.ToDictionary(f => f.Key, f => f.Type, StringComparer.Ordinal));
+        Assert.Equal((10, 0, PortfolioRankOrder.Lowest), (echoed.RowLimit, echoed.RankColumn, echoed.RankOrder));
+    }
+
+    /// <summary>
+    /// A heatmap's rows whose field lists its values stay in that order under a row limit, which then only chooses them: the two probability levels of
+    /// the most risks, or of the fewest, as the scale runs.
+    /// </summary>
+    [Fact]
+    public void AHeatmapsListedRowsKeepTheirOrderUnderARowLimit()
+    {
+        PortfolioProjectRow a = Project(Health);
+        PortfolioRecords records = Records(
+            null, Risk(a, probability: "3", impact: "1"), Risk(a, probability: "3", impact: "1"), Risk(a, probability: "3", impact: "2"),
+            Risk(a, probability: "1", impact: "1"), Risk(a, probability: "1", impact: "1"), Risk(a, probability: "2", impact: "1"));
+        PortfolioVisualInput heatmap = Heatmap() with { RowLimit = 2, RankColumn = 0 };
+
+        Assert.Equal(["1", "2", "3"], Groups(heatmap with { RowLimit = null }, [a], records).Select(c => c.Key).Distinct());
+        Assert.Equal(["1", "3"], Groups(heatmap, [a], records).Select(c => c.Key).Distinct());
+        Assert.Equal(["1", "2"], Groups(heatmap with { RankOrder = PortfolioRankOrder.Lowest }, [a], records).Select(c => c.Key).Distinct());
+    }
 }

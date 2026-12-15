@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { type VisualType } from './designApi.ts';
 import { VisualBodyBox } from './FitToBox.tsx';
 
 // Stage QA F-01 (axe scrollable-region-focusable, WCAG 2.1.1): a visual body that scrolls is a named region in the tab order, so the
@@ -13,7 +14,7 @@ function stubSizes(content: number, box: number) {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
 }
 
-function renderBody(visualType: string) {
+function renderBody(visualType: VisualType) {
   render(
     <VisualBodyBox visual={{ visualType }} className="visual__body" label="By sector">
       <table>
