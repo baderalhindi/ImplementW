@@ -55,9 +55,7 @@ public sealed class NationalIdAndDepartmentTests(IdentityTestHost host)
         }
         finally
         {
-            using HttpResponseMessage cleared = await client.PutAsync($"{Users}/{person}/national-id", administrator, new { nationalId = (string?)null }, ifMatch: null);
-            Assert.Equal(HttpStatusCode.OK, cleared.StatusCode);
-            Assert.Null((await cleared.ReadObjectAsync())["nationalIdMasked"]);
+            await ClearNationalIdAsync(person);
         }
     }
 
@@ -72,6 +70,13 @@ public sealed class NationalIdAndDepartmentTests(IdentityTestHost host)
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         }
 
+        foreach (string? missing in new[] { null, "", "  " })
+        {
+            using HttpResponseMessage refused = await client.PutAsync($"{Users}/{IdentityDatabase.UserId(5)}/national-id", administrator, new { nationalId = missing }, ifMatch: null);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal("REQUIRED", (await refused.ReadObjectAsync())["errors"]![0]!["code"]!.GetValue<string>());
+        }
+
         try
         {
             using (HttpResponseMessage first = await client.PutAsync($"{Users}/{IdentityDatabase.UserId(5)}/national-id", administrator, new { nationalId = OtherValidId }, ifMatch: null))
@@ -84,9 +89,13 @@ public sealed class NationalIdAndDepartmentTests(IdentityTestHost host)
         }
         finally
         {
-            using HttpResponseMessage cleared = await client.PutAsync($"{Users}/{IdentityDatabase.UserId(5)}/national-id", administrator, new { nationalId = (string?)null }, ifMatch: null);
+            await ClearNationalIdAsync(IdentityDatabase.UserId(5));
         }
     }
+
+    /// <summary>The API never removes a number, so a test puts the seeded person back as it found them.</summary>
+    private Task ClearNationalIdAsync(string userId) => host.Database.ExecuteAsync(
+        $"UPDATE identity_access.\"user\" SET national_id_sealed = NULL, national_id_fingerprint = NULL, national_id_last_digits = NULL WHERE id = '{userId}'");
 
     [Fact]
     public async Task ADepartmentInUseIsNotDeletedAndAnUnusedOneLeavesAdministration()
