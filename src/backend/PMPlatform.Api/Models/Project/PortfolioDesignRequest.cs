@@ -111,6 +111,7 @@ public sealed record PortfolioVisualRequest(
     int? Page = null,
     bool? ShowLegend = null,
     PortfolioLegendPosition? LegendPosition = null,
+    IReadOnlyList<PortfolioLegendColorRequest?>? LegendColors = null,
     bool? ShowCoverage = null,
     int? RowLimit = null,
     int? RankColumn = null,
@@ -168,6 +169,14 @@ public sealed record PortfolioVisualRequest(
             }
         }
 
+        for (int i = 0; i < (LegendColors?.Count ?? 0); i++)
+        {
+            if (LegendColors![i] is not { Color: not null })
+            {
+                errors.Add(new FieldError($"{at}.legendColors[{i}]", FieldError.Required));
+            }
+        }
+
         for (int i = 0; i < (Formats?.Count ?? 0); i++)
         {
             if (Formats![i] is not { Figure: { Kind: not null, Key: not null } })
@@ -198,7 +207,9 @@ public sealed record PortfolioVisualRequest(
             Filters?.Select(f => new PortfolioFieldFilter(f!.Field!, f.Values!)).ToList(), GroupDateUnit, Axes?.ToAxes(), WidgetCode,
             Children?.Select(c => c!.ToInput()).ToList(), HiddenColumns?.Select(c => c!).ToList(),
             Columns?.Select(c => new PortfolioTableColumn(c!.Kind!.Value, c.Key!, c.Aggregation)).ToList(), ShowTotals, Text?.ToTextBox(),
-            Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels(), Page, ShowLegend, LegendPosition, ShowCoverage, RowLimit, RankColumn, RankOrder,
+            Map?.ToOptions(), Source, ColumnField, Labels?.ToLabels(), Page, ShowLegend, LegendPosition,
+            LegendColors?.Select(c => new PortfolioLegendColor(c!.Key, c.Color!)).ToList(),
+            ShowCoverage, RowLimit, RankColumn, RankOrder,
             Formats?.Select(f => new PortfolioFigureFormat(new PortfolioTableColumn(f!.Figure!.Kind!.Value, f.Figure.Key!, f.Figure.Aggregation), f.Style, f.Decimals, f.Units)).ToList());
 
     /// <summary>No title: none sent, or both languages blank.</summary>
@@ -221,6 +232,9 @@ public sealed record PortfolioVisualRequest(
 /// each absent or null property its default: no custom font size, no italic or underline, the theme's text and border colours, no background, no border, at
 /// the top. Whether the visual is a text box, the trimmed length (2000), the font size's range and the colours' shape are checked by the service.
 /// </summary>
+/// <summary>The colour of one Legend value (9 Dec 2026): its key (null for the projects with none) and a colour; the service checks both.</summary>
+public sealed record PortfolioLegendColorRequest(string? Key, string? Color);
+
 public sealed record PortfolioTextBoxRequest(
     string? Ar,
     string? En,

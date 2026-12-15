@@ -68,6 +68,12 @@ public enum PortfolioLegendPosition
     Right = 4,
 }
 
+/// <summary>
+/// The colour a chart with a Legend draws one of its Legend's values in (9 Dec 2026, as Power BI's legend colours): the value's key (a code, yes/no or
+/// item id; null for the projects with none), and a colour as <c>#RRGGBB</c>. A value with no colour set takes the chart's palette.
+/// </summary>
+public sealed record PortfolioLegendColor(string? Key, string Color);
+
 /// <summary>A chart's category axis (the 19 Nov 2026 axes): shown or hidden, and a title in both languages or none.</summary>
 public sealed record PortfolioAxis(bool Show, BilingualLabel? Title);
 
@@ -184,7 +190,9 @@ public sealed record PortfolioHeatmapLabels(IReadOnlyList<PortfolioHeatmapLabel>
 /// names none: it is on its container's page. A <see cref="PortfolioVisualType.Pie"/> or <see cref="PortfolioVisualType.Donut"/>, and a
 /// <see cref="PortfolioSection.DashboardWidget"/> section whose widget draws a donut, draws its legend unless <paramref name="ShowLegend"/> is false
 /// (1 Dec 2026); it is kept on no other visual. Those, and a column, bar or line chart, put their legend at <paramref name="LegendPosition"/> (9 Dec 2026);
-/// null is Auto. A <see cref="PortfolioVisualType.Card"/> or <see cref="PortfolioVisualType.Gauge"/> writes its coverage note under its figure ("1 of 177 projects
+/// null is Auto.
+/// A chart with a Legend may set a colour per Legend value in <paramref name="LegendColors"/> (9 Dec 2026).
+/// A <see cref="PortfolioVisualType.Card"/> or <see cref="PortfolioVisualType.Gauge"/> writes its coverage note under its figure ("1 of 177 projects
 /// have a value") unless <paramref name="ShowCoverage"/> is false (11 Dec 2026); it is kept on no other visual. A column table shows only its first
 /// <paramref name="RowLimit"/> rows (12 Dec 2026, 1 to 500, as Power BI's Top N), and a chart, line, map or heatmap only that many of its groups (13 Dec
 /// 2026; a heatmap of its rows); null shows them all; any other visual takes none. With a row limit, the visual ranks its rows by one of its figures — a
@@ -198,7 +206,7 @@ public sealed record PortfolioVisualInput(
     IReadOnlyList<PortfolioFieldFilter>? Filters = null, PortfolioDateUnit? GroupDateUnit = null, PortfolioAxes? Axes = null, string? WidgetCode = null,
     IReadOnlyList<PortfolioVisualInput>? Children = null, IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null,
     bool? ShowTotals = null, PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
-    PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null,
+    PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null, IReadOnlyList<PortfolioLegendColor>? LegendColors = null,
     bool? ShowCoverage = null, int? RowLimit = null, int? RankColumn = null, PortfolioRankOrder? RankOrder = null,
     IReadOnlyList<PortfolioFigureFormat>? Formats = null);
 
@@ -250,6 +258,7 @@ public sealed record PortfolioVisualGroup(
 /// other visual. A visual of risks echoes its <c>Source</c> (null for a visual of projects, however it was sent). A top-level visual carries its
 /// <c>Page</c>, from 1 (the 1 Dec 2026 pages); a child carries null, being on its container's page. A pie or donut whose legend is off echoes
 /// <c>ShowLegend</c> false; null otherwise, and on any other visual. A visual that keeps a legend position echoes its <c>LegendPosition</c> (null for Auto).
+/// A chart with a Legend echoes its <c>LegendColors</c> (null when none is set).
 /// A card or gauge whose coverage note is off echoes <c>ShowCoverage</c> false; null otherwise, and on any other visual. A column table, chart, line, map
 /// or heatmap echoes its <c>RowLimit</c>, null when it shows every row, and its <c>RankColumn</c> and <c>RankOrder</c>, null when a table's rows run in
 /// their grouped order. A visual that draws figures echoes the <c>Formats</c> it keeps (<see cref="PortfolioDesignService.FormatsOf"/>), null when it
@@ -261,7 +270,7 @@ public sealed record PortfolioVisualResult(
     PortfolioDateUnit? GroupDateUnit = null, PortfolioAxes? Axes = null, string? WidgetCode = null, IReadOnlyList<PortfolioVisualResult>? Children = null,
     IReadOnlyList<string>? HiddenColumns = null, IReadOnlyList<PortfolioTableColumn>? Columns = null, bool? ShowTotals = null, PortfolioTableResult? Table = null,
     PortfolioTextBox? Text = null, PortfolioMapOptions? Map = null, PortfolioRecordSource? Source = null, string? ColumnField = null,
-    PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null,
+    PortfolioHeatmapLabels? Labels = null, int? Page = null, bool? ShowLegend = null, PortfolioLegendPosition? LegendPosition = null, IReadOnlyList<PortfolioLegendColor>? LegendColors = null,
     bool? ShowCoverage = null, int? RowLimit = null, int? RankColumn = null, PortfolioRankOrder? RankOrder = null,
     IReadOnlyList<PortfolioFigureFormat>? Formats = null);
 
@@ -773,6 +782,7 @@ internal sealed partial class PortfolioDesignService(
                 : DrawingIssue(v, catalogue))
                 ?? AxesIssue(v)
                 ?? LegendIssue(v, catalogue)
+                ?? LegendColorsIssue(v)
                 ?? SecondaryAxisIssue(v)
                 ?? WidgetCodeIssue(v, widgetCodes))
             ?? HiddenColumnsIssue(v)
@@ -897,6 +907,22 @@ internal sealed partial class PortfolioDesignService(
         : (v.Values?.Count ?? 0) + (v.Measures?.Count ?? 0) != 1 ? new FieldIssue("columnField", FieldIssue.NotAllowed)
         : !MatrixAxisFits(legend, catalogue) ? new FieldIssue("columnField", FieldIssue.NotAllowed)
         : legend == v.GroupField ? new FieldIssue("columnField", FieldIssue.Duplicate)
+        : null;
+
+    /// <summary>At most this many Legend values may have a colour set: a Legend has a value per code, yes/no or item of its field.</summary>
+    internal const int MaxLegendColors = 100;
+
+    /// <summary>
+    /// What is wrong with a chart's Legend colours, or null (9 Dec 2026): each is a value's key (null, or the shape of a heatmap's value key) once, and a
+    /// colour as <c>#RRGGBB</c>. A key the Legend does not have colours nothing; on a visual without a Legend they are dropped (<see cref="LegendColorsOf"/>),
+    /// as a visual switched to another type keeps what it had.
+    /// </summary>
+    private static FieldIssue? LegendColorsIssue(PortfolioVisualInput v) =>
+        v.LegendColors is not { Count: > 0 } colors ? null
+        : colors.Count > MaxLegendColors ? new FieldIssue("legendColors", FieldIssue.OutsideRange)
+        : colors.Any(c => c.Key is { } key && !HeatmapKeyShape().IsMatch(key)) ? new FieldIssue("legendColors.key", FieldIssue.NotAllowed)
+        : colors.Any(c => !HexColour().IsMatch(c.Color)) ? new FieldIssue("legendColors.color", FieldIssue.NotAllowed)
+        : colors.GroupBy(c => c.Key).Any(g => g.Count() > 1) ? new FieldIssue("legendColors.key", FieldIssue.Duplicate)
         : null;
 
     /// <summary>
@@ -1369,7 +1395,7 @@ internal sealed partial class PortfolioDesignService(
         : new PortfolioVisualResult(
             v.Title, v.VisualType, v.Measures, v.GroupBy, Shortest(v.LayoutColumn), Shortest(v.LayoutRow), Shortest(v.LayoutWidth), Shortest(v.LayoutHeight),
             groupsOf(v), null, v.Values, v.GroupField, v.Filters, ValueTypesOf(v, types), v.GroupDateUnit, v.Axes, Map: MapOptionsOf(v), Source: SourceOf(v),
-            ColumnField: v.ColumnField, Labels: HeatmapLabelsOf(v), ShowLegend: ShowLegendOf(v), LegendPosition: LegendPositionOf(v),
+            ColumnField: v.ColumnField, Labels: HeatmapLabelsOf(v), ShowLegend: ShowLegendOf(v), LegendPosition: LegendPositionOf(v), LegendColors: LegendColorsOf(v),
             ShowCoverage: ShowCoverageOf(v), RowLimit: v.RowLimit, RankColumn: v.RankColumn, RankOrder: v.RankOrder, Formats: FormatsOf(v));
 
     /// <summary>A heatmap's names as stored and echoed: trimmed, null when it names none; null on any other visual.</summary>
@@ -1402,6 +1428,12 @@ internal sealed partial class PortfolioDesignService(
         ((v.VisualType is PortfolioVisualType.Pie or PortfolioVisualType.Donut || v.Section == PortfolioSection.DashboardWidget) && v.ShowLegend != false)
             || (v.Section is null && LegendTypes.Contains(v.VisualType))
             ? v.LegendPosition
+            : null;
+
+    /// <summary>A chart's Legend colours as stored and echoed: each colour upper-case; null when none is set, and on a visual without a Legend.</summary>
+    internal static IReadOnlyList<PortfolioLegendColor>? LegendColorsOf(PortfolioVisualInput v) =>
+        v.LegendColors is { Count: > 0 } colors && v.ColumnField is not null && LegendTypes.Contains(v.VisualType) && v.Section is null
+            ? [.. colors.Select(c => c with { Color = c.Color.ToUpperInvariant() })]
             : null;
 
     /// <summary>A map's options as stored and echoed: as sent, or the defaults when it was sent none; null on any other visual.</summary>
@@ -1788,7 +1820,7 @@ internal sealed partial class PortfolioDesignService(
             v.Axes is { } axes ? JsonSerializer.Deserialize<PortfolioAxes>(axes, StoredJson) : null, v.WidgetCode, HiddenColumns: v.HiddenColumns,
             Columns: data?.Columns, ShowTotals: data?.ShowTotals,
             Text: v.TextBox is { } text ? JsonSerializer.Deserialize<PortfolioTextBox>(text, StoredJson) : null, Map: data?.Map, Source: data?.Source,
-            ColumnField: data?.ColumnField, Labels: data?.Labels, ShowLegend: data?.ShowLegend, LegendPosition: data?.LegendPosition,
+            ColumnField: data?.ColumnField, Labels: data?.Labels, ShowLegend: data?.ShowLegend, LegendPosition: data?.LegendPosition, LegendColors: data?.LegendColors,
             ShowCoverage: data?.ShowCoverage, RowLimit: data?.RowLimit, RankColumn: data?.RankColumn, RankOrder: data?.RankOrder,
             Formats: data?.Formats);
     }
@@ -1814,7 +1846,7 @@ internal sealed partial class PortfolioDesignService(
                 new PortfolioVisualDataFields(
                     v.Values, v.GroupField, v.Filters, v.GroupDateUnit, IsColumnTable(v) ? v.Columns : null, IsColumnTable(v) ? v.ShowTotals : null, MapOptionsOf(v),
                     SourceOf(v), v.VisualType == PortfolioVisualType.Heatmap || LegendTypes.Contains(v.VisualType) ? v.ColumnField : null, HeatmapLabelsOf(v),
-                    ShowLegendOf(v), LegendPositionOf(v), ShowCoverageOf(v), TakesRowLimit(v) ? v.RowLimit : null,
+                    ShowLegendOf(v), LegendPositionOf(v), LegendColorsOf(v), ShowCoverageOf(v), TakesRowLimit(v) ? v.RowLimit : null,
                     TakesRowLimit(v) ? v.RankColumn : null, TakesRowLimit(v) ? v.RankOrder : null, FormatsOf(v)),
                 StoredJson)
             : null;
@@ -1905,6 +1937,7 @@ internal sealed partial class PortfolioDesignService(
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioHeatmapLabels? Labels = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowLegend = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PortfolioLegendPosition? LegendPosition = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PortfolioLegendColor>? LegendColors = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ShowCoverage = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RowLimit = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? RankColumn = null,

@@ -26,11 +26,12 @@ import {
   RISK_HEATMAP_ROWS,
   riskMatrixKept,
 } from './heatmap.ts';
-import { legendGroups, legendOf } from './legend.ts';
+import { legendGroups } from './legend.ts';
 import { useLegendSide } from './legendPosition.ts';
+import { useLegendSeries } from './legendColors.ts';
 import { LineChart } from './LineChart.tsx';
 import { MapVisual } from './MapVisual.tsx';
-import { RISK_GROUP_FIELD, riskRatingTone } from './riskFields.ts';
+import { RISK_GROUP_FIELD, riskRatingColor } from './riskFields.ts';
 import { RiskMatrixVisual } from './RiskMatrixVisual.tsx';
 import { useDesignRiskMatrix } from './riskMatrixContext.ts';
 import { hasColumns } from './tableColumns.ts';
@@ -134,7 +135,7 @@ export function VisualBody({
   const [active, setActive] = useState<string | null>(null);
   // A chart with a Legend (legend.ts) is drawn from a group per category with a value per Legend value.
   const legend = legendGroups(visual);
-  const legendField = legendOf(visual);
+  const legendSeries = useLegendSeries(visual);
   const groups = legend?.groups ?? visual.groups ?? [];
 
   if (hasColumns(visual)) {
@@ -199,30 +200,16 @@ export function VisualBody({
           filters === undefined ? undefined : drillPath(measure, visual.groupBy, key, filters),
       }));
   const [figure] = figureSeries;
-  // With a Legend, one series per value of its field, each written as its one figure is, coloured as a status scale or categorically.
+  // With a Legend, one series per value of its field, each written as its one figure is, in its default or chosen colour (legendColors.ts).
   const series: Series[] =
-    legend === null || legendField === null || figure === undefined
+    legendSeries === null || figure === undefined
       ? figureSeries
-      : legend.series.map((one) => ({
+      : legendSeries.map((one) => ({
           ...figure,
           key: `legend:${one.key ?? 'none'}`,
-          text: fieldGroupText(
-            legendField,
-            null,
-            {
-              key: one.key,
-              label: one.label,
-              projects: 0,
-              measured: 0,
-              valueEntered: 0,
-              values: [],
-              onPlan: null,
-            },
-            t,
-            language,
-            riskMatrix,
-          ),
+          text: one.text,
         }));
+  const seriesColors = legendSeries === null ? SERIES_COLORS : legendSeries.map((one) => one.color);
   // A field whose values have colours of their own: a status scale (RAG), and a risk's rating (green, orange, red; 9 Dec 2026).
   const toned = (field: string | null): field is string =>
     field !== null &&
@@ -230,25 +217,16 @@ export function VisualBody({
   const toneOf = (field: string, key: string | null): StatusTone =>
     key === null || key === 'none' || key === 'other'
       ? 'neutral'
-      : field === RISK_GROUP_FIELD
-        ? riskRatingTone(key, riskMatrix)
-        : labelOfValue(fieldParts(field).projectionCode, key, null, language, t).tone;
-  const seriesColors =
-    legend === null || legendField === null
-      ? SERIES_COLORS
-      : bucketColors(
-          legend.series.map((one) =>
-            toned(legendField) ? toneOf(legendField, one.key) : 'neutral',
-          ),
-          toned(legendField),
-        );
-  // One figure grouped by a toned field: each bar or column in its value's colour.
+      : labelOfValue(fieldParts(field).projectionCode, key, null, language, t).tone;
+  // One figure grouped by a toned field: each bar or column in its value's colour, a risk rating its severity's.
   const groupColors =
     legend === null && toned(groupField)
-      ? bucketColors(
-          groups.map((group) => toneOf(groupField, group.key)),
-          true,
-        )
+      ? groupField === RISK_GROUP_FIELD
+        ? groups.map((group) => riskRatingColor(riskMatrix, group.key) ?? 'var(--chart-neutral-1)')
+        : bucketColors(
+            groups.map((group) => toneOf(groupField, group.key)),
+            true,
+          )
       : null;
   const seriesColor = (index: number) => seriesColors[index] ?? 'var(--chart-single)';
   const first = series[0];
@@ -523,11 +501,15 @@ export function VisualBody({
                 shown.map(() => 'neutral'),
                 false,
               );
+      // A risk rating keeps its severity's fill whatever its share (green Low to red High); "Not assessed" and "Others" are grey.
       const buckets: ChartBucket[] = shown.map(
-        ({ group: _group, projects: _projects, ...share }, index) => ({
+        ({ group, projects: _projects, ...share }, index) => ({
           ...share,
           value: first.format(share.count),
-          color: colors[index] ?? 'var(--chart-single)',
+          color:
+            groupField === RISK_GROUP_FIELD
+              ? (riskRatingColor(riskMatrix, group) ?? 'var(--chart-neutral-1)')
+              : (colors[index] ?? 'var(--chart-single)'),
         }),
       );
       return (

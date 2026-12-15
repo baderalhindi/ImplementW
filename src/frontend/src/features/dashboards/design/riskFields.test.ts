@@ -17,6 +17,7 @@ import {
   riskCodeText,
   riskCountText,
   riskMissingText,
+  riskRatingColor,
   riskRatingTone,
   withRatingLegend,
 } from './riskFields.ts';
@@ -201,6 +202,17 @@ describe('whether a design counts risks', () => {
     };
     expect(countsRisks([{ children: [risks] }])).toBe(true);
     expect(countsRisks([{ children: [{ ...risks, source: null }] }])).toBe(false);
+  });
+});
+
+describe('a risk rating’s fill', () => {
+  test('green, orange or red as its tone says (step 1, 3 or 5); an unknown code or none has none', () => {
+    expect(riskRatingColor(MATRIX, 'LOW')).toBe('var(--chart-risk-1)');
+    expect(riskRatingColor(MATRIX, 'MEDIUM')).toBe('var(--chart-risk-3)');
+    expect(riskRatingColor(MATRIX, 'HIGH')).toBe('var(--chart-risk-5)');
+    expect(riskRatingColor(null, 'HIGH')).toBe('var(--chart-risk-5)');
+    expect(riskRatingColor(MATRIX, 'NOT_A_RATING')).toBeNull();
+    expect(riskRatingColor(MATRIX, null)).toBeNull();
   });
 });
 

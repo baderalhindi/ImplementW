@@ -319,6 +319,12 @@ export interface VisualAxes {
 }
 
 /** A visual as the designer keeps and sends it. Columns and rows count from 0, from the reading start. */
+/** The colour of one Legend value: its key (null for the projects with none) and `#RRGGBB`. */
+export interface LegendColor {
+  key: string | null;
+  color: string;
+}
+
 export interface Visual {
   title: BilingualLabel;
   visualType: VisualType;
@@ -377,6 +383,8 @@ export interface Visual {
    * absent or null for Auto (legendPosition.ts).
    */
   legendPosition?: LegendPosition | null | undefined;
+  /** A column, bar or line chart's colour per value of its Legend (9 Dec 2026, legendColors.ts); absent or null when none is set. */
+  legendColors?: LegendColor[] | null | undefined;
   /**
    * Whether a CARD or GAUGE writes its coverage note under its figure, such as "1 of 177 projects have a value" (11 Dec 2026): false when it is
    * off; absent or null when it is on, and on any other visual.

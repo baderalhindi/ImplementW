@@ -6,12 +6,15 @@ import { useI18n } from '@/shared/i18n/i18n.ts';
 import { AxesFormat } from './AxesFormat.tsx';
 import { takesAxes } from './axes.ts';
 import { DataPanel } from './DataPanel.tsx';
+import { drawableVariant, useMayDraw } from './designAccess.ts';
 import {
   type FieldDescriptor,
   type LegendPosition,
   type Visual,
+  type VisualResult,
   type VisualType,
 } from './designApi.ts';
+import { LegendColorsChoice } from './LegendColorsChoice.tsx';
 import {
   hiddenColumnsOf,
   isLastShown,
@@ -363,6 +366,7 @@ export function VisualSettings({
   bounds,
   textRefused,
   drawsDonut = false,
+  figures,
   onChange,
   onDuplicate,
   onRemove,
@@ -370,6 +374,8 @@ export function VisualSettings({
   visual: Visual;
   /** Whether a widget section draws its widget as a donut, which then takes the legend switch as a designed donut does (2 Dec 2026). */
   drawsDonut?: boolean;
+  /** The visual with its figures as last calculated: a chart's Legend colours list the values they have. */
+  figures?: VisualResult | undefined;
   /** The catalogue of the visual's source (recordSources.ts). */
   fields: ApiResource<FieldDescriptor[]>;
   /** The projects' catalogue, which a visual switched back to Projects starts from. */
@@ -384,6 +390,7 @@ export function VisualSettings({
   onRemove: () => void;
 }): ReactElement {
   const { t } = useI18n();
+  const mayDraw = useMayDraw();
   const id = useId();
   // A section shows the dashboard's own figures: only its titles and size are the designer's.
   const isSection = visual.visualType === 'SECTION';
@@ -475,24 +482,35 @@ export function VisualSettings({
                 className="field__input"
                 value={visual.visualType}
                 onChange={(event) => {
-                  change(withType(visual, event.target.value as VisualType, fields.data ?? []));
+                  const typed = withType(
+                    visual,
+                    event.target.value as VisualType,
+                    fields.data ?? [],
+                  );
+                  change(drawableVariant(typed, mayDraw) ?? typed);
                 }}
               >
-                {/* A visual on Risks takes the types that count risks; any other is not listed. */}
-                {typesFor(sourceOf(visual)).map((type) => (
-                  <option
-                    key={type}
-                    value={type}
-                    // A line draws fields only: it is offered once the catalogue gives it one.
-                    disabled={
-                      type === 'LINE' &&
-                      visual.visualType !== 'LINE' &&
-                      asLine(visual, fields.data ?? []) === null
-                    }
-                  >
-                    {t(`dashboards.designer.type.${type}`)}
-                  </option>
-                ))}
+                {/* A visual on Risks takes the types that count risks; any other is not listed, nor one the person's role draws nothing with. */}
+                {typesFor(sourceOf(visual))
+                  .filter(
+                    (type) =>
+                      type === visual.visualType ||
+                      drawableVariant(withType(visual, type, fields.data ?? []), mayDraw) !== null,
+                  )
+                  .map((type) => (
+                    <option
+                      key={type}
+                      value={type}
+                      // A line draws fields only: it is offered once the catalogue gives it one.
+                      disabled={
+                        type === 'LINE' &&
+                        visual.visualType !== 'LINE' &&
+                        asLine(visual, fields.data ?? []) === null
+                      }
+                    >
+                      {t(`dashboards.designer.type.${type}`)}
+                    </option>
+                  ))}
               </select>
             </div>
           )}
@@ -515,6 +533,9 @@ export function VisualSettings({
           )}
           {visual.visualType === 'HEATMAP' && (
             <HeatmapNames visual={visual} fields={fields.data ?? []} onChange={onChange} />
+          )}
+          {figures !== undefined && (
+            <LegendColorsChoice visual={visual} figures={figures} onChange={onChange} />
           )}
           {takesAxes(visual.visualType) && <AxesFormat visual={visual} onChange={onChange} />}
           {takesCoverage(visual) && (
@@ -566,7 +587,12 @@ export function VisualSettings({
       )}
       <div className="form__actions">
         {!isSection && !isContainer && (
-          <button type="button" className="button" onClick={onDuplicate}>
+          <button
+            type="button"
+            className="button"
+            aria-keyshortcuts="Control+D Meta+D"
+            onClick={onDuplicate}
+          >
             {t('dashboards.designer.duplicate')}
           </button>
         )}

@@ -21539,7 +21539,7 @@
         "tags": [
           "IdentityAccess"
         ],
-        "summary": "Client review, item 7: records, replaces or removes (null) the user's National ID or Iqama number. The response shows it masked.",
+        "summary": "Client review, item 7: records or replaces the user's National ID or Iqama number; it cannot be removed. The response shows it masked.",
         "operationId": "IdentityAccess_SetUserNationalId",
         "parameters": [
           {
@@ -39191,6 +39191,47 @@
         },
         "description": "What the Excel's dashboard answers (the 5 Nov 2026 review §3). A section is null when the caller holds no permission for it: permissions decide, never a role code. Averages are simple\naverages of project percentages. A project without both percentages is unmeasured, never zero."
       },
+      "PortfolioLegendColor": {
+        "required": [
+          "key",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "color": {
+            "type": "string"
+          }
+        },
+        "description": "The colour a chart with a Legend draws one of its Legend's values in (9 Dec 2026, as Power BI's legend colours): the value's key (a code, yes/no or\nitem id; null for the projects with none), and a colour as `#RRGGBB`. A value with no colour set takes the chart's palette."
+      },
+      "PortfolioLegendColorRequest": {
+        "required": [
+          "key",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "What a TEXT visual says (the 20 Nov 2026 text box): its words in both languages as a visual's title is (R-17: present, not blank, each in its own\nlanguage), its line breaks kept and no other control character; its size, alignment and bold. Its formatting (the 20 Nov 2026 text formatting) is optional,\neach absent or null property its default: no custom font size, no italic or underline, the theme's text and border colours, no background, no border, at\nthe top. Whether the visual is a text box, the trimmed length (2000), the font size's range and the colours' shape are checked by the service."
+      },
       "PortfolioLegendPosition": {
         "enum": [
           "TOP",
@@ -39789,8 +39830,7 @@
               }
             ]
           }
-        },
-        "description": "What a TEXT visual says (the 20 Nov 2026 text box): its words in both languages as a visual's title is (R-17: present, not blank, each in its own\nlanguage), its line breaks kept and no other control character; its size, alignment and bold. Its formatting (the 20 Nov 2026 text formatting) is optional,\neach absent or null property its default: no custom font size, no italic or underline, the theme's text and border colours, no background, no border, at\nthe top. Whether the visual is a text box, the trimmed length (2000), the font size's range and the colours' shape are checked by the service."
+        }
       },
       "PortfolioTextSize": {
         "enum": [
@@ -40358,6 +40398,15 @@
               }
             ]
           },
+          "legendColors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioLegendColorRequest"
+            }
+          },
           "showCoverage": {
             "type": [
               "null",
@@ -40662,6 +40711,15 @@
                 "$ref": "#/components/schemas/PortfolioLegendPosition"
               }
             ]
+          },
+          "legendColors": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PortfolioLegendColor"
+            }
           },
           "showCoverage": {
             "type": [
@@ -44139,9 +44197,19 @@
           },
           "methodChangeNeedsReason": {
             "type": "boolean"
+          },
+          "currentStageName": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BilingualLabel"
+              }
+            ]
           }
         },
-        "description": "            A project's one overall progress figure (review round 8, point 02), the same on the Overview, the register, the dashboards and the cards. The\n            gap and the on-plan label are calculated from decimal? ProjectOverallProgress.ActualPercent and decimal? ProjectOverallProgress.PlannedPercent.\n            * Schedule method: the work breakdown's weighted progress and the baseline's planned % today, while the project has an active baseline.\n* Stage method: Σ weight × % complete over the stages that apply, and the same sum over each stage's planned % today from the plan's dates.\n* No method: the declared figure, as imported or entered, labelled as declared.bool ProjectOverallProgress.NeedsSetup is true while there is no method, or the stage method has no plan. bool ProjectOverallProgress.MethodChangeNeedsReason is true once\n            a progress update was approved."
+        "description": "            A project's one overall progress figure (review round 8, point 02), the same on the Overview, the register, the dashboards and the cards. The\n            gap and the on-plan label are calculated from decimal? ProjectOverallProgress.ActualPercent and decimal? ProjectOverallProgress.PlannedPercent.\n            * Schedule method: the work breakdown's weighted progress and the baseline's planned % today, while the project has an active baseline.\n* Stage method: Σ weight × % complete over the stages that apply, and the same sum over each stage's planned % today from the plan's dates.\n* No method: the declared figure, as imported or entered, labelled as declared.bool ProjectOverallProgress.NeedsSetup is true while there is no method, or the stage method has no plan. bool ProjectOverallProgress.MethodChangeNeedsReason is true once\n            a progress update was approved. BilingualLabel? ProjectOverallProgress.CurrentStageName names string? ProjectOverallProgress.CurrentStageCode from the stage list in force, whatever the\n            method, so a screen never shows the bare code."
       },
       "ProjectPage": {
         "required": [
@@ -52684,7 +52752,7 @@
             ]
           }
         },
-        "description": "A user's National ID (starts with 1) or Iqama number (starts with 2), ten digits with a valid check digit; null removes it."
+        "description": "A user's National ID (starts with 1) or Iqama number (starts with 2), ten digits with a valid check digit. It is required: a recorded number is replaced, never removed."
       },
       "UserPage": {
         "required": [
@@ -53030,7 +53098,7 @@
             ]
           }
         },
-        "description": "ADM-005 Edit User: the editable representation in full (R-5); user type and entity are fixed at creation."
+        "description": "ADM-005 Edit User: the editable representation in full (R-5); user type and entity are fixed at creation.\nstring? UserUpdateRequest.MobileNumber is required, as at creation."
       },
       "ValueStatus": {
         "enum": [
