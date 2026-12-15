@@ -49,9 +49,7 @@ export function OverviewKpis({ project }: { project: ProjectDetail }): ReactElem
   const stage =
     progress?.currentStageCode == null
       ? null
-      : (progress.stages.find((entry) => entry.stageCode === progress.currentStageCode)?.name[
-          language
-        ] ?? progress.currentStageCode);
+      : (progress.currentStageName?.[language] ?? progress.currentStageCode);
   const onPlan = indicators.onPlan;
 
   return (

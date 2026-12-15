@@ -208,6 +208,21 @@ public sealed class StageProgressTests(ProgressTestHost host) : IAsyncLifetime
             $"SELECT event_type FROM audit_activity.audit_event WHERE event_type = 'Project.ProgressMethodChanged' AND subject_id = '{projectId}'")).Count);
     }
 
+    /// <summary>An imported project with a current stage and no method yet still names that stage, so no screen shows the bare code.</summary>
+    [Fact]
+    public async Task WithoutAMethodTheCurrentStageIsStillNamed()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        ProgressSessions sessions = await client.SignInAsync();
+        Guid projectId = await host.ProjectAsync();
+        await host.Database.ExecuteAsync($"UPDATE project.project SET current_stage_code = 'EXECUTION' WHERE id = '{projectId}'");
+
+        using HttpResponseMessage detail = await client.GetAsync($"/api/v1/projects/{projectId}", sessions.ProjectManager);
+        JsonNode progress = (await detail.ReadObjectAsync())["indicators"]!["progress"]!;
+        Assert.Null(progress["method"]?.GetValue<string>());
+        Assert.Equal(("EXECUTION", "Execution"), (progress["currentStageCode"]!.GetValue<string>(), progress["currentStageName"]!["en"]!.GetValue<string>()));
+    }
+
     /// <summary>With stages configured and no stage plan the update asks for the plan first.</summary>
     [Fact]
     public async Task WithoutAStagePlanTheUpdateAsksForItFirst()
