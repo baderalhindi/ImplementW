@@ -15,6 +15,7 @@ import {
   overlaps,
   rowsOf,
   settled,
+  shiftedTogether,
   tenth,
   withoutEmptyRows,
 } from './visuals.ts';
@@ -268,6 +269,43 @@ export function changedAt<T extends Nestable<T>>(
     visuals.map((visual, index) => (index === path.index ? changed : visual)),
     path.index,
   );
+}
+
+/**
+ * The design with several visuals moved together (`shiftedTogether`): those on the dashboard, or those of one container, which stay on its inner
+ * grid; the container grows when what they land on needs more rows, as it does for one child. `selected` says which move: all of them on the
+ * dashboard (`parent` null), or all children of the container at `parent`. Unchanged when the container cannot grow that tall.
+ */
+export function groupShifted<T extends Nestable<T>>(
+  visuals: readonly T[],
+  parent: number | null,
+  selected: (visual: T) => boolean,
+  columns: number,
+  rows: number,
+): T[] {
+  const indexesIn = (all: readonly T[]) =>
+    all.flatMap((visual, index) => (selected(visual) ? [index] : []));
+  if (parent === null) {
+    return shiftedTogether([...visuals], indexesIn(visuals), columns, rows);
+  }
+  const container = visuals[parent];
+  if (container === undefined) {
+    return [...visuals];
+  }
+  const inside = childrenOf(container);
+  const children = shiftedTogether(inside, indexesIn(inside), columns, rows, {
+    columns: container.layoutWidth,
+    rows: innerRows(container),
+  });
+  const layoutHeight = Math.max(container.layoutHeight, tenth(TITLE_ROWS + rowsOf(children)));
+  return layoutHeight > MAX_HEIGHT
+    ? [...visuals]
+    : settled(
+        visuals.map((visual, index) =>
+          index === parent ? { ...container, children, layoutHeight } : visual,
+        ),
+        parent,
+      );
 }
 
 /** The design without the visual at `path`; a container it leaves keeps its size. */

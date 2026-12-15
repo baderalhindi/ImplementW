@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   changedAt,
   containerResized,
+  groupShifted,
   innerGridPlace,
   moved,
   placedInContainer,
@@ -409,5 +410,44 @@ describe('decimal places in a container (20 Nov 2026, decimal layout contract)',
     );
     // Kept within the twelve columns: 12 − 4.7.
     expect(placeOf(named(outside.visuals, 'Loose'))).toEqual([7.3, 9.3, 4.7, 2]);
+  });
+});
+
+describe('a container’s visuals moved together (15 Dec 2026)', () => {
+  const box = () =>
+    container(
+      'Box',
+      [0, 2, 8, 4],
+      [card('A', [0, 0, 2, 1]), card('B', [2, 0, 2, 1]), card('C', [4, 0, 2, 1])],
+    );
+  const selected = (visual: Visual) => visual.title.en === 'A' || visual.title.en === 'B';
+  const inside = (visuals: Visual[]) =>
+    Object.fromEntries(
+      (visuals[0]?.children ?? []).map((child) => [
+        child.title.en,
+        [child.layoutColumn, child.layoutRow],
+      ]),
+    );
+
+  test('they keep their places to each other and stay on its inner grid', () => {
+    // Three inner rows and eight columns.
+    expect(inside(groupShifted([box()], 0, selected, 9, 9))).toEqual({
+      A: [4, 2],
+      B: [6, 2],
+      C: [4, 0],
+    });
+    expect(inside(groupShifted([box()], 0, selected, -3, -3))).toEqual({
+      A: [0, 0],
+      B: [2, 0],
+      C: [4, 0],
+    });
+  });
+
+  test('what they land on moves down below them', () => {
+    expect(inside(groupShifted([box()], 0, selected, 2, 0))).toEqual({
+      A: [2, 0],
+      B: [4, 0],
+      C: [4, 1],
+    });
   });
 });
