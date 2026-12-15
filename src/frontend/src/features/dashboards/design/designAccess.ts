@@ -5,6 +5,7 @@ import { usePermissions } from '@/features/identity-access/permissions/permissio
 
 import { FOLLOW_UP_MEASURES, type GroupBy, ON_PLAN_MEASURES, type Visual } from './designApi.ts';
 import { sourceOf } from './recordSources.ts';
+import { isRecordsSource } from './recordFields.ts';
 import { NO_FIELD_DATA } from './fields.ts';
 import { autoTitle, GROUP_BYS, groupBysFor, measuresFor } from './visuals.ts';
 
@@ -44,7 +45,7 @@ function dimensionGroupBy(key: string): GroupBy {
 /**
  * The permissions a visual's records are read under: its grouping's (a column table's, each project detail column's grouping's, or an ungrouped
  * visual's when it names none), then each figure's own. An ungrouped visual whose every figure has its own permission needs those alone. A visual
- * of risks needs RISK_VIEW too. Text boxes, containers and sections draw no figures of their own and need none.
+ * of records needs only its source's permission (RECORD_PERMISSION). Text boxes, containers and sections draw no figures of their own and need none.
  */
 export function visualPermissions(visual: Visual): PermissionCode[] {
   if (
@@ -53,6 +54,11 @@ export function visualPermissions(visual: Visual): PermissionCode[] {
     (visual.section !== undefined && visual.section !== null)
   ) {
     return [];
+  }
+  // A visual of records is read under its source's permission alone, as the API reads it.
+  const records = RECORD_PERMISSION[sourceOf(visual)];
+  if (records !== undefined) {
+    return [records];
   }
   const columns = visual.visualType === 'TABLE' ? (visual.columns ?? []) : [];
   let own: (PermissionCode | null)[];
@@ -77,15 +83,20 @@ export function visualPermissions(visual: Visual): PermissionCode[] {
       visual.groupBy === 'NONE' && own.length > 0 && own.every((permission) => permission !== null);
     grouping = ownOnly ? [] : [groupByPermission(visual.groupBy)];
   }
-  const risks: PermissionCode[] = sourceOf(visual) === 'RISKS' ? ['RISK_VIEW'] : [];
   return [
     ...new Set([
       ...grouping,
       ...own.filter((permission): permission is PermissionCode => permission !== null),
-      ...risks,
     ]),
   ];
 }
+
+/** The permission each record source is read under, as its reader on the API reads it. */
+const RECORD_PERMISSION: Partial<Record<string, PermissionCode>> = {
+  RISKS: 'RISK_VIEW',
+  UPDATE_REQUESTS: 'EXTERNAL_REQUEST_VIEW',
+  FOLLOW_UP: 'PORTFOLIO_FOLLOW_UP_VIEW',
+};
 
 /** Whether `can` holds every permission a visual (and each child of a container) is read under. */
 export function mayDraw(visual: Visual, can: (code: PermissionCode) => boolean): boolean {
@@ -112,8 +123,8 @@ export function drawableVariant(visual: Visual, may: (visual: Visual) => boolean
   if (may(visual)) {
     return visual;
   }
-  // A visual of risks keeps its risks: it has no other figures to fall back on.
-  if (sourceOf(visual) === 'RISKS') {
+  // A visual of records keeps its records: it has no other figures to fall back on.
+  if (isRecordsSource(sourceOf(visual))) {
     return null;
   }
   const type = visual.visualType;

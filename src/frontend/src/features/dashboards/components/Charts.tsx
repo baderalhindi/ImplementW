@@ -83,6 +83,7 @@ export function DonutChart({
       ? (summary?.value ?? formatTotal?.(total) ?? total)
       : (hovered.value ?? hovered.count),
   );
+  const centreLabel = hovered === undefined ? (summary?.label ?? totalLabel) : hovered.text;
   const centre = SIZE / 2;
   // Where each segment starts along the ring: the lengths of those before it.
   const lengths = drawn.map((bucket) => (bucket.count / total) * circumference);
@@ -154,9 +155,13 @@ export function DonutChart({
           >
             {centreText}
           </span>
-          <span className="donut__label">
+          <span
+            className="donut__label"
+            // Its length sizes it too, so a long name (Approved – planned) fits the hole (9 Dec 2026).
+            style={{ '--label-chars': String(centreChars(centreLabel)) } as CSSProperties}
+          >
             {hovered !== undefined && <span className="distribution__key" />}
-            {hovered === undefined ? (summary?.label ?? totalLabel) : hovered.text}
+            {centreLabel}
           </span>
         </p>
       )}

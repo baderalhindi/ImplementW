@@ -9737,6 +9737,8 @@ tr[data-flagged='true'] {
   grid-template-rows: minmax(10rem, 1fr) auto auto;
   /* Room above the plot for a full column's figure and the top tick. */
   padding-block-start: 1.25rem;
+  /* Room under the names for the scroll bar a wide chart scrolls with: an overlay scroll bar (macOS) is drawn over them otherwise (9 Dec 2026). */
+  padding-block-end: var(--space-4);
   /*
    * The columns always fit the width, so the chart never scrolls sideways (11 Dec 2026): the last column's figure box, wider than its column,
    * reached past the chart's end and gave the visual a sideways scroll bar. Only the sideways overflow is clipped; the figures above stay.
@@ -10513,8 +10515,15 @@ tr[data-flagged='true'] {
   );
 }
 
+/*
+ * Its name a fourteenth of the ring, or less for a long name, so it fits the hole on one line (9 Dec 2026: "Approved – planned" ran past the
+ * ring). The hole is two-thirds of the ring and the name sits under its centre, so it has about half the ring's width, the colour key included.
+ */
 .distribution--donut[style*='--donut-size'] .donut__label {
-  font-size: calc(var(--donut-size) / 14);
+  font-size: min(
+    calc(var(--donut-size) / 14),
+    calc(var(--donut-size) / (var(--label-chars, 1) + 2.5))
+  );
 }
 
 /*
@@ -11702,9 +11711,18 @@ tr[data-flagged='true'] {
   }
 }
 
+/*
+ * Short, it keeps the line while there is room for it under the figure (15 Dec 2026): FitToBox.tsx measures it and marks the body. At the height where
+ * a card's title and figure become smaller it is gone for good, or the room they free would bring it back for a few pixels.
+ */
 @container visual (max-block-size: 7.5rem) {
-  .visual-card .insights__coverage,
-  .visual-gauge .insights__coverage {
+  [data-note-covered] > :is(.visual-card, .visual-gauge) .insights__coverage {
+    display: none;
+  }
+}
+
+@container visual (max-block-size: 4.5rem) {
+  .visual :is(.visual-card, .visual-gauge) .insights__coverage {
     display: none;
   }
 }

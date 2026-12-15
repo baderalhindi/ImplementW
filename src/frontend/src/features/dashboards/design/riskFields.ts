@@ -1,9 +1,4 @@
-import {
-  impactLabel,
-  probabilityLabel,
-  type RiskMatrix,
-  severityStep,
-} from '@/features/risks/riskRules.ts';
+import { impactLabel, probabilityLabel, type RiskMatrix } from '@/features/risks/riskRules.ts';
 import { type Language, translate, type TranslationKey } from '@/shared/i18n/i18n.ts';
 import { type StatusTone } from '@/shared/ui/StatusBadge.tsx';
 
@@ -172,13 +167,20 @@ export function riskMissingText(fieldCode: string, t: Translate): string | null 
 }
 
 /**
- * A risk rating's fill (9 Dec 2026): its severity on the matrix in force, least severe green to most severe red (Low, Medium, High read green,
- * orange, red), the same steps as the register's rating badges. Null for a code the matrix does not list, and without the matrix.
+ * A risk rating's fill (9 Dec 2026): green, orange or red as its tone says (riskRatingTone: Low green, Medium orange, High red), on the risk
+ * palette's first, middle and last steps. Null for a code neither its word nor the matrix knows.
  */
 export function riskRatingColor(matrix: RiskMatrix | null, code: string | null): string | null {
-  const step = matrix === null || code === null ? null : severityStep(matrix, code);
-  return step === null ? null : `var(--chart-risk-${String(step)})`;
+  const tone = code === null ? 'neutral' : riskRatingTone(code, matrix);
+  return tone === 'neutral' ? null : `var(--chart-risk-${RATING_STEPS[tone]})`;
 }
+
+const RATING_STEPS: Readonly<Record<Exclude<StatusTone, 'neutral'>, string>> = {
+  positive: '1',
+  info: '1',
+  warning: '3',
+  negative: '5',
+};
 
 /**
  * A risk CODE field's value in words: a status as the Risk feature names it; a rating, probability or impact level as the risk matrix in force

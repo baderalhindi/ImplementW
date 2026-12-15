@@ -644,8 +644,8 @@ describe('risk visuals drawn on the dashboard', () => {
       row.style.getPropertyValue('--chart-color'),
     ]);
     expect(colours).toEqual([
-      ['HIGH', 'var(--chart-negative)'],
-      ['LOW', 'var(--chart-positive)'],
+      ['HIGH', 'var(--chart-risk-5)'],
+      ['LOW', 'var(--chart-risk-1)'],
     ]);
   });
 

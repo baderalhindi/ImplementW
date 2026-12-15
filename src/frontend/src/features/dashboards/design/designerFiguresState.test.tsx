@@ -142,7 +142,7 @@ describe('a visual’s figures in the designer', () => {
     });
   });
 
-  test('a role is offered only what its dashboard shows: no map, gauge or heatmap for a Project Manager, and a card starts on a figure it sees', async () => {
+  test('a role is offered only what its dashboard shows: no map or gauge for a Project Manager, the risk heatmap since it sees risks, and a card starts on a figure it sees', async () => {
     const mock = openDesigner(withProjects(4), 'figures', 'R04');
     await region();
     const user = userEvent.setup();
@@ -151,7 +151,7 @@ describe('a visual’s figures in the designer', () => {
       screen.queryByRole('button', { name: en(`dashboards.designer.type.${type}`) });
     expect(tile('MAP')).toBeNull();
     expect(tile('GAUGE')).toBeNull();
-    expect(tile('HEATMAP')).toBeNull();
+    expect(tile('HEATMAP')).not.toBeNull();
     expect(tile('BAR')).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: en('dashboards.designer.type.CARD') }));

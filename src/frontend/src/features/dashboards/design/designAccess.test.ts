@@ -19,9 +19,9 @@ const base: Visual = {
   layoutHeight: 2,
 };
 
-/** A Project Manager (R04) as shipped: the status figures and risks, no headline, breakdown or follow-up figures. */
+/** A Project Manager (R04) as shipped: the status figures, risks and update requests, no headline, breakdown or follow-up figures. */
 const projectManager = (code: PermissionCode) =>
-  code === 'PORTFOLIO_STATUS_VIEW' || code === 'RISK_VIEW';
+  code === 'PORTFOLIO_STATUS_VIEW' || code === 'RISK_VIEW' || code === 'EXTERNAL_REQUEST_VIEW';
 const isProjectManager = (visual: Visual) => mayDraw(visual, projectManager);
 
 describe('the permissions a visual is read under', () => {
@@ -53,7 +53,7 @@ describe('the permissions a visual is read under', () => {
     ).toEqual(['PORTFOLIO_STATUS_VIEW', 'PORTFOLIO_FOLLOW_UP_VIEW']);
   });
 
-  test('a column table needs each project detail column’s grouping, the ungrouped one for a title, and risks RISK_VIEW', () => {
+  test('a column table needs each project detail column’s grouping, the ungrouped one for a title', () => {
     const table: Visual = {
       ...base,
       visualType: 'TABLE',
@@ -70,10 +70,16 @@ describe('the permissions a visual is read under', () => {
         columns: [{ kind: 'DIMENSION', key: 'TITLE', aggregation: 'NONE' }],
       }),
     ).toEqual(['PORTFOLIO_SUMMARY_VIEW']);
-    expect(visualPermissions({ ...base, source: 'RISKS', measures: [] })).toEqual([
-      'PORTFOLIO_SUMMARY_VIEW',
-      'RISK_VIEW',
-    ]);
+  });
+
+  test('a visual of records needs only its source’s permission', () => {
+    expect(visualPermissions({ ...base, source: 'RISKS', measures: [] })).toEqual(['RISK_VIEW']);
+    expect(
+      visualPermissions({ ...base, visualType: 'GAUGE', source: 'UPDATE_REQUESTS', measures: [] }),
+    ).toEqual(['EXTERNAL_REQUEST_VIEW']);
+    expect(
+      visualPermissions({ ...base, visualType: 'TABLE', source: 'FOLLOW_UP', measures: [] }),
+    ).toEqual(['PORTFOLIO_FOLLOW_UP_VIEW']);
   });
 
   test('text boxes draw no figures, and a container needs what its children need', () => {
@@ -108,12 +114,27 @@ describe('a visual as the role may draw it', () => {
     ).toMatchObject({ kind: 'DIMENSION', key: 'STATUS' });
   });
 
-  test('a map, which groups by places, and a visual of risks have nothing the role shows', () => {
+  test('a map, which groups by places, and follow-up projects have nothing the role shows', () => {
     expect(
       drawableVariant({ ...base, visualType: 'MAP', groupBy: 'CITY' }, isProjectManager),
     ).toBeNull();
     expect(
-      drawableVariant({ ...base, source: 'RISKS', measures: [] }, isProjectManager),
+      drawableVariant(
+        { ...base, visualType: 'TABLE', source: 'FOLLOW_UP', measures: [] },
+        isProjectManager,
+      ),
     ).toBeNull();
+  });
+
+  test('a visual of risks or update requests stays as it is for a role that sees those records', () => {
+    const risks: Visual = { ...base, source: 'RISKS', measures: [] };
+    const requests: Visual = {
+      ...base,
+      visualType: 'GAUGE',
+      source: 'UPDATE_REQUESTS',
+      measures: [],
+    };
+    expect(drawableVariant(risks, isProjectManager)).toBe(risks);
+    expect(drawableVariant(requests, isProjectManager)).toBe(requests);
   });
 });
