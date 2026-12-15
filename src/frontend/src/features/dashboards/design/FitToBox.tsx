@@ -13,6 +13,9 @@ import { type Visual } from './designApi.ts';
 import { fitScale, fitsToBox, largestFit, MIN_FIT_SCALE } from './fitToBox.ts';
 import { keptLegendPosition, LegendPositionContext } from './legendPosition.ts';
 
+/** Marks a body taller than its room with its coverage line: set as the body is measured, outside React, so each measure starts without it. */
+const NOTE_COVERED = 'data-note-covered';
+
 /**
  * A visual's body (`className`, the element scaled) drawn whole in the room its visual gives it: laid out at that room's size, and, where what
  * it holds is larger (it overflows), scaled down evenly from its top-start corner until it fits (`fitScale`); never scaled up. Measured again
@@ -61,6 +64,11 @@ export function FitToBox({
       const { inlineSize, blockSize, zoom } = inner.style;
       inner.style.zoom = '';
       layOut(1);
+      // A short card gives up its coverage line only where the line has no room under the figure (styles.css reads the mark).
+      inner.removeAttribute(NOTE_COVERED);
+      if (inner.scrollHeight > room.height + 1) {
+        inner.setAttribute(NOTE_COVERED, '');
+      }
       const least = fitScale({ width: inner.scrollWidth, height: inner.scrollHeight }, room);
       const best = least === 1 ? 1 : largestFit(least, fitsAt);
       inner.style.inlineSize = inlineSize;

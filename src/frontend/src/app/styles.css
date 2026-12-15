@@ -11312,9 +11312,18 @@ tr[data-flagged='true'] {
   }
 }
 
+/*
+ * Short, it keeps the line while there is room for it under the figure (15 Dec 2026): FitToBox.tsx measures it and marks the body. At the height where
+ * a card's title and figure become smaller it is gone for good, or the room they free would bring it back for a few pixels.
+ */
 @container visual (max-block-size: 7.5rem) {
-  .visual-card .insights__coverage,
-  .visual-gauge .insights__coverage {
+  [data-note-covered] > :is(.visual-card, .visual-gauge) .insights__coverage {
+    display: none;
+  }
+}
+
+@container visual (max-block-size: 4.5rem) {
+  .visual :is(.visual-card, .visual-gauge) .insights__coverage {
     display: none;
   }
 }
