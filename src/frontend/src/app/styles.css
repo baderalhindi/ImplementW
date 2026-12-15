@@ -10101,6 +10101,14 @@ tr[data-flagged='true'] {
   align-items: center;
 }
 
+/*
+ * Its body scrolls only where the ring and legend cannot fit it (15 Dec 2026): a scroll bar shown while they were still being fitted narrowed the
+ * room, so the legend went on overflowing and the bar stayed.
+ */
+.visual__body:has(> .distribution--donut:only-child:not([data-overflow])) {
+  overflow: hidden;
+}
+
 .widget--in-visual > .widget__body {
   flex: 1;
   grid-template-rows: minmax(0, 1fr);
