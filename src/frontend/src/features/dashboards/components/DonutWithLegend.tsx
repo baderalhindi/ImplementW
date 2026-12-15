@@ -19,6 +19,9 @@ import { DonutChart } from './Charts.tsx';
 import { donutGroupOf, DonutSizesContext } from './donutSizeContext.ts';
 import { useDonutLayout } from './donutSize.ts';
 
+/** The characters a legend's row is wider than its words and figure: its colour key, its gaps and its larger text. */
+const HEADING_ROOM_CHARS = 6;
+
 /** The least ring whose centre still writes the word under its total; a smaller one shows the total alone. */
 const LABELLED_RING_PX = 160;
 
@@ -79,6 +82,13 @@ export function DonutWithLegend({
   const shared = group === null ? undefined : sizes?.least(group);
   const size = own === null ? null : Math.min(own, shared ?? own);
   const ringOnly = layout?.place === 'ring';
+  const valueHeading = t('dashboards.distribution.value');
+  // The counts' heading reaches over the values' column: where the two would meet, only the counts' is written (15 Dec 2026).
+  const headingsMeet =
+    valueHeading.length + countHeading.length >
+    Math.max(0, ...buckets.map((bucket) => bucket.text.length)) +
+      Math.max(0, ...buckets.map((bucket) => String(bucket.value ?? bucket.count).length)) +
+      HEADING_ROOM_CHARS;
   return (
     <div
       ref={box}
@@ -101,7 +111,11 @@ export function DonutWithLegend({
         <caption className="visually-hidden">{caption}</caption>
         <thead>
           <tr>
-            <th scope="col">{t('dashboards.distribution.value')}</th>
+            <th scope="col">
+              <span className={headingsMeet ? 'distribution__heading--unseen' : undefined}>
+                {valueHeading}
+              </span>
+            </th>
             <th scope="col">
               {/* Out of the column's width, so the counts sit close to their values (11 Dec 2026). */}
               <span className="distribution__count-heading">{countHeading}</span>

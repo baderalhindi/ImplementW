@@ -4404,6 +4404,11 @@ select.field__input {
   position: relative;
 }
 
+/* Read by a screen reader, unseen where the counts' heading covers it; it keeps its line's height. */
+.distribution__heading--unseen {
+  opacity: 0;
+}
+
 .distribution__count-heading {
   position: absolute;
   inset-block-start: 0;
