@@ -112,63 +112,43 @@ export function onDashboard(container: Box, child: Box): Cell {
 /** The least height a container takes: its title bar and one inner row (contract rule 2). */
 export const CONTAINER_MIN_HEIGHT = TITLE_ROWS + 1;
 
-/**
- * The children laid out without overlapping, in reading order: each stays where it is unless it lands on one before it, then moves straight
- * down to just below it.
- */
-function unstacked<T extends Box>(children: T[]): T[] {
-  const placed: T[] = [];
-  for (const child of inReadingOrder(children)) {
-    let box = child;
-    for (let covered = placed.filter((other) => overlaps(box, other)); covered.length > 0;) {
-      box = {
-        ...box,
-        layoutRow: tenth(Math.max(...covered.map((other) => other.layoutRow + other.layoutHeight))),
-      };
-      covered = placed.filter((other) => overlaps(box, other));
-    }
-    placed.push(box);
-  }
-  return placed;
+/** The least size that holds a container's visuals where they are: never under one column, nor its title bar over one inner row. */
+function heldSize<T extends Nestable<T>>(container: T): { columns: number; rows: number } {
+  const children = childrenOf(container);
+  return {
+    columns: Math.max(1, ...children.map((child) => tenth(child.layoutColumn + child.layoutWidth))),
+    rows: Math.max(CONTAINER_MIN_HEIGHT, tenth(TITLE_ROWS + rowsOf(children))),
+  };
+}
+
+/** A container's place on the dashboard's grid, and the size of what it holds, which its visuals keep their padding from (styles.css). */
+export function containerPlace<T extends Nestable<T>>(container: T): CSSProperties {
+  const held = heldSize(container);
+  return {
+    ...gridPlace(container),
+    '--held-columns': String(held.columns),
+    '--held-rows': String(held.rows),
+  } as CSSProperties;
 }
 
 /**
- * A container sized to `width` × `height` (the user, 20 Nov 2026: "free to minimize a visual or container, not fixed"): from one column and
- * its title bar over one inner row up to the grid's end edge and the tallest a visual is, never held at what its children need. Its children
- * scale with it: each one's place and size times the new over the old columns, and inner rows, each to a tenth, at least one column by one row
- * and within the container's columns; where rounding or that least size makes two overlap, the lower moves down, and the container grows to
- * hold what then reaches below its inner rows.
+ * A container sized to `width` × `height`: only its frame changes, the visuals inside keep their places and sizes (the user, 15 Dec 2026: "just for
+ * container without affecting on what inside"). It is never smaller than what holds them, nor than one column and its title bar over one inner
+ * row, and never past the grid's end edge or the tallest a visual is.
  */
 export function containerResized<T extends Nestable<T>>(
   container: T,
   width: number,
   height: number,
 ): T {
-  const layoutWidth = Math.max(1, Math.min(tenth(COLUMNS - container.layoutColumn), tenth(width)));
-  const layoutHeight = Math.max(CONTAINER_MIN_HEIGHT, Math.min(MAX_HEIGHT, tenth(height)));
-  const across = layoutWidth / container.layoutWidth;
-  const down = (layoutHeight - TITLE_ROWS) / innerRows(container);
-  const children = childrenOf(container);
-  if (children.length === 0 || (across === 1 && down === 1)) {
-    return { ...container, layoutWidth, layoutHeight };
-  }
-  const scaled = unstacked(
-    children.map((child) => {
-      const childWidth = Math.min(layoutWidth, Math.max(1, tenth(child.layoutWidth * across)));
-      return {
-        ...child,
-        layoutWidth: childWidth,
-        layoutHeight: Math.max(1, tenth(child.layoutHeight * down)),
-        layoutColumn: Math.min(tenth(layoutWidth - childWidth), tenth(child.layoutColumn * across)),
-        layoutRow: tenth(child.layoutRow * down),
-      };
-    }),
-  );
+  const held = heldSize(container);
   return {
     ...container,
-    layoutWidth,
-    layoutHeight: Math.min(MAX_HEIGHT, Math.max(layoutHeight, TITLE_ROWS + rowsOf(scaled))),
-    children: scaled,
+    layoutWidth: Math.max(
+      held.columns,
+      Math.min(tenth(COLUMNS - container.layoutColumn), tenth(width)),
+    ),
+    layoutHeight: Math.max(held.rows, Math.min(MAX_HEIGHT, tenth(height))),
   };
 }
 
@@ -242,7 +222,7 @@ export function withChildChanged<T extends Nestable<T>>(container: T, index: num
 
 /**
  * The design with the visual at `path` changed to `next`. A top-level visual stays where it is put and what it covers moves down (`settled`);
- * a container sized scales its children with it (`containerResized`). A child changes within its container, which grows to hold it, and what the grown
+ * a container sized keeps its children as they are (`containerResized`). A child changes within its container, which grows to hold it, and what the grown
  * container covers moves down.
  */
 export function changedAt<T extends Nestable<T>>(
@@ -254,15 +234,10 @@ export function changedAt<T extends Nestable<T>>(
   if (top === undefined) {
     return [...visuals];
   }
-  // A container resized scales its children from the size it had (`top`).
   const changed =
     path.child === null
       ? isContainer(next)
-        ? containerResized(
-            { ...next, layoutWidth: top.layoutWidth, layoutHeight: top.layoutHeight },
-            next.layoutWidth,
-            next.layoutHeight,
-          )
+        ? containerResized(next, next.layoutWidth, next.layoutHeight)
         : next
       : withChildChanged(top, path.child, next);
   return settled(

@@ -10171,14 +10171,19 @@ tr[data-flagged='true'] {
     display: block;
   }
 
-  /* Offsets from the container's padding box: a child's edges on the dashboard's column and row lines, kept within the padding. */
+  /*
+   * Offsets from the container's padding box: a child's edges on the dashboard's column and row lines, kept within the padding. The padding is
+   * kept from the edge of what the container holds (containerPlace(): --held-columns, --held-rows), not from its frame: sizing the frame never
+   * changes the visuals inside it (15 Dec 2026).
+   */
   .visual-container > .visual {
     --child-start: max(
       var(--container-pad),
       (var(--visual-column) - 1) * (var(--grid-column) + var(--grid-gap)) - var(--container-frame)
     );
     --child-end: min(
-      100% - var(--container-pad),
+      var(--held-columns) * (var(--grid-column) + var(--grid-gap)) - var(--grid-gap) - 2 *
+        var(--container-frame) - var(--container-pad),
       (var(--visual-column) - 1) * (var(--grid-column) + var(--grid-gap)) + var(--visual-width) *
         var(--grid-column) + (var(--visual-width) - 1) * var(--grid-gap) - var(--container-frame)
     );
@@ -10186,7 +10191,8 @@ tr[data-flagged='true'] {
       (var(--visual-row) - 1) * (var(--grid-row) + var(--grid-gap)) - var(--container-frame)
     );
     --child-bottom: min(
-      100% - var(--container-pad),
+      var(--held-rows) * (var(--grid-row) + var(--grid-gap)) - var(--grid-gap) - 2 *
+        var(--container-frame) - var(--container-pad),
       var(--child-top) + var(--visual-height) * var(--grid-row) + (var(--visual-height) - 1) *
         var(--grid-gap)
     );
