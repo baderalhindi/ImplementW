@@ -46,11 +46,6 @@ export function ReportList({ entries }: { entries: ReportCatalogueEntry[] }): Re
               <span className="report-list__tag">
                 {t('reports.header.version', { version: entry.versionNo })}
               </span>
-              {entry.allowsSavedViews && (
-                <span className="report-list__tag report-list__tag--accent">
-                  {t('reports.center.savedViewsAllowed')}
-                </span>
-              )}
             </p>
           </div>
           <span className="report-list__chevron" aria-hidden="true">
