@@ -466,6 +466,68 @@ describe('several visuals removed together', () => {
     expect(screen.queryByRole('region', { name: 'Third' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Second' })).toBeTruthy();
   });
+
+  // 12 Dec 2026, "add a shortcut: Command D or Ctrl D duplicates".
+  test('Ctrl+D or ⌘D duplicates them all, wherever the focus is, but not while a box is being typed in', async () => {
+    api();
+    const user = userEvent.setup();
+    await openDesigner();
+    await selectFirstAndThird(user);
+
+    const search = document.createElement('input');
+    document.body.append(search);
+    act(() => {
+      search.focus();
+    });
+    await user.keyboard('{Control>}d{/Control}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(1);
+
+    act(() => {
+      search.blur();
+      search.remove();
+    });
+    await user.keyboard('{Control>}d{/Control}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(2);
+    expect(screen.getAllByRole('region', { name: 'Third' })).toHaveLength(2);
+    expect(screen.getAllByRole('region', { name: 'Second' })).toHaveLength(1);
+
+    // The copies are now the ones selected: ⌘D copies them again.
+    await user.keyboard('{Meta>}d{/Meta}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(3);
+    expect(screen.getAllByRole('region', { name: 'Third' })).toHaveLength(3);
+  });
+
+  // 12 Dec 2026, "add Ctrl C and Ctrl V to copy and paste visuals".
+  test('Ctrl+C copies them as they are; Ctrl+V or ⌘V pastes them, after they are removed too, and again each time', async () => {
+    api();
+    const user = userEvent.setup();
+    await openDesigner();
+    await selectFirstAndThird(user);
+
+    await user.keyboard('{Control>}c{/Control}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(1);
+    await user.keyboard('{Delete}');
+    expect(screen.queryByRole('region', { name: 'First' })).toBeNull();
+
+    await user.keyboard('{Control>}v{/Control}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(1);
+    expect(screen.getAllByRole('region', { name: 'Third' })).toHaveLength(1);
+    await user.keyboard('{Meta>}v{/Meta}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(2);
+    expect(screen.getAllByRole('region', { name: 'Third' })).toHaveLength(2);
+
+    // A box being typed in keeps its own paste.
+    const search = document.createElement('input');
+    document.body.append(search);
+    act(() => {
+      search.focus();
+    });
+    await user.keyboard('{Control>}v{/Control}');
+    expect(screen.getAllByRole('region', { name: 'First' })).toHaveLength(2);
+    act(() => {
+      search.remove();
+    });
+  });
 });
 
 describe('a press on a visual’s body', () => {
