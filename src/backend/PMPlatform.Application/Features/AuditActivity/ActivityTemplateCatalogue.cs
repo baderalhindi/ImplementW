@@ -50,7 +50,7 @@ public static class ActivityTemplateCatalogue
     public static IReadOnlyDictionary<string, ActivityTemplate> Templates { get; } = new Dictionary<string, ActivityTemplate>(StringComparer.Ordinal)
     {
         // WF-01 Project registration and lifecycle
-        ["Project.ProjectCreated"] = new("Project draft created", "تم إنشاء مسودة المشروع"),
+        ["Project.ProjectCreated"] = new("Project draft created", "تم تسجيل مسودة المشروع"),
         ["Project.ProjectChanged"] = new("Project details updated", "تم تحديث بيانات المشروع"),
         ["Project.ProjectDeleted"] = new("Project draft deleted", "تم حذف مسودة المشروع"),
         ["Project.ProjectSubmitted"] = new("Project submitted for registration", "تم تقديم المشروع للتسجيل"),
@@ -73,7 +73,7 @@ public static class ActivityTemplateCatalogue
         ["Project.RegistrationEdited"] = new("Approved project registration edited", "تم تعديل بيانات تسجيل مشروع معتمد"),
 
         // WF-02 Progress update
-        ["Progress.ReportingCycleCreated"] = new("Reporting period created", "تم إنشاء فترة التقرير"),
+        ["Progress.ReportingCycleCreated"] = new("Reporting period created", "تم تسجيل فترة التقرير"),
         ["Progress.ProgressUpdateStarted"] = new("Progress update started", "بدأ تحديث التقدم"),
         ["Progress.ProgressUpdateChanged"] = new("Progress update edited", "تم تعديل تحديث التقدم"),
         ["Progress.OpeningPositionRecorded"] = new("Opening progress position recorded", "تم تسجيل موقف التقدم الافتتاحي"),
@@ -83,7 +83,7 @@ public static class ActivityTemplateCatalogue
         ["Progress.ProgressPublished"] = new("Progress update published", "تم نشر تحديث التقدم"),
 
         // WF-03 Schedule and baseline
-        ["Schedule.ScheduleInitialized"] = new("Schedule created", "تم إنشاء الجدول الزمني"),
+        ["Schedule.ScheduleInitialized"] = new("Schedule created", "تم تسجيل الجدول الزمني"),
         ["Schedule.ActivityCreated"] = new("Schedule activity added", "تمت إضافة نشاط إلى الجدول الزمني"),
         ["Schedule.ActivityChanged"] = new("Schedule activity updated", "تم تحديث نشاط في الجدول الزمني"),
         ["Schedule.ActivityCancelled"] = new("Schedule activity cancelled", "تم إلغاء نشاط في الجدول الزمني"),
@@ -105,7 +105,7 @@ public static class ActivityTemplateCatalogue
         ["Schedule.DeclaredBaselineRecorded"] = new("Declared baseline recorded", "تم تسجيل خط الأساس المُعلَن"),
 
         // WF-04 Tasks
-        ["ProjectTask.TaskCreated"] = new("Task created", "تم إنشاء مهمة"),
+        ["ProjectTask.TaskCreated"] = new("Task created", "تم تسجيل مهمة"),
         ["ProjectTask.TaskChanged"] = new("Task updated", "تم تحديث مهمة"),
         ["ProjectTask.TaskProgressReported"] = new("Task progress reported", "تم الإبلاغ عن تقدم مهمة"),
         ["ProjectTask.TaskStarted"] = new("Task started", "بدأ تنفيذ مهمة"),
@@ -162,7 +162,7 @@ public static class ActivityTemplateCatalogue
         ["ManagementConcern.EscalationWithdrawn"] = new("Escalation withdrawn", "تم سحب التصعيد"),
 
         // WF-08 Change requests
-        ["ChangeRequest.ChangeRequestCreated"] = new("Change request created", "تم إنشاء طلب تغيير"),
+        ["ChangeRequest.ChangeRequestCreated"] = new("Change request created", "تم تسجيل طلب تغيير"),
         ["ChangeRequest.ChangeRequestChanged"] = new("Change request updated", "تم تحديث طلب تغيير"),
         ["ChangeRequest.ChangeRequestDeleted"] = new("Change request draft deleted", "تم حذف مسودة طلب تغيير"),
         ["ChangeRequest.ChangeRequestSubmitted"] = new("Change request submitted", "تم تقديم طلب تغيير"),
@@ -179,7 +179,7 @@ public static class ActivityTemplateCatalogue
         ["ChangeRequest.ChangeRequestClosed"] = new("Change request closed", "تم إغلاق طلب التغيير"),
 
         // WF-09 Suspension and resumption
-        ["Suspension.RequestCreated"] = new("Suspension or resumption request created", "تم إنشاء طلب تعليق أو استئناف"),
+        ["Suspension.RequestCreated"] = new("Suspension or resumption request created", "تم تسجيل طلب تعليق أو استئناف"),
         ["Suspension.RequestChanged"] = new("Suspension or resumption request updated", "تم تحديث طلب تعليق أو استئناف"),
         ["Suspension.RequestDeleted"] = new("Suspension or resumption request deleted", "تم حذف طلب تعليق أو استئناف"),
         ["Suspension.RequestSubmitted"] = new("Suspension or resumption request submitted", "تم تقديم طلب تعليق أو استئناف"),
@@ -192,7 +192,7 @@ public static class ActivityTemplateCatalogue
         ["Suspension.SuspensionEnded"] = new("Suspension ended with project closure", "انتهى التعليق بإغلاق المشروع"),
 
         // WF-10 Completion and closure
-        ["Closure.CaseCreated"] = new("Completion or closure case created", "تم إنشاء ملف إكمال أو إغلاق"),
+        ["Closure.CaseCreated"] = new("Completion or closure case created", "تم تسجيل ملف إكمال أو إغلاق"),
         ["Closure.CaseChanged"] = new("Completion or closure case updated", "تم تحديث ملف الإكمال أو الإغلاق"),
         ["Closure.CaseDeleted"] = new("Completion or closure case deleted", "تم حذف ملف الإكمال أو الإغلاق"),
         ["Closure.ReadinessEvaluated"] = new("Closeout readiness evaluated", "تم تقييم جاهزية الإكمال أو الإغلاق"),
