@@ -38,7 +38,12 @@ export function FitToBox({
     // out at its room's size over the scale (so it fills the room once scaled): each scale tried is laid out and measured here, then the
     // body's own size is put back.
     const measure = () => {
-      const room = { width: outer.clientWidth, height: outer.clientHeight };
+      // The room's exact width: clientWidth rounds, and text measured half a pixel wider than it is drawn can take a line fewer, then be cut off.
+      const exactWidth = Number.parseFloat(getComputedStyle(outer).width);
+      const room = {
+        width: Number.isNaN(exactWidth) ? outer.clientWidth : exactWidth,
+        height: outer.clientHeight,
+      };
       // Measured at its own height (auto): a part that fills the body (100% of its height) and clips what it holds would hide the overflow.
       const layOut = (at: number) => {
         inner.style.inlineSize = `${String(room.width / at)}px`;
@@ -84,12 +89,13 @@ export function FitToBox({
   }, []);
   // Too large to fit at a readable size: drawn at the least readable scale (zoom, which scales the layout too) and scrolled in its visual.
   const scrolls = scale < MIN_FIT_SCALE;
+  // A body drawn smaller is whole, yet its box still reports the size it was laid out at: only one drawn at the least scale scrolls.
   const boxScrolls = useScrolls(box);
   return (
     <div
       ref={box}
       className={scrolls ? 'visual__fit is-scrolling' : 'visual__fit'}
-      {...scrollRegion(boxScrolls, label)}
+      {...scrollRegion(scrolls && boxScrolls, label)}
     >
       <div
         ref={content}
