@@ -122,6 +122,34 @@ describe("a card's figure", () => {
   });
 });
 
+describe('the note under a figure of records', () => {
+  // 15 Dec 2026: the gauge of update requests read "8 of 4 projects have a value": eight requests of four projects.
+  const requests = { ...group(null, [50]), projects: 4, records: 8, measured: 8 };
+
+  test.each(['GAUGE', 'CARD'] as const)('a %s counts the requests, not their projects', (type) => {
+    draw(<VisualBody visual={{ ...shareCard(), visualType: type, groups: [requests] }} />);
+    expect(plain([...document.querySelectorAll('.insights__coverage')].at(-1)?.textContent)).toBe(
+      '8 of 8 requests have a value',
+    );
+  });
+
+  test('a gauge of projects still counts projects', () => {
+    draw(
+      <VisualBody
+        visual={visual({
+          visualType: 'GAUGE',
+          values: [{ field: 'PROJECT.HAS_PLAN', aggregation: 'SHARE_TRUE' }],
+          valueTypes: ['BOOLEAN'],
+          groups: [{ ...group(null, [50]), projects: 9, measured: 7 }],
+        })}
+      />,
+    );
+    expect(plain(document.querySelector('.insights__coverage')?.textContent)).toBe(
+      '7 of 9 projects have a value',
+    );
+  });
+});
+
 describe("a chart's figures", () => {
   const bar = (formats?: FigureFormat[]): VisualResult =>
     visual({

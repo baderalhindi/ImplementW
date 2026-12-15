@@ -259,6 +259,8 @@ export function VisualBody({
   // A visual on a record source counts its records: its groups' counts are risks or requests, and no list opens from them.
   const records = isRecordsSource(visual.source) ? visual.source : null;
   const onRisks = records === 'RISKS';
+  const countOf = (group: VisualGroup | undefined) =>
+    (records === null ? null : group?.records) ?? group?.projects ?? 0;
   const projectsHint = (count: number) =>
     records !== null
       ? t(recordWords('recordGroupHint', records), { count })
@@ -345,7 +347,7 @@ export function VisualBody({
           {!noted ? null : onFields ? (
             <FieldCoverage
               count={whole.measured}
-              of={whole.projects}
+              of={countOf(whole)}
               records={records}
               shown={fieldValues[0] === undefined || !isRecordCount(fieldValues[0])}
             />
@@ -369,7 +371,11 @@ export function VisualBody({
             lead={first.format(value)}
           />
           {!noted ? null : onFields ? (
-            <FieldCoverage count={groups[0]?.measured ?? 0} of={groups[0]?.projects ?? 0} />
+            <FieldCoverage
+              count={groups[0]?.measured ?? 0}
+              of={countOf(groups[0])}
+              records={records}
+            />
           ) : (
             <Coverage
               kind="progress"
@@ -403,7 +409,7 @@ export function VisualBody({
               text: text(index),
               color: groupColors?.[index] ?? 'var(--chart-single)',
               href: first.drill(group.key),
-              hint: projectsHint(group.projects),
+              hint: projectsHint(countOf(group)),
               ...(legend === null
                 ? {}
                 : {
@@ -460,10 +466,10 @@ export function VisualBody({
           key: group.key ?? 'none',
           group: group.key,
           count: Math.max(0, group.values[0] ?? 0),
-          projects: group.projects,
+          projects: countOf(group),
           text: text(index),
           href: first.drill(group.key),
-          hint: projectsHint(group.projects),
+          hint: projectsHint(countOf(group)),
           members: undefined as readonly string[] | undefined,
         }))
         .filter((share) => share.count > 0)
@@ -547,7 +553,7 @@ export function VisualBody({
             text: text(index),
             values: group.values,
             href: first.drill(group.key),
-            hint: projectsHint(group.projects),
+            hint: projectsHint(countOf(group)),
             color: groupColors?.[index],
           }))}
           series={series.map((one, index) => ({
@@ -615,7 +621,7 @@ export function VisualBody({
             fieldGroupText(columnsField, null, group, t, language, riskMatrix)
           }
           format={first.format}
-          cellHint={(group) => projectsHint(group.projects)}
+          cellHint={(group) => projectsHint(countOf(group))}
         />
       );
     }

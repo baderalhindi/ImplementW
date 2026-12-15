@@ -228,13 +228,14 @@ public sealed record PortfolioDesignInput(IReadOnlyList<PortfolioVisualInput> Vi
 /// One group of a visual: its key (an item, department or entity id, a status, stage or on-plan code; null for the projects with none, and for the one group of an
 /// ungrouped visual), the stage's name when it is a stage, and one value per measure in the visual's order. A value is null when it cannot be calculated (an average
 /// with nothing measured) or the caller may not see it (an amount). <see cref="Measured"/> and <see cref="ValueEntered"/> say how many projects the averages and the
-/// value cover.
+/// value cover. <see cref="Records"/> is how many records (risks, update requests, follow-up items) a visual of a record source counts in the group; null on a visual
+/// of projects. <see cref="Projects"/> stays the distinct projects they belong to.
 /// </summary>
 /// A heatmap's group is one cell: <see cref="Key"/> and <see cref="Label"/> name its row, <see cref="ColumnKey"/> and <see cref="ColumnLabel"/> its column;
 /// both are null on any other visual.
 public sealed record PortfolioVisualGroup(
     string? Key, BilingualLabel? Label, int Projects, int Measured, int ValueEntered, IReadOnlyList<decimal?> Values, OnPlanStatus? OnPlan,
-    string? ColumnKey = null, BilingualLabel? ColumnLabel = null);
+    string? ColumnKey = null, BilingualLabel? ColumnLabel = null, int? Records = null);
 
 /// <summary>A visual with its figures; <see cref="Groups"/> is null when the caller holds no permission for its grouping, and the dashboard leaves it out.</summary>
 /// A section carries no groups of its own (an empty list): the dashboard draws it from the insights and the dashboard view, each under its own permission.
@@ -1468,7 +1469,8 @@ internal sealed partial class PortfolioDesignService(
                 int revealed = group.Count(m => m.Cell(values[0].Field) is not null);
                 return new PortfolioVisualGroup(
                     key, label, distinct, revealed, revealed,
-                    [.. values.Select(v => Aggregate(v.Aggregation, FieldOf(v.Field)?.Type ?? PortfolioFieldType.Count, group.Select(m => m.Cell(v.Field))))], null);
+                    [.. values.Select(v => Aggregate(v.Aggregation, FieldOf(v.Field)?.Type ?? PortfolioFieldType.Count, group.Select(m => m.Cell(v.Field))))], null,
+                    Records: records is null ? null : group.Count);
             }
 
             List<PortfolioProjectRow> projectRows = [.. group.Select(m => m.Project)];

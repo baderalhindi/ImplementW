@@ -424,6 +424,8 @@ export interface VisualGroup {
   key: string | null;
   label: BilingualLabel | null;
   projects: number;
+  /** On a visual of a record source, how many records (risks, requests) the group counts; `projects` is then the projects they belong to. */
+  records?: number | null;
   measured: number;
   valueEntered: number;
   values: (number | null)[];

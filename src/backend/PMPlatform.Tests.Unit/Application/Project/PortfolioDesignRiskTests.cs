@@ -301,7 +301,7 @@ public sealed class PortfolioDesignRiskTests
         PortfolioVisualGroup card = Assert.Single(Groups(RiskCard(), [a, b, none], records));
 
         Assert.Equal(3m, card.Values[0]);
-        Assert.Equal((2, 3), (card.Projects, card.Measured));
+        Assert.Equal((2, 3, 3), (card.Projects, card.Measured, card.Records));
     }
 
     [Fact]
@@ -356,6 +356,7 @@ public sealed class PortfolioDesignRiskTests
         IReadOnlyList<PortfolioVisualGroup> groups = Groups(Risks(groupField: null, groupBy: PortfolioGroupBy.Sector), [a, b, c], records);
 
         Assert.Equal([(Health.ToString(), 3m, 2), (Education.ToString(), 1m, 1)], groups.Select(g => (g.Key, g.Values[0], g.Projects)));
+        Assert.Equal([3, 1], groups.Select(g => g.Records));
     }
 
     [Fact]

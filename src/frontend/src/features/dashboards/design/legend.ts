@@ -91,6 +91,9 @@ export function legendGroups(
       key: group.key,
       label: group.label,
       projects: sum((cell) => cell.projects),
+      ...(all.some((cell) => typeof cell.records === 'number')
+        ? { records: sum((cell) => cell.records ?? 0) }
+        : {}),
       measured: sum((cell) => cell.measured),
       valueEntered: sum((cell) => cell.valueEntered),
       values: series.map((one) => cells.get(one.key)?.values[0] ?? null),
