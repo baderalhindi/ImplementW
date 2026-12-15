@@ -9,7 +9,6 @@ import { isInternal } from '../access.ts';
 import { followUpApi } from '../api/followUpApi.ts';
 import { type ProjectDetail } from '../api/types.ts';
 import { Detail } from '../components/Detail.tsx';
-import { ImportedLabel } from '../components/FollowUpBadges.tsx';
 import { FollowUpDialog } from '../dialogs/FollowUpDialog.tsx';
 import { formatPoints } from '../presentation.ts';
 
@@ -62,9 +61,7 @@ export function FollowUpPanel(): ReactElement | null {
   return (
     <section className="section overview-card" aria-labelledby="follow-up-heading">
       <div className="section__header">
-        <h2 id="follow-up-heading">
-          {t('projects.followUp.title')} <ImportedLabel batchId={project.projectImportBatchId} />
-        </h2>
+        <h2 id="follow-up-heading">{t('projects.followUp.title')}</h2>
         {mayEdit && (
           <button
             type="button"

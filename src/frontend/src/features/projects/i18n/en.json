@@ -316,10 +316,6 @@
     "ACTION_OVERDUE": "Action overdue",
     "OPEN_OBSTACLE": "Open obstacle"
   },
-  "imported": {
-    "label": "Imported",
-    "title": "Created by an import batch"
-  },
   "followUp": {
     "title": "Follow-up",
     "onPlan": "On-plan indicator",

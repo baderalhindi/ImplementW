@@ -80,8 +80,9 @@ rows and a note. The approver sees `GET /project-import-batch-previews/{id}`, th
 approval validates once more and applies the batch in one transaction.
 
 Imported projects enter in their mapped state as in-flight intake (ADR-014), with a Formal Project ID and an activation stamp (none for
-APPROVED_PLANNED). No registration approval runs again: the batch's approval covers them. They carry `project_import_batch_id`, the
-Imported label. Status mapping: قيد التنفيذ and نشط → ACTIVE; مستقبلي → APPROVED_PLANNED; متوقف → SUSPENDED; منجز → COMPLETED; ملغي → **CLOSED**
+APPROVED_PLANNED). No registration approval runs again: the batch's approval covers them. They carry `project_import_batch_id`. The
+register and the project's page showed it as an "Imported" label until 13 Dec 2026, when the label was removed as not needed; the
+column stays, and a batch's page still lists what it created. Status mapping: قيد التنفيذ and نشط → ACTIVE; مستقبلي → APPROVED_PLANNED; متوقف → SUSPENDED; منجز → COMPLETED; ملغي → **CLOSED**
 (the platform has no Cancelled state); أخرى or blank must be mapped.
 
 The import's events are recorded per batch, with no project scope, so a batch can be rolled back. Rollback is allowed while the batch

@@ -62,7 +62,7 @@ export interface ProjectSummary {
   priorityItemId?: string | null;
   regionItemId?: string | null;
   cityItemId?: string | null;
-  /** The import batch that created the project: its Imported label (R3-4). */
+  /** The import batch that created the project (R3-4). No screen labels the project for it (13 Dec 2026). */
   projectImportBatchId?: string | null;
   declaredPlannedPercent?: number | null;
   declaredActualPercent?: number | null;

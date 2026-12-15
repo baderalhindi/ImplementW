@@ -22,7 +22,7 @@ import { projectsApi } from '../api/projectsApi.ts';
 import { type ProjectSummary } from '../api/types.ts';
 import { Percent } from '@/features/dashboards/insights/figures.tsx';
 
-import { GapValue, ImportedLabel, OnPlanBadge } from '../components/FollowUpBadges.tsx';
+import { GapValue, OnPlanBadge } from '../components/FollowUpBadges.tsx';
 import { ProjectStatusBadge } from '../components/ProjectStatusBadge.tsx';
 import { isForbidden, projectProblemMessage } from '../problems.ts';
 import { type ProjectLookups, useProjectLookups } from '../useProjectLookups.ts';
@@ -325,8 +325,7 @@ function ProjectTable({
                 status={project.status}
                 legacyIntakeDate={project.legacyIntakeDate}
                 isCanceled={project.isCanceled}
-              />{' '}
-              <ImportedLabel batchId={project.projectImportBatchId} />
+              />
             </td>
             <td>
               <OnPlanBadge status={project.indicators?.onPlan} />
