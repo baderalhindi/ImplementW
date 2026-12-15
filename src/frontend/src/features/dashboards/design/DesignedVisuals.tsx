@@ -16,7 +16,7 @@ import {
   useShowsCompletion,
 } from '../insights/insightSections.ts';
 import { emptyPortfolioReason, hasNoData } from '../presentation.ts';
-import { childrenOf, innerGridPlace, isContainer, withoutEmptyInnerRows } from './containers.ts';
+import { childrenOf, containerPlace, innerGridPlace, isContainer } from './containers.ts';
 import { designApi, type Measure, type VisualGroup, type VisualResult } from './designApi.ts';
 import { type FormatChoice, formatAt } from './figureFormat.ts';
 import { VisualBodyBox } from './FitToBox.tsx';
@@ -37,13 +37,11 @@ import {
   rowsOf,
   shownTitle,
   visualName,
-  widenedIntoHidden,
-  withoutEmptyRows,
 } from './visuals.ts';
-import { hasColumns } from './tableColumns.ts';
 import { frameOf, isTextBox } from './textBox.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
 import { isRecordsSource } from './recordFields.ts';
+import { isWithheld, shownOnPage } from './withheld.ts';
 import { countsEveryRisk } from './riskFields.ts';
 import { countsRisks, RiskMatrixContext, useRiskMatrixWhen } from './riskMatrixContext.ts';
 import { DonutSizesProvider } from '../components/DonutSizes.tsx';
@@ -182,15 +180,6 @@ function VisualFrame({
   );
 }
 
-/** A figure the caller may not see at all, such as the value without the amounts permission: left out, as the value card always was. */
-function withheld(visual: VisualResult): boolean {
-  return (
-    visual.measures.length > 0 &&
-    visual.measures.every((measure) => measure === 'VALUE_SAR') &&
-    (visual.groups ?? []).every((group) => group.values.every((value) => value === null))
-  );
-}
-
 /** A section of the dashboard in its design's place, titled as the design names it. */
 function SectionFrame({
   visual,
@@ -314,7 +303,7 @@ function ContainerFrame({
   return (
     <section
       className="visual-container"
-      style={gridPlace(container)}
+      style={containerPlace(container)}
       aria-labelledby={titleId}
       data-visual="CONTAINER"
     >
@@ -458,24 +447,9 @@ export function DesignedVisuals({
     // A text box is the designer's words, for everyone.
     isTextBox(visual) ||
     (visual.section === undefined || visual.section === null
-      ? visual.groups !== null &&
-        !withheld(visual) &&
-        // A column table the caller may not see comes back with no table.
-        (!hasColumns(visual) || (visual.table !== null && visual.table !== undefined))
+      ? !isWithheld(visual)
       : sectionShown(visual, sources));
-  // A container keeps the visuals the caller may see, with the inner rows they leave empty taken out; one with none left is left out.
-  const visible = onThisPage.flatMap((visual) => {
-    if (!isContainer(visual)) {
-      return isShown(visual) ? [visual] : [];
-    }
-    const children = childrenOf(visual).filter(isShown);
-    return children.length === 0 ? [] : [withoutEmptyInnerRows(visual, children)];
-  });
-  // The room a left-out visual had goes to the visuals left in its row, then the rows left empty are taken out.
-  const hidden = onThisPage.filter(
-    (visual) => !visible.some((kept) => placeKey(kept) === placeKey(visual)),
-  );
-  const shown = withoutEmptyRows(widenedIntoHidden(visible, hidden));
+  const shown = shownOnPage(onThisPage, isShown);
   // With one page there are no tabs, and nothing to show is shown as nothing (as before pages).
   if (pages.length === 1 && shown.length === 0) {
     return null;

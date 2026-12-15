@@ -39,6 +39,7 @@ import {
   withFilter,
 } from './fields.ts';
 import { ColumnsWell } from './ColumnsWell.tsx';
+import { useMayDraw } from './designAccess.ts';
 import { figuresOf, formatOf, takesFormat, withFormat } from './figureFormat.ts';
 import { FigureFormatField } from './FigureFormatField.tsx';
 import { type DataWell, wellsOf } from './dataWells.ts';
@@ -93,6 +94,7 @@ export function DataPanel({
   onChange: (next: Visual) => void;
 }): ReactElement {
   const { t, language } = useI18n();
+  const mayDraw = useMayDraw();
   const source = sourceOf(visual);
   const sourceSelect = takesSource(visual.visualType) ? (
     <SourceSelect
@@ -126,9 +128,32 @@ export function DataPanel({
     );
   }
 
-  const offered = catalogue.filter((field) => aggregationsFor(field, type).length > 0);
+  // Only the fields and figures the person's role shows once drawn (12 Dec 2026): a field as the visual would draw it (withValues), a figure alone
+  // on the visual's grouping.
+  const offered = catalogue.filter((field) => {
+    const [aggregation] = aggregationsFor(field, type);
+    if (aggregation === undefined) {
+      return false;
+    }
+    if (onFields && field.grain === grainOf(visual, catalogue)) {
+      return mayDraw(visual);
+    }
+    const drawn = withValues(visual, type, [{ field: field.key, aggregation }], catalogue);
+    return drawn !== null && mayDraw(drawn);
+  });
   // A visual on Risks counts risks: the Portfolio figures, which count projects, are not offered.
-  const figures = source === 'PROJECTS' ? measuresFor(type) : [];
+  const figures = (source === 'PROJECTS' ? measuresFor(type) : []).filter((measure) =>
+    mayDraw({
+      ...visual,
+      ...NO_FIELD_DATA,
+      columnField: null,
+      measures: [measure],
+      groupBy:
+        onFields && visual.groupField !== undefined && visual.groupField !== null
+          ? firstGrouping(type)
+          : visual.groupBy,
+    }),
+  );
   const sources = [...new Set(offered.map((field) => field.projectionCode))].map((code) => ({
     code,
     name: sourceName(code, language),
@@ -799,12 +824,19 @@ function GroupBySelect({
   const { t } = useI18n();
   const id = useId();
   const grain = grainOf(visual, catalogue);
+  const mayDraw = useMayDraw();
   const fieldsOnly = groupsByFieldOnly(visual.visualType, grain);
-  const groupings = fieldsOnly ? [] : groupBysOf(visual.visualType, sourceOf(visual));
-  const groupFields = drawsFields(visual)
-    ? groupFieldsFor(grain, visual.visualType, catalogue)
-    : [];
   const groupField = visual.groupField ?? null;
+  // Only the groupings the person's role shows (12 Dec 2026), and the one chosen; a field grouping is an ungrouped visual's.
+  const groupings = (fieldsOnly ? [] : groupBysOf(visual.visualType, sourceOf(visual))).filter(
+    (groupBy) =>
+      (groupField === null && groupBy === visual.groupBy) ||
+      mayDraw({ ...visual, groupBy, groupField: null }),
+  );
+  const groupFields =
+    drawsFields(visual) && (groupField !== null || mayDraw({ ...visual, groupBy: 'NONE' }))
+      ? groupFieldsFor(grain, visual.visualType, catalogue)
+      : [];
   const dateField =
     groupField !== null &&
     groupFields.some((field) => field.key === groupField && isDateType(field.type));
