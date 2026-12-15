@@ -112,7 +112,6 @@ function Recent({ catalogue }: { catalogue: ReportCatalogueEntry[] }): ReactElem
 
 export function ReportsCenterPage(): ReactElement {
   const { t } = useI18n();
-  const compose = useCan('REPORT_COMPOSE');
   const { params, setFilter, setFilters } = useListParams();
   const query = params.get('q') ?? '';
   const family = familyOfSlug(params.get('family') ?? undefined);
@@ -123,17 +122,7 @@ export function ReportsCenterPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title={t('reports.center.title')}
-        description={t('reports.center.description')}
-        actions={
-          compose ? (
-            <Link className="button" to="/reports/explorer">
-              {t('reports.nav.explorer')}
-            </Link>
-          ) : undefined
-        }
-      />
+      <PageHeader title={t('reports.center.title')} description={t('reports.center.description')} />
       <FilterBar
         fields={[
           {

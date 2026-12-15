@@ -2,7 +2,6 @@
   "nav": {
     "label": "Reports",
     "center": "Reports Center",
-    "explorer": "Custom report builder",
     "savedViews": "Saved views",
     "exports": "Export history"
   },

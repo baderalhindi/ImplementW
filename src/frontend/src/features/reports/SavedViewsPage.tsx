@@ -97,15 +97,7 @@ export function SavedViewsPage(): ReactElement {
 
   return (
     <>
-      <PageHeader
-        title={title}
-        description={t('reports.savedViews.description')}
-        actions={
-          <Link className="button" to="/reports/explorer">
-            {t('reports.nav.explorer')}
-          </Link>
-        }
-      />
+      <PageHeader title={title} description={t('reports.savedViews.description')} />
       <PageNotice notice={notice} />
       {loading && data === undefined ? (
         <LoadingState />

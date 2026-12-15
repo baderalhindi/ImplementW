@@ -651,6 +651,18 @@ describe('navigation, accessibility and language', () => {
     ]);
   });
 
+  test('the custom report builder is offered nowhere, to a composer either (15 Dec 2026)', async () => {
+    for (const path of ['/reports', '/reports/saved-views']) {
+      at(path);
+      await screen.findByRole('heading', { level: 1 });
+      await waitFor(() => {
+        expect(document.querySelector('[role="status"].state--loading')).toBeNull();
+      });
+      expect(document.querySelector('a[href="/reports/explorer"]')).toBeNull();
+      cleanup();
+    }
+  });
+
   test.each([
     ['/reports'],
     ['/reports/financial/FINANCIAL_PERFORMANCE'],

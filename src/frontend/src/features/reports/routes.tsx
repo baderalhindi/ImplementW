@@ -96,14 +96,14 @@ export const reportRoutes: RouteObject[] = [
 
 /**
  * The Reports group (navigation, not protection): the centre for AHDA's business roles — a report's rows are projects, so a
- * holder of PROJECT_VIEW — and none for an external user (ADR-019: no reports); the explorer and saved views for ADR-019's
- * composers; the exports for those who may export.
+ * holder of PROJECT_VIEW — and none for an external user (ADR-019: no reports); saved views for ADR-019's composers; the
+ * exports for those who may export. The custom report builder (SCR-138) is not offered anywhere (the user, 15 Dec 2026: Design dashboard serves
+ * instead); its address still opens for a composer.
  */
 export function reportNavigation(user: SessionUser): NavigationItem[] {
   return isInternal(user)
     ? [
         { to: '/reports', label: 'reports.nav.center', end: true, permissions: ['PROJECT_VIEW'] },
-        { to: '/reports/explorer', label: 'reports.nav.explorer', permissions: ['REPORT_COMPOSE'] },
         {
           to: '/reports/saved-views',
           label: 'reports.nav.savedViews',
