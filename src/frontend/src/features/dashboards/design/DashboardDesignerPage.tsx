@@ -29,6 +29,7 @@ import {
   type Cell,
   changedAt,
   childrenOf,
+  containerPlace,
   CONTAINER_MIN_HEIGHT,
   innerGridPlace,
   isContainer,
@@ -942,8 +943,8 @@ export function DashboardDesignerPage(): ReactElement {
       // Sizing snaps to a tenth of a column and of a row (20 Nov 2026: "4.5 or 4.7, like float numbers").
       const columns = tenth(((clientX - active.startX) * (size.rtl ? -1 : 1)) / size.column);
       const rows = tenth((clientY - active.startY) / size.row);
-      // Sizing stops at the grid's (or the container's) end edge, never at what the visual holds (a container's visuals scale with it); it
-      // never moves the visual.
+      // Sizing stops at the grid's (or the container's) end edge, and a container's at the visuals inside it, which keep their
+      // places and sizes (`containerResized`); it never moves the visual.
       const container = containerOf(active.before, active.from);
       const across = container?.layoutWidth ?? COLUMNS;
       const sized = {
@@ -1286,7 +1287,7 @@ export function DashboardDesignerPage(): ReactElement {
             ? ' is-drop-target'
             : ''
         }`}
-        style={gridPlace(container)}
+        style={containerPlace(container)}
         aria-label={visualName(container, language)}
         data-visual-key={container.key}
         aria-current={container.key === selectedKey ? 'true' : undefined}

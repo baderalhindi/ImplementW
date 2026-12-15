@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   changedAt,
+  containerPlace,
   containerResized,
   innerGridPlace,
   moved,
@@ -202,45 +203,44 @@ describe('moving and sizing a container', () => {
     expect(onDashboard(after, b)).toEqual({ column: 4, row: 12 });
   });
 
-  test('a container is sized freely, down to one column by its title bar and one row, and its children scale with it (20 Nov 2026)', () => {
+  test('sizing a container changes its frame only: its children keep their places and sizes (15 Dec 2026)', () => {
+    const box = container('Box', [2, 0, 8, 6], children);
+    const larger = containerResized(box, 10, 11);
+    expect(placeOf(larger)).toEqual([2, 0, 10, 11]);
+    expect(larger.children).toEqual(children);
+    const smaller = containerResized(box, 7.5, 5.2);
+    expect(placeOf(smaller)).toEqual([2, 0, 7.5, 5.2]);
+    expect(smaller.children).toEqual(children);
+  });
+
+  test('a container stops at the visuals it holds, and at the grid’s end edge', () => {
     const box = container('Box', [4, 0, 8, 6], children);
-    // Half the columns, and the five inner rows to two: each child's place and size scaled, at least one by one, none overlapping.
-    const half = containerResized(box, 4, 3);
-    expect(placeOf(half)).toEqual([4, 0, 4, 3]);
-    expect(half.children?.map(placeOf)).toEqual([
-      [0, 0, 2, 1],
-      [2, 0.4, 1.5, 1.2],
-    ]);
-    // The least: one column, the title bar over one inner row; children at one by one, stacked, grow the container to hold them.
     const least = containerResized(box, 0.5, 1);
-    expect(least.children?.map(placeOf)).toEqual([
-      [0, 0, 1, 1],
-      [0, 1, 1, 1],
-    ]);
-    expect(placeOf(least)).toEqual([4, 0, 1, 3]);
+    // B reaches column 7 and inner row 4, under the title bar's row.
+    expect(placeOf(least)).toEqual([4, 0, 7, 5]);
+    expect(least.children).toEqual(children);
+    expect(placeOf(containerResized(box, 12, 6))).toEqual([4, 0, 8, 6]);
+    // An empty one goes down to one column, its title bar and one row.
     expect(placeOf(containerResized(container('Empty', [0, 0, 6, 6]), 0.5, 1))).toEqual([
       0, 0, 1, 2,
     ]);
-    // Larger scales them up, up to the grid's end edge.
-    const larger = containerResized(box, 12, 11);
-    expect(placeOf(larger)).toEqual([4, 0, 8, 11]);
-    expect(larger.children?.map(placeOf)).toEqual([
-      [0, 0, 4, 4],
-      [4, 2, 3, 6],
-    ]);
   });
 
-  test('sizing a container through the settings (changedAt) scales its children from the size it had', () => {
+  test('sizing a container through the settings (changedAt) keeps its children as they were', () => {
     const box = container('Box', [0, 0, 8, 6], children);
-    const sized = changedAt([box], top, { ...box, layoutWidth: 4, layoutHeight: 3.5 });
-    expect(placeOf(named(sized, 'Box'))).toEqual([0, 0, 4, 3.5]);
-    expect(named(sized, 'Box')?.children?.map(placeOf)).toEqual([
-      [0, 0, 2, 1],
-      [2, 0.5, 1.5, 1.5],
-    ]);
-    // Moved, not sized: the children are as they were.
-    const moved = changedAt([box], top, { ...box, layoutColumn: 2 });
-    expect(named(moved, 'Box')?.children).toEqual(children);
+    const sized = changedAt([box], top, { ...box, layoutWidth: 7.5, layoutHeight: 3.5 });
+    expect(placeOf(named(sized, 'Box'))).toEqual([0, 0, 7.5, 5]);
+    expect(named(sized, 'Box')?.children).toEqual(children);
+  });
+});
+
+test('a container’s visuals keep their padding from what it holds, not from its frame (15 Dec 2026)', () => {
+  const held = { '--held-columns': '7', '--held-rows': '5' };
+  const box = container('Box', [0, 0, 8, 6], [card('A', [0, 0, 4, 2]), card('B', [4, 1, 3, 3])]);
+  expect(containerPlace(box)).toMatchObject({ '--visual-width': '8', ...held });
+  expect(containerPlace(containerResized(box, 12, 10))).toMatchObject({
+    '--visual-width': '12',
+    ...held,
   });
 });
 

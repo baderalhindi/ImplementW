@@ -16,7 +16,13 @@ import {
   useShowsCompletion,
 } from '../insights/insightSections.ts';
 import { emptyPortfolioReason, hasNoData } from '../presentation.ts';
-import { childrenOf, innerGridPlace, isContainer, withoutEmptyInnerRows } from './containers.ts';
+import {
+  childrenOf,
+  containerPlace,
+  innerGridPlace,
+  isContainer,
+  withoutEmptyInnerRows,
+} from './containers.ts';
 import { designApi, type Measure, type VisualGroup, type VisualResult } from './designApi.ts';
 import { VisualBodyBox } from './FitToBox.tsx';
 import { onPage, pageFromParam, pagesOf } from './pages.ts';
@@ -312,7 +318,7 @@ function ContainerFrame({
   return (
     <section
       className="visual-container"
-      style={gridPlace(container)}
+      style={containerPlace(container)}
       aria-labelledby={titleId}
       data-visual="CONTAINER"
     >
