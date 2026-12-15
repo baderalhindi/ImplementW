@@ -195,23 +195,23 @@ export function ScheduleManager({
         <div className="section__header">
           <h2 id="schedule-activities">{t('schedule.activities.title')}</h2>
           {planEditable && (
-            <ImportAction
-              collectionPath="/schedule-activities"
-              registerName={t('dataImport.registers.SCHEDULE_ACTIVITY.name')}
-              permission="SCHEDULE_EDIT"
-              onImported={view.reload}
-            />
-          )}
-          {planEditable && (
-            <button
-              type="button"
-              className="button button--primary"
-              onClick={() => {
-                setDialog({ kind: 'activity', activityId: null });
-              }}
-            >
-              {t('schedule.actions.addActivity')}
-            </button>
+            <span className="tasks__actions">
+              <ImportAction
+                collectionPath="/schedule-activities"
+                registerName={t('dataImport.registers.SCHEDULE_ACTIVITY.name')}
+                permission="SCHEDULE_EDIT"
+                onImported={view.reload}
+              />
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() => {
+                  setDialog({ kind: 'activity', activityId: null });
+                }}
+              >
+                {t('schedule.actions.addActivity')}
+              </button>
+            </span>
           )}
         </div>
         {data.activities.length === 0 ? (
