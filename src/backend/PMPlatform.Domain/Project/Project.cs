@@ -17,10 +17,15 @@ public sealed class Project : AuditedEntity, IDeletable
     /// <summary>Free text in the language entered (ADR-012; ERD E-7).</summary>
     public required NarrativeText Title { get; set; }
 
-    /// <summary>The English title RPMO's register gives beside the Arabic one (the 5 Nov 2026 review §4.2). Optional.</summary>
+    /// <summary>
+    /// The English title beside the Arabic one (the 5 Nov 2026 review §4.2). Optional: a screen in English shows it, else <see cref="Title"/>.
+    /// Each English field below works the same way (4 Dec 2026: every imported text has an Arabic and an English version).
+    /// </summary>
     public string? TitleEn { get; set; }
 
     public NarrativeText? Description { get; set; }
+
+    public string? DescriptionEn { get; set; }
 
     /// <summary>Master data item of catalogue PROJECT_CLASSIFICATION.</summary>
     public Guid ClassificationItemId { get; set; }
@@ -130,7 +135,11 @@ public sealed class Project : AuditedEntity, IDeletable
     /// <summary>The obstacle holding the project up.</summary>
     public NarrativeText? CurrentObstacle { get; set; }
 
+    public string? CurrentObstacleEn { get; set; }
+
     public NarrativeText? NextAction { get; set; }
+
+    public string? NextActionEn { get; set; }
 
     /// <summary>Who is to take the next action, as RPMO names them: a person or an entity, free text.</summary>
     public string? NextActionOwner { get; set; }

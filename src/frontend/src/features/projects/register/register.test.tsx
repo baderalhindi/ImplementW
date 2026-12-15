@@ -74,6 +74,21 @@ function openRegister(
 }
 
 describe('SCR-025 Project Register', () => {
+  test('names each project in the interface language: English shows the English name, Arabic the Arabic (4 Dec 2026)', async () => {
+    const bilingual = [
+      projectSummary({
+        id: '4d4d4d4d-0000-4000-8000-000000000009',
+        title: { text: 'طريق الساحل', language: 'AR' },
+        titleEn: 'Coastal road',
+      }),
+    ];
+    openRegister('/projects', reviewerSession(), bilingual);
+    const table = await screen.findByRole('table', { name: en('projects.register.title') });
+    const link = await within(table).findByRole('link', { name: 'Coastal road' });
+    expect(link.getAttribute('lang')).toBe('en');
+    expect(within(table).queryByText('طريق الساحل')).toBeNull();
+  });
+
   test('shows the projects the API returns, most recently changed first, with state, identifier and manager', async () => {
     const api = openRegister('/projects', reviewerSession());
 

@@ -562,6 +562,25 @@ describe('MOD-003 Change Status', () => {
     expect(await screen.findByText(en('projects.done.activated'))).toBeTruthy();
     expect(api.requestsTo('POST', /\/activate$/)).toHaveLength(1);
   });
+
+  test('activation without an active baseline says what is missing, not "something went wrong"', async () => {
+    const user = userEvent.setup();
+    const api = openWorkspace(
+      projectDetail({ status: 'APPROVED_PLANNED', formalProjectId: 'PRJ-000001' }),
+      reviewerSession(),
+    );
+    api.on('POST', /\/activate$/, problem(422, 'SCHEDULE_ACTIVE_BASELINE_REQUIRED'));
+
+    await user.click(
+      await screen.findByRole('button', { name: en('projects.actions.changeStatus') }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: en('projects.changeStatus.confirm') }),
+    );
+
+    expect(await screen.findByText(en('projects.problems.activeBaselineRequired'))).toBeTruthy();
+  });
 });
 
 describe('SCR-035 Project Location', () => {

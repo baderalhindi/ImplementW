@@ -24,6 +24,8 @@ export interface ProjectMilestoneDetail {
   projectScheduleId: string;
   scheduleActivityId: string | null;
   title: NarrativeText;
+  /** The English title (4 Dec 2026): a screen in English shows it, else the title. */
+  titleEn?: string | null;
   milestoneCategoryItemId: string;
   forecastDate: string;
   status: ProjectMilestoneStatus;
@@ -41,6 +43,7 @@ export interface ProjectMilestoneDetail {
 export interface ProjectMilestoneRequest {
   scheduleActivityId: string | null;
   title: NarrativeTextRequest;
+  titleEn: string | null;
   milestoneCategoryItemId: string;
   forecastDate: string;
   sortOrder: number;

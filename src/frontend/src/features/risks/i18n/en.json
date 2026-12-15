@@ -132,7 +132,9 @@
     "actionType": "Response",
     "actionTitle": "Action",
     "actionDescription": "Details",
-    "dueDate": "Target date"
+    "dueDate": "Target date",
+    "titleEn": "English title",
+    "descriptionEn": "English description"
   },
   "fieldErrors": {
     "identifiedInFuture": "The identified date cannot be after today.",
@@ -147,7 +149,8 @@
     "chooseCategory": "Choose a category",
     "categoriesUnreadable": "The risk categories cannot be read, so the category is shown by its ID.",
     "categoriesUnreadableCreate": "The risk categories cannot be read, so a risk cannot be registered here. Reading them needs the master data view permission.",
-    "nextReviewHint": "Optional. Not before the identified date."
+    "nextReviewHint": "Optional. Not before the identified date.",
+    "englishHint": "Optional. Screens in English show it; without it they show the title above."
   },
   "assess": {
     "title": "Assess {risk}",

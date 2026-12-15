@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using PMPlatform.Application.Common.DataImport;
 using PMPlatform.Infrastructure.DataImport;
+using PMPlatform.Domain.Common;
 
 namespace PMPlatform.Tests.Unit.Infrastructure.DataImport;
 
@@ -28,7 +29,7 @@ public sealed class XlsxImportWorkbookTests
         byte[] template = _workbook.WriteTemplate(Columns, new Dictionary<string, IReadOnlyList<ImportReferenceValue>>
         {
             ["code"] = [new ImportReferenceValue("=HYPERLINK()", "قيمة", "Value")],
-        });
+        }, Language.Ar);
 
         ImportSheet sheet = Assert.IsType<ImportSheet>(_workbook.Read(new MemoryStream(template), rowLimit: 10));
 
@@ -43,10 +44,27 @@ public sealed class XlsxImportWorkbookTests
         Assert.Contains("""s="5" t="inlineStr"><is><t xml:space="preserve">=HYPERLINK()</t>""", references, StringComparison.Ordinal);
     }
 
+    /// <summary>4 Dec 2026: the English template reads left to right and describes its columns and values in English only.</summary>
+    [Fact]
+    public void TheEnglishTemplateIsInEnglishAndTheArabicOneInArabic()
+    {
+        Dictionary<string, IReadOnlyList<ImportReferenceValue>> values = new() { ["code"] = [new ImportReferenceValue("V1", "قيمة", "Value")] };
+        byte[] english = _workbook.WriteTemplate(Columns, values, Language.En);
+        byte[] arabic = _workbook.WriteTemplate(Columns, values, Language.Ar);
+
+        Assert.DoesNotContain("rightToLeft", Part(english, "xl/worksheets/sheet1.xml"), StringComparison.Ordinal);
+        Assert.Contains("rightToLeft=\"1\"", Part(arabic, "xl/worksheets/sheet1.xml"), StringComparison.Ordinal);
+        Assert.DoesNotContain("الرمز", Part(english, "xl/worksheets/sheet2.xml"), StringComparison.Ordinal);
+        Assert.Contains(">Value<", Part(english, "xl/worksheets/sheet3.xml"), StringComparison.Ordinal);
+        Assert.DoesNotContain("قيمة", Part(english, "xl/worksheets/sheet3.xml"), StringComparison.Ordinal);
+        Assert.Contains(">قيمة<", Part(arabic, "xl/worksheets/sheet3.xml"), StringComparison.Ordinal);
+        Assert.Contains("الأعمدة", Part(arabic, "xl/workbook.xml"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ATemplateWithNoReferenceValuesHasNoReferenceSheet()
     {
-        byte[] template = _workbook.WriteTemplate(Columns, new Dictionary<string, IReadOnlyList<ImportReferenceValue>>());
+        byte[] template = _workbook.WriteTemplate(Columns, new Dictionary<string, IReadOnlyList<ImportReferenceValue>>(), Language.En);
 
         using ZipArchive zip = new(new MemoryStream(template));
         Assert.Null(zip.GetEntry("xl/worksheets/sheet3.xml"));

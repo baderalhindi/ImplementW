@@ -13,7 +13,11 @@ internal static class ProjectTaskMapping
         return new ProjectTaskDetail(
             t.Id, t.ProjectId, t.ScheduleActivityId, t.ParentTaskId, t.Title, t.Description, t.AssigneeUserId, t.PriorityItemId, t.Status, t.PlannedStartDate,
             t.PlannedFinishDate, t.PlannedDurationDays, t.ActualStartDate, t.ActualFinishDate, t.ActualPercentComplete, TaskProgressRollup.PercentOf(t, own),
-            own.Count(s => ProjectTaskWorkflow.IsLive(s.Status)), t.BlockedReason, t.CompletedAt, t.ReopenedCount, t.CreatedAt, t.CreatedBy, t.UpdatedAt, t.UpdatedBy);
+            own.Count(s => ProjectTaskWorkflow.IsLive(s.Status)), t.BlockedReason, t.CompletedAt, t.ReopenedCount, t.CreatedAt, t.CreatedBy, t.UpdatedAt, t.UpdatedBy)
+        {
+            TitleEn = t.TitleEn,
+            DescriptionEn = t.DescriptionEn,
+        };
     }
 
     public static TaskDependencyDetail ToDetail(TaskDependency d, Guid projectId) =>

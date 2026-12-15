@@ -15,6 +15,8 @@
   --color-primary-hover: #084638;
   --color-on-primary: #ffffff;
   --color-danger: #a4221b;
+  --color-danger-hover: #861b15;
+  --color-on-danger: #ffffff;
   --color-danger-surface: #fbeaea;
   --color-positive: #155b2f;
   --color-positive-surface: #e6f4ea;
@@ -60,6 +62,8 @@
   --color-primary-hover: #74d2b6;
   --color-on-primary: #0b1f1a;
   --color-danger: #f28b82;
+  --color-danger-hover: #f6aaa3;
+  --color-on-danger: #2a0d0b;
   --color-danger-surface: #3d1c1b;
   --color-positive: #6fcf8f;
   --color-positive-surface: #17321f;
@@ -1211,6 +1215,13 @@ h3 {
   border-inline-start-color: var(--color-warning);
 }
 
+/* Guidance rather than an outcome: what a page is waiting for (a project not Active yet, 5 Dec 2026). */
+.notice--info {
+  background: var(--color-info-surface);
+  color: var(--color-info);
+  border-inline-start-color: var(--color-info);
+}
+
 .link-list {
   padding-inline-start: var(--space-6);
 }
@@ -1395,6 +1406,19 @@ h3 {
 .button--danger:hover {
   background: var(--color-danger-surface);
   color: var(--color-danger);
+}
+
+/* A destructive action filled red (Delete in the master-data table, 4 Dec 2026), so it reads apart from the actions beside it. */
+.button--destructive {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+}
+
+.button--destructive:hover {
+  border-color: var(--color-danger-hover);
+  background: var(--color-danger-hover);
+  color: var(--color-on-danger);
 }
 
 .button--quiet {
@@ -2023,6 +2047,75 @@ select.field__input {
 
 .cell--actions-wrap .button + .button {
   margin-inline-start: 0;
+}
+
+/* Approval inbox rows (5 Dec 2026): the project leads, under a quiet line naming the kind of request and its revision. */
+.inbox__request .subject {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  align-items: baseline;
+}
+
+.inbox__request .subject__name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.inbox__request .subject__meta {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.inbox__request .subject__meta::before {
+  content: '· ';
+}
+
+.inbox__request .subject__project {
+  order: 1;
+  flex-basis: 100%;
+  margin-block-start: var(--space-1);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+/* A request with no project keeps its kind as the row's name. */
+.inbox__request .subject:not(:has(.subject__project)) .subject__name {
+  font-size: 1rem;
+  color: var(--color-text);
+}
+
+.inbox__request .cell__link {
+  font-size: 0.9rem;
+}
+
+.inbox__delegated {
+  display: block;
+  margin-block-start: var(--space-1);
+}
+
+.inbox__due {
+  white-space: nowrap;
+}
+
+.inbox__due .badge {
+  margin-inline-start: var(--space-2);
+}
+
+.inbox__due-distance {
+  font-weight: 600;
+}
+
+/* The three decisions side by side where the row has room; they still wrap on a narrow screen. */
+.cell--actions-wrap .inbox__decisions {
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 63.99rem) {
+  .cell--actions-wrap .inbox__decisions {
+    flex-wrap: wrap;
+  }
 }
 
 .pagination {

@@ -4,6 +4,7 @@ using PMPlatform.Application.Common.Validation;
 using PMPlatform.Application.Features.IdentityAccess.Contracts.Administration;
 using PMPlatform.Application.Features.Project.Contracts;
 using PMPlatform.Application.Features.Schedule.Contracts;
+using PMPlatform.Domain.Common;
 
 namespace PMPlatform.Application.Features.Schedule;
 
@@ -22,7 +23,10 @@ internal sealed class ScheduleActivityImportRegister(IScheduleService schedules,
     {
         ["parentActivityId"] = ParentColumn,
         ["name.text"] = NameColumn,
+        ["nameEn"] = NameColumn + "_en",
     };
+
+    private static readonly (ImportColumn Arabic, ImportColumn English) Name = ProjectImportScope.TextColumns(NameColumn, true, "The activity's name.", "اسم النشاط.");
 
     public string Code => ImportRegisterCodes.ScheduleActivity;
 
@@ -36,7 +40,8 @@ internal sealed class ScheduleActivityImportRegister(IScheduleService schedules,
         new(WbsColumn, ImportValueKind.Text, Required: true, "The activity's WBS code, unique in the project.", "رمز هيكل تجزئة العمل للنشاط، فريد في المشروع.") { MaxLength = 50 },
         new(ParentColumn, ImportValueKind.Text, Required: false,
             "The WBS code of the activity it sits under: an existing activity or an earlier row.", "رمز النشاط الأعلى: نشاط قائم أو صف سابق.") { MaxLength = 50 },
-        new(NameColumn, ImportValueKind.Text, Required: true, "The activity's name.", "اسم النشاط.") { MaxLength = 2000 },
+        Name.Arabic,
+        Name.English,
         ProjectImportScope.Language,
         new(StartColumn, ImportValueKind.Date, Required: true, "The requested start date.", "تاريخ البداية المطلوب."),
         new(DurationColumn, ImportValueKind.WholeNumber, Required: true, "The planned duration, in working days: 1 to 9999.", "المدة المخططة بأيام العمل: من 1 إلى 9999."),
@@ -78,14 +83,16 @@ internal sealed class ScheduleActivityImportRegister(IScheduleService schedules,
             return ImportRowResult.Rejected(SortColumn, ValidationCode.OutOfRange);
         }
 
+        (NarrativeText? name, string? nameEn) = ProjectImportScope.Texts(record, NameColumn, Name.English.Key);
         ScheduleActivityDraft draft = new(
             projectId,
             parent,
             record.Text(WbsColumn)!,
-            ProjectImportScope.Narrative(record, NameColumn)!,
+            name!,
             record.Date(StartColumn)!.Value,
             record.WholeNumber(DurationColumn)!.Value,
-            record.WholeNumber(SortColumn) ?? 0);
+            record.WholeNumber(SortColumn) ?? 0,
+            nameEn);
         AdministrationResult<Versioned<ScheduleActivityDetail>> created = await schedules.CreateActivityAsync(context.ActorId, draft, cancellationToken).ConfigureAwait(false);
         return created.Succeeded ? ImportRowResult.Created(created.Value.Value.Id) : AdministrationImportIssues.Rejected(created.Error, ColumnOfField);
     }

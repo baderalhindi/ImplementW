@@ -31,4 +31,6 @@ public sealed record ProjectDraft(
     FundingSource? FundingSource = null,
     string? LegacyReference = null,
     Guid? FollowUpOwnerUserId = null,
-    Guid? ProposedProjectManagerUserId = null);
+    Guid? ProposedProjectManagerUserId = null,
+    string? TitleEn = null,
+    string? DescriptionEn = null);

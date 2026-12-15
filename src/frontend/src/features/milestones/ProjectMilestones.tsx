@@ -5,6 +5,7 @@ import { ImportAction } from '@/features/data-import/ImportAction.tsx';
 import { type SessionUser } from '@/features/identity-access/session/sessionApi.ts';
 import { type ProjectDetail } from '@/features/projects/api/types.ts';
 import { todayUtc } from '@/features/tasks/taskRules.ts';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
 import { type Notice, PageNotice } from '@/shared/ui/PageNotice.tsx';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/States.tsx';
@@ -32,7 +33,7 @@ export function ProjectMilestones({
   project: ProjectDetail;
   user: SessionUser;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const data = useProjectMilestones(project.id);
   const lookups = useMilestoneLookups();
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -45,7 +46,7 @@ export function ProjectMilestones({
   const rowActions = useRowActions<MilestoneEntry>({
     permission: 'SCHEDULE_EDIT',
     changeable: ({ project: owner }) => owner.status !== 'CLOSED',
-    name: ({ milestone }) => milestone.title.text,
+    name: ({ milestone }) => titleIn(milestone, language),
     onEdit: ({ milestone }) => {
       setDialog({ kind: 'edit', fromRow: true, milestoneId: milestone.id });
     },

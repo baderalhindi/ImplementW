@@ -6,7 +6,7 @@ import { usePermissions } from '@/features/identity-access/permissions/permissio
 import { useSession } from '@/features/identity-access/session/useSession.ts';
 import { LifecycleBanner } from '@/features/suspension-closure/components/LifecycleBanner.tsx';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
-import { type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
+import { type Language, type TranslationKey, useI18n } from '@/shared/i18n/i18n.ts';
 import { useSetPageCrumbs } from '@/shared/navigation/pageCrumbs.ts';
 import { PageHeader } from '@/shared/ui/Layout.tsx';
 import { MoreMenu } from '@/shared/ui/MoreMenu.tsx';
@@ -28,13 +28,14 @@ import { ProjectStatusBadge } from '../components/ProjectStatusBadge.tsx';
 import { AssignManagerDialog } from '../dialogs/AssignManagerDialog.tsx';
 import { ChangeStatusDialog } from '../dialogs/ChangeStatusDialog.tsx';
 import { DeleteProjectDialog } from '../dialogs/DeleteProjectDialog.tsx';
-import { languageTag } from '../presentation.ts';
 import { projectProblemMessage } from '../problems.ts';
 import { useProjectLookups } from '../useProjectLookups.ts';
 
 import { rememberedTab, rememberTab, tabOfPath } from './tabGroups.ts';
 import { useWorkspace, type WorkspaceContext } from './workspaceContext.ts';
 import { WorkspaceTabs } from './WorkspaceTabs.tsx';
+import { projectTitle, projectTitleLanguage } from '@/features/projects/projectText.ts';
+import { type ProjectDetail } from '../api/types.ts';
 
 const TAB_LABELS: Record<WorkspaceTabKey, TranslationKey> = {
   overview: 'projects.workspace.tabs.overview',
@@ -75,12 +76,12 @@ type OpenDialog = 'delete' | 'submit' | 'status' | null;
  * CLOSED project's workspace is read-only (TASK-064): its banner says so on every tab, and no tab offers a write.
  */
 /** The project's name for the breadcrumb, once read. */
-function loadedTitle(detail: { title: { text: string } } | undefined): string | null {
-  return detail?.title.text ?? null;
+function loadedTitle(detail: ProjectDetail | undefined, language: Language): string | null {
+  return detail === undefined ? null : projectTitle(detail, language);
 }
 
 export function ProjectWorkspace(): ReactElement | null {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { session } = useSession();
   const { projectId = '' } = useParams();
   const location = useLocation();
@@ -107,7 +108,7 @@ export function ProjectWorkspace(): ReactElement | null {
       ? null
       : `/projects/${projectId}${openTab.path === '' ? '' : `/${openTab.path}`}`;
   const tabLabel = openTab === undefined ? null : t(TAB_LABELS[openTab.key]);
-  const title = loadedTitle(project.data?.data);
+  const title = loadedTitle(project.data?.data, language);
   useSetPageCrumbs(
     title === null
       ? []
@@ -196,8 +197,8 @@ export function ProjectWorkspace(): ReactElement | null {
   return (
     <div className={closed ? 'workspace workspace--read-only' : 'workspace'}>
       <PageHeader
-        title={detail.title.text}
-        titleLanguage={languageTag(detail.title.language)}
+        title={projectTitle(detail, language)}
+        titleLanguage={projectTitleLanguage(detail, language)}
         description={
           detail.formalProjectId === null
             ? t('projects.formalProjectId.notIssuedLong')

@@ -11,13 +11,16 @@ namespace PMPlatform.Api.Models.Schedule;
 /// completes, if any, and its sort order. The status is set by its commands and by WF-05's acceptance, never sent.
 /// </summary>
 public sealed record ProjectMilestoneRequest(
-    Guid? ScheduleActivityId, NarrativeTextRequest? Title, Guid? MilestoneCategoryItemId, DateOnly? ForecastDate, int? SortOrder)
+    Guid? ScheduleActivityId, NarrativeTextRequest? Title, Guid? MilestoneCategoryItemId, DateOnly? ForecastDate, int? SortOrder, string? TitleEn = null)
 {
     internal List<FieldError> Validate(out ProjectMilestoneChanges? changes)
     {
         List<FieldError> errors = [];
         NarrativeText? title = ValidateInputs(errors);
-        changes = errors.Count == 0 ? new ProjectMilestoneChanges(ScheduleActivityId, title!, MilestoneCategoryItemId!.Value, ForecastDate!.Value, SortOrder ?? 0) : null;
+        string? titleEn = RequestValidation.OptionalEnglish(TitleEn, "titleEn", EnglishInputs.TextLength, errors);
+        changes = errors.Count == 0
+            ? new ProjectMilestoneChanges(ScheduleActivityId, title!, MilestoneCategoryItemId!.Value, ForecastDate!.Value, SortOrder ?? 0, titleEn)
+            : null;
         return errors;
     }
 
@@ -46,15 +49,22 @@ public sealed record ProjectMilestoneRequest(
 
 /// <summary>A new milestone of the project's schedule: the project, and the inputs <see cref="ProjectMilestoneRequest"/> describes.</summary>
 public sealed record ProjectMilestoneCreateRequest(
-    Guid? ProjectId, Guid? ScheduleActivityId, NarrativeTextRequest? Title, Guid? MilestoneCategoryItemId, DateOnly? ForecastDate, int? SortOrder)
+    Guid? ProjectId,
+    Guid? ScheduleActivityId,
+    NarrativeTextRequest? Title,
+    Guid? MilestoneCategoryItemId,
+    DateOnly? ForecastDate,
+    int? SortOrder,
+    string? TitleEn = null)
 {
     internal List<FieldError> Validate(out ProjectMilestoneDraft? draft)
     {
         List<FieldError> errors = [];
         RequestValidation.RequireId(ProjectId, "projectId", errors);
         NarrativeText? title = new ProjectMilestoneRequest(ScheduleActivityId, Title, MilestoneCategoryItemId, ForecastDate, SortOrder).ValidateInputs(errors);
+        string? titleEn = RequestValidation.OptionalEnglish(TitleEn, "titleEn", EnglishInputs.TextLength, errors);
         draft = errors.Count == 0
-            ? new ProjectMilestoneDraft(ProjectId!.Value, ScheduleActivityId, title!, MilestoneCategoryItemId!.Value, ForecastDate!.Value, SortOrder ?? 0)
+            ? new ProjectMilestoneDraft(ProjectId!.Value, ScheduleActivityId, title!, MilestoneCategoryItemId!.Value, ForecastDate!.Value, SortOrder ?? 0, titleEn)
             : null;
         return errors;
     }

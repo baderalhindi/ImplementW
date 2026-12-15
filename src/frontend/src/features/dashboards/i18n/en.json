@@ -23,7 +23,9 @@
   "project": {
     "title": "Project dashboard",
     "unavailable": "The project dashboard is not available to you for this project.",
-    "entityRendering": "Shown for your entity: read only, within your entity's scope"
+    "entityRendering": "Shown for your entity: read only, within your entity's scope",
+    "notActiveYet": "Shown once the project is Active.",
+    "notActiveYetNote": "This project is not Active yet, so its health, progress, financial and risk cards have nothing to report. Still missing: an active schedule baseline (Planning → Schedule, approved where the governance profile requires it), then activation (Change status → Activate the project)."
   },
   "projectLanding": {
     "intro": "Open a project to see its dashboard in its overview.",

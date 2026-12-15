@@ -1,7 +1,6 @@
 import { type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { languageTag } from '@/features/projects/presentation.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { TableContainer } from '@/shared/ui/Layout.tsx';
 import { SelectAllHeader, SelectRowCell } from '@/shared/ui/rowSelection.tsx';
@@ -13,6 +12,12 @@ import { concernPath, escalationPath } from '../paths.ts';
 import { escalatedToRole } from '../presentation.ts';
 
 import { EscalationStatusBadge, SeverityBadge } from './ConcernBadges.tsx';
+import {
+  projectTitle,
+  projectTitleLanguage,
+  titleIn,
+  titleLanguage,
+} from '@/features/projects/projectText.ts';
 
 interface EscalationTableProps {
   caption: string;
@@ -102,10 +107,10 @@ export function EscalationTable({
                       <>
                         <Link
                           to={concernPath(concern.projectId, concern.id)}
-                          lang={languageTag(concern.title.language)}
+                          lang={titleLanguage(concern, language)}
                           dir="auto"
                         >
-                          {concern.title.text}
+                          {titleIn(concern, language)}
                         </Link>
                         <span className="cell__aside">
                           {t(`issuesChallenges.type.${concern.concernType}`)}
@@ -115,9 +120,11 @@ export function EscalationTable({
                   </td>
                   <td
                     dir="auto"
-                    lang={project === undefined ? undefined : languageTag(project.title.language)}
+                    lang={
+                      project === undefined ? undefined : projectTitleLanguage(project, language)
+                    }
                   >
-                    {project?.title.text}
+                    {project ? projectTitle(project, language) : undefined}
                   </td>
                   <td>
                     {concern !== undefined && (

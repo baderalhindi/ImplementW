@@ -94,7 +94,9 @@
     "duration": "Duration (working days)",
     "durationHint": "1 to 9999 working days, the first day counted. Every day is a working day until a working calendar is set.",
     "sortOrder": "Sort order",
-    "sortOrderHint": "0 or more. Activities are listed by sort order, then WBS code."
+    "sortOrderHint": "0 or more. Activities are listed by sort order, then WBS code.",
+    "nameEn": "English name",
+    "englishHint": "Optional. Screens in English show it; without it they show the name above."
   },
   "reforecast": {
     "title": "Update forecast",

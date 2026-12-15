@@ -28,6 +28,7 @@ import { isForbidden, projectProblemMessage } from '../problems.ts';
 import { type ProjectLookups, useProjectLookups } from '../useProjectLookups.ts';
 import { ProjectFilters } from './ProjectFilters.tsx';
 import { ITEM_FILTERS, useProjectFilterValues } from './projectFilterValues.ts';
+import { projectTitle, projectTitleLanguage } from '@/features/projects/projectText.ts';
 
 /** The filters each list offers; `q` and `status` everywhere, the rest of the filter bar on the Register only. */
 const FILTERS = ['q', 'status', 'departmentId', 'externalEntityId', ...ITEM_FILTERS] as const;
@@ -46,7 +47,7 @@ interface ProjectListProps {
  * the caller's scope reaches (TASK-041, I-01 to I-05); the screen adds nothing and hides nothing.
  */
 export function ProjectList({ user, mine, basePath }: ProjectListProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { params, page, setFilter, setFilters, goToPage } = useListParams();
   const lookups = useProjectLookups();
   const { q, status, departmentId, externalEntityId, itemFilters, itemKey } =
@@ -135,7 +136,9 @@ export function ProjectList({ user, mine, basePath }: ProjectListProps): ReactEl
                         setConfirmation({
                           title: t(`${bulkText}.deleteTitle`, { count: deletable.length }),
                           body: t(`${bulkText}.deleteBody`, {
-                            names: deletable.map((project) => project.title.text).join('، '),
+                            names: deletable
+                              .map((project) => projectTitle(project, language))
+                              .join('، '),
                           }),
                           confirmLabel: t(`${bulkText}.delete`, { count: deletable.length }),
                           destructive: true,
@@ -263,7 +266,7 @@ function ProjectTable({
   /** The register's commands for the chosen projects, beside Export selected. */
   bulkActions: ReactNode;
 }): ReactElement {
-  const { t, formatDateTime } = useI18n();
+  const { t, formatDateTime, language } = useI18n();
   return (
     <TableContainer
       caption={caption}
@@ -295,14 +298,18 @@ function ProjectTable({
       <tbody>
         {projects.map((project) => (
           <tr key={project.id}>
-            <SelectRowCell id={project.id} name={project.title.text} selection={selection} />
+            <SelectRowCell
+              id={project.id}
+              name={projectTitle(project, language)}
+              selection={selection}
+            />
             <td>
               <Link
                 to={`/projects/${project.id}`}
-                lang={project.title.language.toLowerCase()}
+                lang={projectTitleLanguage(project, language)}
                 dir="auto"
               >
-                {project.title.text}
+                {projectTitle(project, language)}
               </Link>
             </td>
             <td dir="ltr" className="cell--ltr">
@@ -354,7 +361,7 @@ function ProjectTable({
               {mayEdit && (project.status === 'DRAFT' || project.status === 'RETURNED') && (
                 <Link className="button" to={`/projects/${project.id}/edit`}>
                   {t('common.actions.edit')}{' '}
-                  <span className="visually-hidden">{project.title.text}</span>
+                  <span className="visually-hidden">{projectTitle(project, language)}</span>
                 </Link>
               )}
             </td>

@@ -17,6 +17,7 @@ internal static class ProjectMapping
         p.ProjectImportBatchId, ToFollowUp(p), indicators, p.TitleEn, p.IsStrategic, p.EntityContactUserId, p.IsCanceled)
     {
         ProposedProjectManagerUserId = p.ProposedProjectManagerUserId,
+        DescriptionEn = p.DescriptionEn,
         MaskedFields = revealsAmounts ? [] : [ProjectDetail.RegistrationBudgetSarField],
     };
 
@@ -24,24 +25,26 @@ internal static class ProjectMapping
         p.Id, p.FormalProjectId, p.Title, p.ClassificationItemId, p.DepartmentId, p.ExternalEntityId, p.ProjectManagerUserId, p.LifecycleState,
         p.ParticipationMode, p.LegacyIntakeDate, p.UpdatedAt, p.LegacyReference, p.StrategicPortfolioItemId, p.StrategicInitiativeItemId,
         p.PriorityItemId, p.RegionItemId, p.CityItemId, p.ProjectImportBatchId, p.DeclaredPlannedPercent, p.DeclaredActualPercent,
-        p.CurrentObstacle, indicators, p.EntityContactUserId, p.IsCanceled);
+        p.CurrentObstacle, indicators, p.EntityContactUserId, p.IsCanceled, p.TitleEn, p.CurrentObstacleEn);
 
     public static ProjectFollowUpDetail ToFollowUp(ProjectEntity p) => new(
         p.CurrentObstacle, p.NextAction, p.NextActionOwner, p.NextActionDueDate, p.DeclaredPlannedPercent, p.DeclaredActualPercent,
-        p.DeclaredPlannedSpendPercent, p.DeclaredActualSpendPercent, p.DeclaredAsOf, p.DeclaredSource, p.EntityUpdateCompliant);
+        p.DeclaredPlannedSpendPercent, p.DeclaredActualSpendPercent, p.DeclaredAsOf, p.DeclaredSource, p.EntityUpdateCompliant, p.CurrentObstacleEn, p.NextActionEn);
 
     /// <summary>The registration fields as they stand, to compare an edit against.</summary>
     public static ProjectDraft ToDraft(ProjectEntity p) => new(
         p.Title, p.Description, p.ClassificationItemId, p.DepartmentId, p.ExternalEntityId, p.ParticipationMode, p.GovernanceProfileItemId,
         p.RegistrationBudgetSar, p.PlannedStartDate, p.PlannedEndDate, p.RegionItemId, p.CityItemId, p.Latitude, p.Longitude,
         p.StrategicPortfolioItemId, p.StrategicInitiativeItemId, p.PriorityItemId, p.FundingSource, p.LegacyReference, p.FollowUpOwnerUserId,
-        p.ProposedProjectManagerUserId);
+        p.ProposedProjectManagerUserId, p.TitleEn, p.DescriptionEn);
 
     /// <summary>Writes the registration fields of <paramref name="draft"/> onto the project.</summary>
     public static void Apply(ProjectDraft draft, ProjectEntity p)
     {
         p.Title = draft.Title;
         p.Description = draft.Description;
+        p.TitleEn = draft.TitleEn;
+        p.DescriptionEn = draft.DescriptionEn;
         p.ClassificationItemId = draft.ClassificationItemId;
         p.DepartmentId = draft.DepartmentId;
         p.ExternalEntityId = draft.ExternalEntityId;

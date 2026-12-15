@@ -15,7 +15,7 @@ import { fieldMessage } from '@/features/identity-access/problems.ts';
 import { ApiError, type FieldIssue } from '@/shared/api/httpClient.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
-import { ChevronIcon } from '@/shared/ui/ActionIcons.tsx';
+import { ChevronIcon, RedoIcon, UndoIcon } from '@/shared/ui/ActionIcons.tsx';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
 import { HelpTip } from '@/shared/ui/HelpTip.tsx';
 import { PageHeader } from '@/shared/ui/Layout.tsx';
@@ -30,8 +30,9 @@ import {
   type Cell,
   changedAt,
   childrenOf,
-  CONTAINER_MIN_HEIGHT,
+  containerPlace,
   groupShifted,
+  CONTAINER_MIN_HEIGHT,
   innerGridPlace,
   isContainer,
   moved,
@@ -78,12 +79,22 @@ import {
   type TextIssue,
   withoutRefusedText,
 } from './textBox.ts';
+import { isWithheld, shownOnPage } from './withheld.ts';
+import { drawableVariant, useMayDraw } from './designAccess.ts';
 import { TextBoxBody } from './TextBoxBody.tsx';
 import { VisualBody } from './VisualBody.tsx';
 import { edgeScroller } from './edgeScroll.ts';
 import { type Guide, guidesFor, snappedPlace, snappedSize } from './guides.ts';
 import { VisualBodyBox } from './FitToBox.tsx';
 import { VisualIcon } from './VisualIcon.tsx';
+import {
+  historyKey,
+  historyOf,
+  recorded,
+  redone,
+  undone,
+  type UndoHistory,
+} from './undoHistory.ts';
 import { type SizeBounds, VisualSettings } from './VisualSettings.tsx';
 import {
   COLUMNS,
@@ -197,6 +208,7 @@ function withoutFigures(visual: VisualResult): Visual {
     formats: visual.formats,
     showLegend: visual.showLegend,
     legendPosition: visual.legendPosition,
+    legendColors: visual.legendColors,
     showCoverage: visual.showCoverage,
     text: visual.text,
     map: visual.map,
@@ -240,6 +252,16 @@ function figuresBasis(visual: Visual): string {
     rankColumn,
     rankOrder,
   });
+}
+
+/** A design's visuals the caller's role shows, page by page, laid out as their dashboard lays them out (`shownOnPage`). */
+function shownToCaller(visuals: VisualResult[]): VisualResult[] {
+  const shown = (visual: VisualResult) =>
+    isTextBox(visual) ||
+    (visual.section !== undefined && visual.section !== null) ||
+    !isWithheld(visual);
+  const pages = [...new Set(visuals.map(pageOf))];
+  return pages.flatMap((page) => shownOnPage(onPage(visuals, page), shown));
 }
 
 /** Each visual's figures by its key, a container's children's too: the API answers a design in the order it was sent. */
@@ -287,6 +309,35 @@ function withoutVisuals(all: Draft[], keys: readonly string[], keepVisuals: bool
   }, all);
 }
 
+/** What undo and redo go back and forth between: every page's visuals, and the pages. */
+interface DesignState {
+  design: Draft[];
+  pages: DesignPage[];
+}
+
+const sameState = (a: DesignState, b: DesignState): boolean =>
+  sameDesign(plain(a.design), plain(b.design)) &&
+  JSON.stringify(a.pages) === JSON.stringify(b.pages);
+
+/** The page to show once the design goes from `from` to `to`: the one shown, if it changed or none did, else the first that changed. */
+function pageOfStep(from: DesignState, to: DesignState, shown: number): number {
+  const count = Math.max(from.pages.length, to.pages.length);
+  const changed = (number: number) =>
+    !sameDesign(plain(onPage(from.design, number)), plain(onPage(to.design, number))) ||
+    JSON.stringify(from.pages[number - 1]) !== JSON.stringify(to.pages[number - 1]);
+  const first = Array.from({ length: count }, (_, index) => index + 1).find(changed);
+  const target = first === undefined || changed(shown) ? shown : first;
+  return Math.max(1, Math.min(target, to.pages.length));
+}
+
+/** A key pressed in a box being typed in, or in a dialog: its own undo, or none, not the design's. */
+const typesText = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    target.closest('textarea, dialog, [role="dialog"]') !== null ||
+    (target instanceof HTMLInputElement &&
+      !['checkbox', 'radio', 'button', 'range', 'color'].includes(target.type)));
+
 export function DashboardDesignerPage(): ReactElement {
   const { t, language } = useI18n();
   const [saved, setSaved] = useState<Visual[] | null>(null);
@@ -309,7 +360,9 @@ export function DashboardDesignerPage(): ReactElement {
   };
   const [isStandard, setIsStandard] = useState(true);
   // A design per user (2 Dec 2026): who may only design for themselves saves their own, and may go back to the shared one.
-  const own = useDesignMode() === 'own';
+  const designMode = useDesignMode();
+  const mayDraw = useMayDraw();
+  const own = designMode === 'own';
   const [isPersonal, setIsPersonal] = useState(false);
   /** The "Use the shared design" confirmation, while it is asked. */
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -343,6 +396,10 @@ export function DashboardDesignerPage(): ReactElement {
   const [removingKeys, setRemovingKeys] = useState<readonly string[]>([]);
   // A tile dragged from the gallery: its name follows the pointer until it is dropped.
   const [ghost, setGhost] = useState<{ x: number; y: number; label: string } | null>(null);
+  // Undo and redo (9 Dec 2026): the design's states before each change, null until it is read.
+  const [history, setHistory] = useState<UndoHistory<DesignState> | null>(null);
+  // How the next design seen is taken: as a new start (a design read), as the same state (widgets split from one section), or as a change.
+  const historyStart = useRef<'reset' | 'absorb' | null>('reset');
   // A click that ends a drag from the gallery adds nothing more.
   const draggedFromGallery = useRef(false);
   const canvas = useRef<HTMLDivElement>(null);
@@ -395,24 +452,31 @@ export function DashboardDesignerPage(): ReactElement {
   };
 
   /** Puts a loaded design in the designer, each visual where it was placed, on its page. */
-  const adopt = useCallback((loaded: DesignView) => {
-    // Keyed in the order read, so each key takes its own figures, then in reading order, page by page.
-    const read = loaded.visuals.map((visual) => keyed(withoutFigures(visual)));
-    const drafts = nestedReadingOrder(read)
-      .map((draft) => ({ ...draft, page: pageOf(draft) }))
-      .sort((a, b) => pageOf(a) - pageOf(b));
-    const readPages = pagesOf(loaded);
-    setDesign(drafts);
-    setSaved(plain(drafts));
-    setPages(readPages);
-    setSavedPages(readPages);
-    setPage((shown) => Math.min(shown, readPages.length));
-    setFigures(figuresByKey(read, loaded.visuals));
-  }, []);
+  const adopt = useCallback(
+    (design: DesignView) => {
+      // One's own design leaves out what the caller's role does not see (12 Dec 2026, "remove anything that is hidden for your role"), laid
+      // out as their dashboard lays it out; the shared design keeps every visual, as everyone else sees it.
+      const loaded = own ? { ...design, visuals: shownToCaller(design.visuals) } : design;
+      // Keyed in the order read, so each key takes its own figures, then in reading order, page by page.
+      const read = loaded.visuals.map((visual) => keyed(withoutFigures(visual)));
+      const drafts = nestedReadingOrder(read)
+        .map((draft) => ({ ...draft, page: pageOf(draft) }))
+        .sort((a, b) => pageOf(a) - pageOf(b));
+      const readPages = pagesOf(loaded);
+      setDesign(drafts);
+      setSaved(plain(drafts));
+      setPages(readPages);
+      setSavedPages(readPages);
+      setPage((shown) => Math.min(shown, readPages.length));
+      setFigures(figuresByKey(read, loaded.visuals));
+    },
+    [own],
+  );
 
   const load = useCallback(() => {
     designApi.get({}).then(
       (design) => {
+        historyStart.current = 'reset';
         adopt(design);
         setIsStandard(design.isStandard);
         setIsPersonal(design.isPersonal === true);
@@ -425,7 +489,12 @@ export function DashboardDesignerPage(): ReactElement {
     );
   }, [adopt, setSelectedKey]);
 
-  useEffect(load, [load]);
+  // Read once the design mode is known: one's own design is read without what the caller's role does not show.
+  useEffect(() => {
+    if (designMode !== undefined) {
+      load();
+    }
+  }, [designMode, load]);
 
   // The figures follow the design: a short while after the last change, the API calculates the design as it stands, unsaved.
   // A text box whose words would be refused is left out (it has no figures), so the rest is still calculated.
@@ -489,9 +558,145 @@ export function DashboardDesignerPage(): ReactElement {
     event.preventDefault();
     removeVisuals(selectedKeys);
   });
+  /** A copy of each visual on the dashboard, at the first place free after the copies before it; the copies become the selection. */
+  const duplicate = (sources: readonly Draft[]) => {
+    const copies: Draft[] = [];
+    for (const { key: _key, children: _children, ...copy } of sources) {
+      const free = freePlace([...visuals, ...copies], copy.layoutWidth, copy.layoutHeight);
+      if (free === null || visualCount(design) + copies.length >= MAX_VISUALS) {
+        setPlaceProblem(t('dashboards.designer.noRoom'));
+        return;
+      }
+      copies.push(
+        keyed({ ...copy, section: null, layoutColumn: free.column, layoutRow: free.row }),
+      );
+    }
+    setNotice(null);
+    setPlaceProblem(null);
+    setVisuals((all) => [...all, ...copies]);
+    setSelectedKeys(copies.map((copy) => copy.key));
+  };
+
+  /** The visuals Ctrl+C copied, as they were then: Ctrl+V places copies of them on the page shown, again each time. */
+  const copiedVisuals = useRef<readonly Draft[]>([]);
+  /**
+   * Ctrl+D duplicates the visuals selected, Ctrl+C copies them and Ctrl+V pastes those copied (⌘ on a Mac; 12 Dec 2026). By the key's place, so
+   * an Arabic layout works the same. A box being typed in, a dialog or text selected on the page keeps the browser's own keys.
+   */
+  const copyShortcut = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (
+      !['KeyC', 'KeyD', 'KeyV'].includes(event.code) ||
+      !(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      event.shiftKey ||
+      event.defaultPrevented ||
+      (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable ||
+          event.target.closest('input, textarea, select, dialog, [role="dialog"]') !== null)) ||
+      window.getSelection()?.isCollapsed === false
+    ) {
+      return;
+    }
+    if (event.code === 'KeyV') {
+      if (copiedVisuals.current.length > 0) {
+        event.preventDefault();
+        duplicate(copiedVisuals.current);
+      }
+      return;
+    }
+    if (selectedKeys.length === 0) {
+      return;
+    }
+    event.preventDefault();
+    const sources = selectedKeys.flatMap((key) => {
+      const path = pathWhere(visuals, (visual) => visual.key === key);
+      const visual = path === null ? undefined : visualAt(visuals, path);
+      // As the Duplicate button: a section or a container is not copied.
+      return visual === undefined ||
+        visual.visualType === 'SECTION' ||
+        visual.visualType === 'CONTAINER'
+        ? []
+        : [visual];
+    });
+    if (sources.length === 0) {
+      return;
+    }
+    if (event.code === 'KeyC') {
+      copiedVisuals.current = sources;
+    } else {
+      duplicate(sources);
+    }
+  });
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       deleteSelection(event);
+      copyShortcut(event);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  // Each change becomes a step to undo once it settles: a drag is one step, from where the visual was to where it is dropped, and so is a word
+  // typed.
+  useEffect(() => {
+    if (saved === null || draggingKeys.length > 0) {
+      return;
+    }
+    const start = historyStart.current;
+    historyStart.current = null;
+    const next = { design, pages };
+    setHistory((past) =>
+      past === null || start === 'reset'
+        ? historyOf(next)
+        : start === 'absorb'
+          ? { ...past, present: next }
+          : recorded(past, next, typesText(document.activeElement) ? Date.now() : 0, sameState),
+    );
+  }, [design, pages, draggingKeys, saved]);
+
+  /** Puts the design in the state `to` of the history `next`, showing the page it changed on. */
+  const stepTo = (next: UndoHistory<DesignState>) => {
+    if (history === null || next === history) {
+      return;
+    }
+    const to = next.present;
+    setHistory(next);
+    setDesign(to.design);
+    setPages(to.pages);
+    setPage((shown) => pageOfStep(history.present, to, shown));
+    setSelectedKeys((keys) =>
+      keys.filter((key) => pathWhere(to.design, (visual) => visual.key === key) !== null),
+    );
+    setPlaceProblem(null);
+    setRemovingKeys([]);
+  };
+  const undo = () => {
+    if (history !== null && !busy) {
+      stepTo(undone(history));
+    }
+  };
+  const redo = () => {
+    if (history !== null && !busy) {
+      stepTo(redone(history));
+    }
+  };
+  const onHistoryKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    const action = historyKey(event);
+    if (action === null || event.defaultPrevented || typesText(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    if (action === 'undo') {
+      undo();
+    } else {
+      redo();
+    }
+  });
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      onHistoryKey(event);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
@@ -621,8 +826,18 @@ export function DashboardDesignerPage(): ReactElement {
     setSelectedKey(draft.key);
   };
 
+  /** A new visual of `type` as the person's role may draw it (designAccess.ts); null when there is no room, or nothing of the type it shows. */
+  const newDrawable = (type: VisualType, around: Visual[]) => {
+    const visual = newVisual(type, around, fields.data ?? []);
+    return visual === null ? null : drawableVariant(visual, mayDraw);
+  };
+  // The gallery offers the types the person's role can draw something with (12 Dec 2026); a line waits for the catalogue, as before.
+  const galleryTypes = GALLERY_TYPES.filter(
+    (type) => (type === 'LINE' && fields.data === undefined) || newDrawable(type, []) !== null,
+  );
+
   const add = (type: VisualType) => {
-    append(newVisual(type, visuals, fields.data ?? []));
+    append(newDrawable(type, visuals));
   };
 
   /** Removes the visuals the dialog asked about, the visuals in their containers with them or kept on the dashboard. */
@@ -631,17 +846,6 @@ export function DashboardDesignerPage(): ReactElement {
     relayout((all) => withoutVisuals(all, keys, keepVisuals));
     setRemovingKeys([]);
     setSelectedKey(null);
-  };
-
-  /** A copy of the visual on the dashboard at the first free place. */
-  const duplicate = (source: Draft) => {
-    const { key: _key, children: _children, ...copy } = source;
-    const free = freePlace(visuals, source.layoutWidth, source.layoutHeight);
-    append(
-      free === null
-        ? null
-        : { ...copy, section: null, layoutColumn: free.column, layoutRow: free.row },
-    );
   };
 
   /** The size of one grid step, read from the drawn canvas (styles.css sets its gap and row height): a column's width and a row's height, each with its gap. */
@@ -962,8 +1166,8 @@ export function DashboardDesignerPage(): ReactElement {
       // Sizing snaps to a tenth of a column and of a row (20 Nov 2026: "4.5 or 4.7, like float numbers").
       const columns = tenth(((clientX - active.startX) * (size.rtl ? -1 : 1)) / size.column);
       const rows = tenth((clientY - active.startY) / size.row);
-      // Sizing stops at the grid's (or the container's) end edge, never at what the visual holds (a container's visuals scale with it); it
-      // never moves the visual.
+      // Sizing stops at the grid's (or the container's) end edge, and a container's at the visuals inside it, which keep their
+      // places and sizes (`containerResized`); it never moves the visual.
       const container = containerOf(active.before, active.from);
       const across = container?.layoutWidth ?? COLUMNS;
       const sized = {
@@ -1134,14 +1338,33 @@ export function DashboardDesignerPage(): ReactElement {
     }
   };
 
+  /** Whether the figures the API calculated for a visual are for what it shows now. */
+  const hasFigures = (visual: Draft) => {
+    const calculated = figures.get(visual.key);
+    return calculated?.groups !== undefined && figuresBasis(calculated) === figuresBasis(visual);
+  };
+
   /** A visual (never a container: its frame draws no figures) with its figures. */
   const figuresOf = ({ children: _children, ...visual }: Draft): VisualResult => {
     const calculated = figures.get(visual.key);
     // Until the new figures arrive, a visual whose values changed shows none rather than figures for other values.
-    return calculated?.groups !== undefined && figuresBasis(calculated) === figuresBasis(visual)
+    return calculated !== undefined && hasFigures(visual)
       ? { ...calculated, ...visual }
       : { ...visual, groups: [] };
   };
+
+  /**
+   * A visual's body while its figures are not there (12 Dec 2026, "No data" on every visual misled): still being calculated, or refused,
+   * is said as such; "No data" stays for figures that were calculated and found nothing.
+   */
+  const figuresMissing = () =>
+    previewError === null ? (
+      <p className="state" aria-busy="true">
+        {t('dashboards.designer.calculating')}
+      </p>
+    ) : (
+      <p className="state">{t('dashboards.designer.notCalculated')}</p>
+    );
 
   const classOf = (base: string, visual: Draft) =>
     `${base}${selectedKeys.includes(visual.key) ? ' is-selected' : ''}${
@@ -1284,11 +1507,19 @@ export function DashboardDesignerPage(): ReactElement {
           {isTextBox(visual) ? (
             <TextBoxBody text={visual.text} />
           ) : visual.section === undefined || visual.section === null ? (
-            <VisualBody
-              visual={figuresOf(visual)}
-              fields={fieldsOf(visual).data}
-              places={view.data?.places}
-            />
+            hasFigures(visual) ? (
+              isWithheld(figuresOf(visual)) ? (
+                <p className="state">{t('dashboards.designer.withheld')}</p>
+              ) : (
+                <VisualBody
+                  visual={figuresOf(visual)}
+                  fields={fieldsOf(visual).data}
+                  places={view.data?.places}
+                />
+              )
+            ) : (
+              figuresMissing()
+            )
           ) : sectionShown(visual, sources) ? (
             <SectionBody
               section={visual.section}
@@ -1318,7 +1549,7 @@ export function DashboardDesignerPage(): ReactElement {
             ? ' is-drop-target'
             : ''
         }`}
-        style={gridPlace(container)}
+        style={containerPlace(container)}
         aria-label={visualName(container, language)}
         data-visual-key={container.key}
         aria-current={container.key === selectedKey ? 'true' : undefined}
@@ -1436,6 +1667,32 @@ export function DashboardDesignerPage(): ReactElement {
                 )}
                 <button
                   type="button"
+                  className="button button--icon"
+                  aria-label={t('dashboards.designer.undo')}
+                  title={t('dashboards.designer.undoShortcut')}
+                  aria-keyshortcuts="Control+Z Meta+Z"
+                  disabled={busy || history === null || history.past.length === 0}
+                  onClick={undo}
+                >
+                  <span className="shell-icon--mirrored designer__history-icon">
+                    <UndoIcon />
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="button button--icon"
+                  aria-label={t('dashboards.designer.redo')}
+                  title={t('dashboards.designer.redoShortcut')}
+                  aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+                  disabled={busy || history === null || history.future.length === 0}
+                  onClick={redo}
+                >
+                  <span className="shell-icon--mirrored designer__history-icon">
+                    <RedoIcon />
+                  </span>
+                </button>
+                <button
+                  type="button"
                   className="button"
                   disabled={busy || !dirty}
                   onClick={() => {
@@ -1471,6 +1728,7 @@ export function DashboardDesignerPage(): ReactElement {
                   ? t('dashboards.designer.standard')
                   : t('dashboards.designer.savedState')}
           </p>
+          <p className="designer__scope">{t('dashboards.designer.scopeNote')}</p>
           <FormAlert message={previewError ?? placeProblem} />
           <PageTabs
             pages={pages}
@@ -1558,7 +1816,7 @@ export function DashboardDesignerPage(): ReactElement {
                     </div>
                     <p className="designer__hint">{t('dashboards.designer.galleryHint')}</p>
                     <ul className="designer__types">
-                      {GALLERY_TYPES.map((type) => (
+                      {galleryTypes.map((type) => (
                         <li key={type}>
                           <button
                             type="button"
@@ -1567,7 +1825,7 @@ export function DashboardDesignerPage(): ReactElement {
                             disabled={type === 'LINE' && lineStart(fields.data ?? []) === null}
                             onPointerDown={(event) => {
                               startGalleryDrag(event, t(`dashboards.designer.type.${type}`), () =>
-                                newVisual(type, visuals, fields.data ?? []),
+                                newDrawable(type, visuals),
                               );
                             }}
                             onClick={() => {
@@ -1617,7 +1875,7 @@ export function DashboardDesignerPage(): ReactElement {
                         </p>
                         <button
                           type="button"
-                          className="button button--danger"
+                          className="button button--destructive"
                           onClick={() => {
                             removeVisuals(selectedKeys);
                           }}
@@ -1637,11 +1895,14 @@ export function DashboardDesignerPage(): ReactElement {
                         bounds={boundsOf(current)}
                         textRefused={textRefusedOf(current.key)}
                         drawsDonut={drawsDonutWidget(current, sources.view)}
+                        {...(current.visualType === 'CONTAINER' || isTextBox(current)
+                          ? {}
+                          : { figures: figuresOf(current) })}
                         onChange={(next) => {
                           place(current.key, next);
                         }}
                         onDuplicate={() => {
-                          duplicate(current);
+                          duplicate([current]);
                         }}
                         onRemove={() => {
                           removeVisuals([current.key]);
@@ -1674,7 +1935,7 @@ export function DashboardDesignerPage(): ReactElement {
             <div className="form__actions">
               <button
                 type="button"
-                className="button button--danger"
+                className="button button--destructive"
                 onClick={() => {
                   removeAsked(false);
                 }}
@@ -1726,7 +1987,7 @@ export function DashboardDesignerPage(): ReactElement {
             <div className="form__actions">
               <button
                 type="button"
-                className="button button--danger"
+                className="button button--destructive"
                 onClick={() => {
                   if (deletingPage !== null) {
                     deletePage(deletingPage);

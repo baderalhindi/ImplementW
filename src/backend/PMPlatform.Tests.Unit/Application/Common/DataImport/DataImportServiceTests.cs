@@ -155,7 +155,7 @@ public sealed class DataImportServiceTests
 
         _authorization.Allow = false;
         Assert.Equal(DataImportRefusal.Forbidden, (await Service().ImportAsync(Actor, "FAKE", Upload(), commit: true, CancellationToken.None)).Refusal);
-        Assert.Equal(DataImportRefusal.Forbidden, (await Service().TemplateAsync(Actor, "FAKE", CancellationToken.None)).Refusal);
+        Assert.Equal(DataImportRefusal.Forbidden, (await Service().TemplateAsync(Actor, "FAKE", Language.Ar, CancellationToken.None)).Refusal);
         Assert.Equal(PermissionCatalogue.DataImport, _authorization.Asked);
         Assert.Empty(_register.Applied);
     }
@@ -163,7 +163,7 @@ public sealed class DataImportServiceTests
     [Fact]
     public async Task TheTemplateHasTheLegacyIdFirstThenTheRegistersColumns()
     {
-        DataImportResult<byte[]> template = await Service().TemplateAsync(Actor, "FAKE", CancellationToken.None);
+        DataImportResult<byte[]> template = await Service().TemplateAsync(Actor, "FAKE", Language.Ar, CancellationToken.None);
 
         Assert.NotNull(template.Value);
         Assert.Equal(["legacy_id", "name", "parent"], _workbook.TemplateColumns!.Select(c => c.Key));
@@ -226,7 +226,7 @@ public sealed class DataImportServiceTests
 
         public ImportSheet? Read(Stream content, int rowLimit) => Rows is null ? null : new ImportSheet([.. Rows.Take(rowLimit)]);
 
-        public byte[] WriteTemplate(IReadOnlyList<ImportColumn> columns, IReadOnlyDictionary<string, IReadOnlyList<ImportReferenceValue>> referenceValues)
+        public byte[] WriteTemplate(IReadOnlyList<ImportColumn> columns, IReadOnlyDictionary<string, IReadOnlyList<ImportReferenceValue>> referenceValues, Language language)
         {
             TemplateColumns = columns;
             return [0x50, 0x4b];

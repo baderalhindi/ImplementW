@@ -621,7 +621,7 @@ export function RoleDetailPage(): ReactElement {
                 </button>
                 <button
                   type="button"
-                  className="button button--danger"
+                  className="button button--destructive"
                   onClick={() => {
                     setConfirmation({
                       title: t('identityAccess.roles.actions.deleteTitle', { name }),

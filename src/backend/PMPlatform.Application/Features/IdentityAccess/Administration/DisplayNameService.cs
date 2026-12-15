@@ -28,7 +28,7 @@ internal sealed class DisplayNameService(
             .Select(id => people.FirstOrDefault(p => p.Id == id))
             .OfType<UserName>()
             .Where(p => caller.UserType == UserType.Internal || (p.ExternalEntityId is not null && p.ExternalEntityId == caller.ExternalEntityId))
-            .Select(p => new PersonName(p.Id, p.DisplayName))]);
+            .Select(p => new PersonName(p.Id, p.DisplayName, p.DisplayNameEn))]);
     }
 
     public async Task<OrganizationUnits> ListUnitsAsync(Guid callerId, CancellationToken cancellationToken)

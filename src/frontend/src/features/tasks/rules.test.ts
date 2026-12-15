@@ -27,6 +27,7 @@ import {
   checkTaskForm,
   emptyTaskForm,
   isMet,
+  toTaskRequest,
   listEntries,
   overdueDays,
   STALE_UPDATE_DAYS,
@@ -289,5 +290,17 @@ describe('the forms', () => {
         found: { id: OTHER_PERSON_ID, displayName: 'Sami', username: 'sami' },
       }),
     ).toEqual({ userId: OTHER_PERSON_ID, code: null });
+  });
+});
+
+describe('the English version of a task (4 Dec 2026)', () => {
+  test('is optional, checked as English text, and sent beside the text', () => {
+    const values = { ...emptyTaskForm('2026-01-01', '2026-01-02'), title: 'مهمة' };
+    expect(checkTaskForm(values)).toMatchObject({ titleEn: null, descriptionEn: null });
+    expect(checkTaskForm({ ...values, titleEn: 'مهمة' }).titleEn).not.toBeNull();
+
+    const request = toTaskRequest({ ...values, titleEn: ' Survey ' }, null, 'ar', null);
+    expect(request.titleEn).toBe('Survey');
+    expect(request.descriptionEn).toBeNull();
   });
 });

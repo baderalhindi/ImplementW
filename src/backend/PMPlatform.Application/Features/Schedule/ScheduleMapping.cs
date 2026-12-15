@@ -17,7 +17,10 @@ internal static class ScheduleMapping
             a.Id, projectId, a.ProjectScheduleId, a.ParentActivityId, a.WbsCode, a.Name, a.ActivityKind, a.Status, a.SortOrder, a.RequestedStartDate,
             a.PlannedStartDate, a.PlannedFinishDate, a.PlannedDurationDays, a.ForecastStartDate, a.ForecastFinishDate, a.ActualStartDate, a.ActualFinishDate,
             reference is null ? null : baseline!.Baseline.Id, reference?.PlannedStartDate, reference?.PlannedFinishDate,
-            variance.StartVarianceDays, variance.FinishVarianceDays, a.CreatedAt, a.CreatedBy, a.UpdatedAt, a.UpdatedBy);
+            variance.StartVarianceDays, variance.FinishVarianceDays, a.CreatedAt, a.CreatedBy, a.UpdatedAt, a.UpdatedBy)
+        {
+            NameEn = a.NameEn,
+        };
     }
 
     public static ScheduleDependencyDetail ToDetail(ScheduleDependency d, Guid projectId) =>
@@ -39,7 +42,10 @@ internal static class ScheduleMapping
         return new ProjectMilestoneDetail(
             m.Id, m.ProjectId, m.ProjectScheduleId, m.ScheduleActivityId, m.Title, m.MilestoneCategoryItemId, m.ForecastDate, m.Status, m.SortOrder,
             reference is null ? null : baseline!.BaselineId, reference?.PlannedDate, ScheduleVariance.Of(m, reference),
-            m.CreatedAt, m.CreatedBy, m.UpdatedAt, m.UpdatedBy);
+            m.CreatedAt, m.CreatedBy, m.UpdatedAt, m.UpdatedBy)
+        {
+            TitleEn = m.TitleEn,
+        };
     }
 
     public static BaselineMilestoneDetail ToDetail(BaselineMilestone m) => new(m.ProjectMilestoneId, m.PlannedDate);

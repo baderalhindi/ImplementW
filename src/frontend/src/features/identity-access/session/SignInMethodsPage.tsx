@@ -165,7 +165,7 @@ function PasskeysSection(): ReactElement {
               </span>
               <button
                 type="button"
-                className="button button--quiet"
+                className="button button--destructive"
                 onClick={() => {
                   setRemoving(passkey);
                 }}
@@ -189,7 +189,7 @@ function PasskeysSection(): ReactElement {
         <div className="form__actions">
           <button
             type="button"
-            className="button button--danger"
+            className="button button--destructive"
             disabled={remove.saving}
             onClick={() => void confirmRemoval()}
           >

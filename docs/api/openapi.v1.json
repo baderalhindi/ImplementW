@@ -120,6 +120,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "IdentityAccess_DownloadRoleAssignmentImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -4294,6 +4303,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the department codes a parent may name.",
         "operationId": "IdentityAccess_DownloadDepartmentImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -5663,6 +5681,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "IdentityAccess_DownloadExternalEntityImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -8236,6 +8263,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "MasterDataConfig_DownloadKpiDefinitionImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -8461,6 +8497,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "FinancialKpi_DownloadKpiMeasurementImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -9023,6 +9068,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "ManagementConcern_DownloadManagementConcernImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -9766,6 +9820,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "MasterDataConfig_DownloadMasterDataItemImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -13741,8 +13804,17 @@
         "tags": [
           "Project"
         ],
-        "summary": "The .xlsx template, its drop-downs from live master data, with a hidden version stamp.",
+        "summary": "The .xlsx template, its drop-downs from live master data, with a hidden version stamp: in Arabic, or with `language=en` in English,\nto be filled in that language (4 Dec 2026).",
         "operationId": "Project_DownloadProjectImportBatchTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -14256,6 +14328,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "Schedule_DownloadProjectMilestoneImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -14844,6 +14925,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "Project_DownloadProjectImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -15485,6 +15575,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "ProjectTask_DownloadProjectTaskImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -17087,6 +17186,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "Risk_DownloadRiskImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -18501,6 +18609,15 @@
         ],
         "summary": "The workbook template for this project register: its columns, and the projects and codes this person may name.",
         "operationId": "Schedule_DownloadScheduleActivityImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -21089,6 +21206,15 @@
         ],
         "summary": "TASK-102: the migration workbook template, with the columns a row must fill and the codes a reference may name.",
         "operationId": "IdentityAccess_DownloadUserImportTemplate",
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -25543,6 +25669,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A new issue or challenge of the project, OPEN, with the fields ConcernRequest describes and, optionally, its impacts on\nthe shared scale. A severity is never sent: the server computes it from the impacts, and ignores one a client adds."
@@ -25734,6 +25872,19 @@
           "updatedBy": {
             "type": "string",
             "format": "uuid"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English title and description (4 Dec 2026); a screen in English shows them, else the title and description."
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "An issue or a challenge. Guid? ConcernDetail.SeverityItemId is computed by the server from IReadOnlyList&lt;ConcernImpactDetail&gt; ConcernDetail.Impacts under the rule of\nGuid? ConcernDetail.SeverityConfigurationVersionId, and is null until the concern is assessed; Guid ConcernDetail.PriorityItemId is chosen by\npeople. ConcernEscalationDetail? ConcernDetail.OpenEscalation is the concern's OPEN escalation, if it has one: an overlay that never changes its status."
@@ -26066,6 +26217,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A concern's own fields, as a whole (R-5): title, description, category, priority and target resolution date. Its type, status and\nseverity change only through the commands; a severity sent here is an unknown property, and ignored."
@@ -37661,6 +37824,12 @@
                 "$ref": "#/components/schemas/BilingualLabel"
               }
             ]
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -37718,8 +37887,15 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
-        }
+        },
+        "description": "A person's display name and English full name (4 Dec 2026): a screen in English shows the English name when there is one."
       },
       "PortfolioAxes": {
         "required": [
@@ -38159,6 +38335,24 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextActionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A project of a printable group card."
@@ -39692,6 +39886,24 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextActionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -41902,6 +42114,13 @@
             "description": "The Project Manager the registration form names (review round 7, item 2); the submission proposes them.",
             "format": "uuid"
           },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English description beside NarrativeText? ProjectDetail.Description (4 Dec 2026); an English screen shows it, else the description."
+          },
           "maskedFields": {
             "type": "array",
             "items": {
@@ -42019,6 +42238,18 @@
               "null",
               "boolean"
             ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextActionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A project's follow-up as RPMO keeps it (R3-3). Every value is optional: a blank is \"not available\", never zero. The declared values hold\nas of DateOnly? ProjectFollowUpDetail.DeclaredAsOf, from DeclaredValueSource? ProjectFollowUpDetail.DeclaredSource, until the project has a schedule to calculate them from."
@@ -42116,6 +42347,24 @@
           },
           "indicators": {
             "$ref": "#/components/schemas/ProjectIndicators"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextActionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "One row of the Follow-up list (قائمة المتابعة): a project that needs following up, why, and what is next."
@@ -42327,6 +42576,18 @@
               {
                 "$ref": "#/components/schemas/NarrativeTextRequest"
               }
+            ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextActionEn": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         },
@@ -42802,6 +43063,61 @@
         },
         "description": "What a workbook would do (R3-4): every row's action, issues and changes, the names to map, and the counts. bool ProjectImportPreview.Submittable is\ntrue when no row has an error and no required name is unmatched (an unmatched follow-up owner is a warning)."
       },
+      "ProjectImportRequestedPerson": {
+        "required": [
+          "nameEn",
+          "email",
+          "mobileNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "nameEn": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mobileNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The person a PROJECT_MANAGER or FOLLOW_UP_OWNER request asks for, as the importer gives them (4 Dec 2026): the administrator creates the account\nfrom these and adds the National ID. The email and mobile number are kept only while the request is OPEN."
+      },
+      "ProjectImportRequestedPersonRequest": {
+        "required": [
+          "nameEn",
+          "email",
+          "mobileNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "mobileNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "description": "The person asked for: their name in English, email and mobile number (E.164), each required."
+      },
       "ProjectImportReturnCommand": {
         "required": [
           "reason"
@@ -42890,7 +43206,8 @@
           "dimension",
           "sourceText",
           "rowCount",
-          "options"
+          "options",
+          "departmentIds"
         ],
         "type": "object",
         "properties": {
@@ -42912,6 +43229,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProjectImportOption"
+            }
+          },
+          "departmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         },
@@ -42996,7 +43320,10 @@
           "requestedAt",
           "resolvedByUserId",
           "resolvedAt",
-          "resolutionNote"
+          "resolutionNote",
+          "person",
+          "departmentIds",
+          "roleCode"
         ],
         "type": "object",
         "properties": {
@@ -43043,6 +43370,29 @@
               {
                 "$ref": "#/components/schemas/NarrativeText"
               }
+            ]
+          },
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectImportRequestedPerson"
+              }
+            ]
+          },
+          "departmentIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "roleCode": {
+            "type": [
+              "null",
+              "string"
             ]
           }
         },
@@ -43107,9 +43457,29 @@
               "null",
               "string"
             ]
+          },
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectImportRequestedPersonRequest"
+              }
+            ]
+          },
+          "departmentIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
-        "description": "R3-4: ask the administrators to add a value the lists lack — the list (`dimension`) and the name as the workbook writes it."
+        "description": "R3-4: ask the administrators to add a value the lists lack — the list (`dimension`) and the name as the workbook writes it. A person\n(PROJECT_MANAGER, FOLLOW_UP_OWNER) also carries `person` and, for a Project Manager, the `departmentIds` the import preview gave\n(4 Dec 2026)."
       },
       "ProjectImportValueRequestStatus": {
         "enum": [
@@ -43421,6 +43791,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A new milestone of the project's schedule: the project, and the inputs ProjectMilestoneRequest describes."
@@ -43525,6 +43901,13 @@
           "updatedBy": {
             "type": "string",
             "format": "uuid"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English title (4 Dec 2026); a screen in English shows it, else the title."
           }
         },
         "description": "A milestone as WF-03 holds it (ICD-04): its schedule representation and status, with the ACTIVE baseline's planned date and\nthe forecast's variance from it in working days, positive = late; both null when the ACTIVE baseline does not include the\nmilestone, or there is none. Its achievement — evidence and the accepted Actual Achievement Date — is WF-05's:\n`GET /milestone-achievements?projectMilestoneId={id}`."
@@ -43620,6 +44003,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A milestone's inputs, as a whole (R-5): its title, its MILESTONE_CATEGORY item, its Current Forecast date, the activity it\ncompletes, if any, and its sort order. The status is set by its commands and by WF-05's acceptance, never sent."
@@ -44005,6 +44394,18 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "MOD-001 Create Project and the edit of a DRAFT or RETURNED project: the whole registration (R-5). There is no\n`formalProjectId`: AHDA issues it on approval (ADR-013). The strategy classification, priority, funding source, legacy reference and\nfollow-up owner are optional (the 2 Nov 2026 review, R3-3)."
@@ -44669,6 +45070,18 @@
           "isCanceled": {
             "type": "boolean",
             "default": false
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "currentObstacleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A row of SCR-025 Project Register, with RPMO's calculated columns (R3-3)."
@@ -44755,6 +45168,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A new task of the project, or a subtask of `parentTaskId`, with the inputs ProjectTaskRequest describes."
@@ -44935,6 +45360,19 @@
           "updatedBy": {
             "type": "string",
             "format": "uuid"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English title and description (4 Dec 2026); a screen in English shows them, else the title and description."
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A task or subtask. decimal? ProjectTaskDetail.ActualPercentComplete is the figure its owner entered (a leaf's only);\ndecimal ProjectTaskDetail.PercentComplete is the task's progress as ADR-009 rolls it up: a leaf's own, a parent's the planned-duration\nweighted mean of its live subtasks, 100 once COMPLETED. int ProjectTaskDetail.SubtaskCount counts the live subtasks."
@@ -45047,6 +45485,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A task's plan and assignment, as a whole (R-5): the schedule activity it executes against, its title and description, its\nowner and priority, and its planned dates. The planned duration is derived from the dates, never sent; status, actual dates\nand percentages change only through the commands. An unknown property is ignored."
@@ -48170,6 +48620,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A new risk of the project, IDENTIFIED, with the fields RiskRequest describes. A rating is never sent: it comes from an assessment."
@@ -48324,6 +48786,19 @@
             "items": {
               "$ref": "#/components/schemas/RiskOpenTreatmentAction"
             }
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English title and description (4 Dec 2026); a screen in English shows them, else the title and description."
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A risk register entry. RiskAssessmentSummary? RiskDetail.CurrentAssessment is its latest assessment, whose rating was fixed by the matrix version\nthat assessment pinned; null while the risk was never assessed. DateOnly? RiskDetail.AcceptedUntil is the expiry of its ACTIVE\nacceptance, if it has one. IReadOnlyList&lt;Guid&gt; RiskDetail.MaterialisedIssueIds are the issues WF-07 raised from it (edge 15), each holding the\nrisk as its `originating_risk_id`: the risk side of the linkage. IReadOnlyList&lt;RiskOpenTreatmentAction&gt; RiskDetail.OpenTreatmentActions are its PLANNED and\nIN_PROGRESS treatment actions, oldest first: the register's corrective action column (the 27 Oct 2026 review)."
@@ -48688,6 +49163,18 @@
               "string"
             ],
             "format": "date"
+          },
+          "titleEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "descriptionEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A risk's register fields, as a whole (R-5): title, description, category, owner, the day it was identified and its next review.\nStatus, rating and closure change only through the commands. An unknown property is ignored."
@@ -49692,6 +50179,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A new activity of the project's schedule: the project, and the inputs ScheduleActivityRequest describes."
@@ -49862,6 +50355,13 @@
           "updatedBy": {
             "type": "string",
             "format": "uuid"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English name (4 Dec 2026); a screen in English shows it, else the name."
           }
         },
         "description": "An activity with its three sets of dates side by side (BR-SCH-002): the working plan, the Current Forecast, and the\nACTIVE baseline's copy, with the forecast's variance from the baseline in working days, positive = late. The baseline\ndates and the variance are null when the ACTIVE baseline does not include the activity, or there is none."
@@ -49973,6 +50473,12 @@
               "string"
             ],
             "format": "int32"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "An activity's inputs, as a whole (R-5): its place in the work breakdown, its WBS code and name, and — for a leaf — the\nrequested start and the duration in working days. Planned and forecast dates are calculated, never sent (DCL-SCH-03);\nan unknown property is ignored."
@@ -50398,6 +50904,13 @@
             "items": {
               "$ref": "#/components/schemas/RoleAssignmentSummary"
             }
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English full name (4 Dec 2026); a screen in English shows it, else the display name."
           }
         }
       },
@@ -51945,6 +52458,12 @@
               "null",
               "string"
             ]
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "ADM-004 Create User. An internal user is linked to the directory by string? UserCreateRequest.DirectorySubjectId, which sign-in\nmatches (ADR-007); an external user belongs to Guid? UserCreateRequest.ExternalEntityId (ADR-013). string? UserCreateRequest.PreferredLanguage\ndefaults to `ar`. string? UserCreateRequest.MobileNumber and string? UserCreateRequest.NationalId (National ID or Iqama number) are required."
@@ -52102,6 +52621,13 @@
               "null",
               "string"
             ]
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The English full name (4 Dec 2026); a screen in English shows it, else the display name."
           },
           "temporaryPassword": {
             "type": [
@@ -52425,6 +52951,12 @@
           },
           "accountSource": {
             "$ref": "#/components/schemas/AccountSource"
+          },
+          "displayNameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A row of ADM-002 User List."
@@ -52486,6 +53018,12 @@
             ]
           },
           "jobTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "displayNameEn": {
             "type": [
               "null",
               "string"

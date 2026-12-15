@@ -2,7 +2,6 @@ import { type ReactElement } from 'react';
 import { type RowActionsColumn } from '@/features/identity-access/components/RowActions.tsx';
 import { Link } from 'react-router';
 
-import { languageTag } from '@/features/projects/presentation.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { TableContainer } from '@/shared/ui/Layout.tsx';
 import { SelectAllHeader, SelectRowCell } from '@/shared/ui/rowSelection.tsx';
@@ -12,6 +11,12 @@ import { type ConcernEntry, isOverdue, isReturned, isReviewDue } from '../concer
 import { concernPath } from '../paths.ts';
 
 import { ConcernStatusBadge, DueFlag, EscalatedFlag, SeverityBadge } from './ConcernBadges.tsx';
+import {
+  projectTitle,
+  projectTitleLanguage,
+  titleIn,
+  titleLanguage,
+} from '@/features/projects/projectText.ts';
 
 interface ConcernTableProps {
   caption: string;
@@ -39,7 +44,7 @@ export function ConcernTable({
   itemLabel,
   personName,
 }: ConcernTableProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const selection = useRowSelection();
   return (
     <>
@@ -76,14 +81,18 @@ export function ConcernTable({
                   overdue ? 'row--overdue' : concern.status === 'CLOSED' ? 'row--muted' : undefined
                 }
               >
-                <SelectRowCell id={concern.id} name={concern.title.text} selection={selection} />
+                <SelectRowCell
+                  id={concern.id}
+                  name={titleIn(concern, language)}
+                  selection={selection}
+                />
                 <td>
                   <Link
                     to={concernPath(project.id, concern.id)}
-                    lang={languageTag(concern.title.language)}
+                    lang={titleLanguage(concern, language)}
                     dir="auto"
                   >
-                    {concern.title.text}
+                    {titleIn(concern, language)}
                   </Link>
                   <span className="cell__aside">{itemLabel(concern.categoryItemId)}</span>
                   {concern.originatingRiskId !== null && (
@@ -94,10 +103,10 @@ export function ConcernTable({
                   <td>
                     <Link
                       to={`/projects/${project.id}/issues-challenges`}
-                      lang={languageTag(project.title.language)}
+                      lang={projectTitleLanguage(project, language)}
                       dir="auto"
                     >
-                      {project.title.text}
+                      {projectTitle(project, language)}
                     </Link>
                   </td>
                 )}

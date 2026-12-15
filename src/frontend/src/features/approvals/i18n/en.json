@@ -12,6 +12,7 @@
     "revision": "Revision {revision}"
   },
   "stage": "Stage {stage}",
+  "dueSoon": "Due soon",
   "overdue": "Overdue",
   "viewHistory": "View history",
   "firstPage": "Go to the first page",
@@ -43,7 +44,6 @@
     "requestedAt": "Requested",
     "stage": "Stage",
     "dueAt": "Due",
-    "authority": "Authority",
     "status": "Status",
     "completedAt": "Completed",
     "role": "Approver role",
@@ -63,7 +63,6 @@
     "empty": "No pending approvals",
     "emptyDescription": "There is nothing waiting for your decision.",
     "caption": "Requests waiting for your decision",
-    "ownAuthority": "Your own",
     "onBehalfOf": "On behalf of {name}"
   },
   "done": {

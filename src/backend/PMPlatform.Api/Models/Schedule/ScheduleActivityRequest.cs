@@ -12,7 +12,13 @@ namespace PMPlatform.Api.Models.Schedule;
 /// an unknown property is ignored.
 /// </summary>
 public sealed record ScheduleActivityRequest(
-    Guid? ParentActivityId, string? WbsCode, NarrativeTextRequest? Name, DateOnly? RequestedStartDate, int? PlannedDurationDays, int? SortOrder)
+    Guid? ParentActivityId,
+    string? WbsCode,
+    NarrativeTextRequest? Name,
+    DateOnly? RequestedStartDate,
+    int? PlannedDurationDays,
+    int? SortOrder,
+    string? NameEn = null)
 {
     /// <summary>The longest duration accepted, in working days: some forty years, far beyond any project.</summary>
     public const int MaxDurationDays = 9999;
@@ -21,8 +27,9 @@ public sealed record ScheduleActivityRequest(
     {
         List<FieldError> errors = [];
         NarrativeText? name = ValidateInputs(errors);
+        string? nameEn = RequestValidation.OptionalEnglish(NameEn, "nameEn", EnglishInputs.TextLength, errors);
         changes = errors.Count == 0
-            ? new ScheduleActivityChanges(ParentActivityId, WbsCode!, name!, RequestedStartDate!.Value, PlannedDurationDays!.Value, SortOrder ?? 0)
+            ? new ScheduleActivityChanges(ParentActivityId, WbsCode!, name!, RequestedStartDate!.Value, PlannedDurationDays!.Value, SortOrder ?? 0, nameEn)
             : null;
         return errors;
     }
@@ -61,15 +68,23 @@ public sealed record ScheduleActivityRequest(
 
 /// <summary>A new activity of the project's schedule: the project, and the inputs <see cref="ScheduleActivityRequest"/> describes.</summary>
 public sealed record ScheduleActivityCreateRequest(
-    Guid? ProjectId, Guid? ParentActivityId, string? WbsCode, NarrativeTextRequest? Name, DateOnly? RequestedStartDate, int? PlannedDurationDays, int? SortOrder)
+    Guid? ProjectId,
+    Guid? ParentActivityId,
+    string? WbsCode,
+    NarrativeTextRequest? Name,
+    DateOnly? RequestedStartDate,
+    int? PlannedDurationDays,
+    int? SortOrder,
+    string? NameEn = null)
 {
     internal List<FieldError> Validate(out ScheduleActivityDraft? draft)
     {
         List<FieldError> errors = [];
         RequestValidation.RequireId(ProjectId, "projectId", errors);
         NarrativeText? name = new ScheduleActivityRequest(ParentActivityId, WbsCode, Name, RequestedStartDate, PlannedDurationDays, SortOrder).ValidateInputs(errors);
+        string? nameEn = RequestValidation.OptionalEnglish(NameEn, "nameEn", EnglishInputs.TextLength, errors);
         draft = errors.Count == 0
-            ? new ScheduleActivityDraft(ProjectId!.Value, ParentActivityId, WbsCode!, name!, RequestedStartDate!.Value, PlannedDurationDays!.Value, SortOrder ?? 0)
+            ? new ScheduleActivityDraft(ProjectId!.Value, ParentActivityId, WbsCode!, name!, RequestedStartDate!.Value, PlannedDurationDays!.Value, SortOrder ?? 0, nameEn)
             : null;
         return errors;
     }

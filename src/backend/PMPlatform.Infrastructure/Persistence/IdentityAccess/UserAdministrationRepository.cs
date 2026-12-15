@@ -54,7 +54,7 @@ internal sealed class UserAdministrationRepository(PMPlatformDbContext context) 
         List<UserSummary> items = await ordered
             .Skip(query.Page.Skip)
             .Take(query.Page.PageSize)
-            .Select(u => new UserSummary(u.Id, u.UserType, u.Username, u.DisplayName, u.Email, u.Status, u.DepartmentId, u.ExternalEntityId, u.AccountSource))
+            .Select(u => new UserSummary(u.Id, u.UserType, u.Username, u.DisplayName, u.Email, u.Status, u.DepartmentId, u.ExternalEntityId, u.AccountSource, u.DisplayNameEn))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
         return new UserPage(items, query.Page.Page, query.Page.PageSize, totalCount);
@@ -78,7 +78,10 @@ internal sealed class UserAdministrationRepository(PMPlatformDbContext context) 
                 user.JobTitle, user.DepartmentId, user.ManagerUserId, user.ExternalEntityId, LanguageCode.Of(user.PreferredLanguage), user.Status,
                 user.DisabledAt, user.MfaEnrolledAt is not null, user.NafathVerifiedAt, user.CreatedAt, user.CreatedBy, user.UpdatedAt, user.UpdatedBy,
                 user.AccountSource, user.MustChangePassword, user.LockedUntil, user.AccountEndsOn,
-                user.NationalIdLastDigits is { } last ? NationalIdNumber.Masked(last) : null),
+                user.NationalIdLastDigits is { } last ? NationalIdNumber.Masked(last) : null)
+            {
+                DisplayNameEn = user.DisplayNameEn,
+            },
             row.Version);
     }
 
@@ -119,7 +122,7 @@ internal sealed class UserAdministrationRepository(PMPlatformDbContext context) 
         ids.Count == 0
             ? []
             : await context.Set<User>().AsNoTracking().Where(u => ids.Contains(u.Id))
-                .Select(u => new UserName(u.Id, u.DisplayName, u.ExternalEntityId)).ToListAsync(cancellationToken).ConfigureAwait(false);
+                .Select(u => new UserName(u.Id, u.DisplayName, u.ExternalEntityId, u.DisplayNameEn)).ToListAsync(cancellationToken).ConfigureAwait(false);
 
     public Task<SaveResult> SaveAsync(CancellationToken cancellationToken) => AdministrationPersistence.SaveAsync(context, cancellationToken);
 }

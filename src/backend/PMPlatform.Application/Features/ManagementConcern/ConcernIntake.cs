@@ -48,6 +48,8 @@ internal sealed class ConcernIntake(IManagementConcernRepository repository, Con
             ConcernType = draft.ConcernType,
             Title = draft.Title,
             Description = draft.Description,
+            TitleEn = draft.TitleEn,
+            DescriptionEn = draft.DescriptionEn,
             CategoryItemId = draft.CategoryItemId,
             PriorityItemId = draft.PriorityItemId,
             Status = ConcernStatus.Open,

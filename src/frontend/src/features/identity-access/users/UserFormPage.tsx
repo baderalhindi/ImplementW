@@ -1,6 +1,7 @@
 import { type SyntheticEvent, type ReactElement, useCallback, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { CheckboxField, RadioGroupField, SelectField, TextField } from '@/shared/ui/FormFields.tsx';
@@ -23,6 +24,12 @@ import {
 import { labelOf, useOrganizationLookups } from '../lookups.ts';
 import { problemMessage } from '../problems.ts';
 import { sessionStore } from '../session/sessionStore.ts';
+import {
+  type AccountRequest,
+  fulfilAccountRequest,
+  loadAccountRequest,
+  usernameFromEmail,
+} from './accountRequest.ts';
 import { TemporaryPasswordNotice } from './TemporaryPasswordNotice.tsx';
 import { type PasswordMode, PasswordModeField } from './UserAccountDialogs.tsx';
 
@@ -32,6 +39,7 @@ interface UserFormValues {
   userType: CreatableUserType;
   username: string;
   displayName: string;
+  displayNameEn: string;
   email: string;
   mobileNumber: string;
   preferredLanguage: LanguageCode;
@@ -50,6 +58,7 @@ const EMPTY_VALUES: UserFormValues = {
   userType: 'INTERNAL',
   username: '',
   displayName: '',
+  displayNameEn: '',
   email: '',
   mobileNumber: '',
   preferredLanguage: 'ar',
@@ -68,6 +77,7 @@ function valuesOf(user: UserDetail): UserFormValues {
     userType: user.userType === 'EXTERNAL' ? 'EXTERNAL' : 'INTERNAL',
     username: user.username,
     displayName: user.displayName,
+    displayNameEn: user.displayNameEn ?? '',
     email: user.email,
     mobileNumber: user.mobileNumber ?? '',
     preferredLanguage: user.preferredLanguage,
@@ -85,6 +95,19 @@ function valuesOf(user: UserDetail): UserFormValues {
 interface UserFormProps {
   /** Absent on ADM-004 Create User; the user and its ETag on ADM-005 Edit User. */
   existing?: { user: UserDetail; etag: string | null };
+  /** Create only: the importer's request this account answers (4 Dec 2026). */
+  fromRequest?: AccountRequest;
+}
+
+function valuesFromRequest({ request }: AccountRequest): UserFormValues {
+  return {
+    ...EMPTY_VALUES,
+    // The workbook's spelling, so the import finds the account by its full name.
+    displayName: request.sourceText,
+    username: usernameFromEmail(request.person?.email ?? null),
+    email: request.person?.email ?? '',
+    mobileNumber: request.person?.mobileNumber ?? '',
+  };
 }
 
 /**
@@ -93,13 +116,20 @@ interface UserFormProps {
  * directory (ADR-007), so the form shows them and never sends a change. A local account (the 5 Nov 2026 review §6.1) has no directory
  * identifier: it signs in with a temporary password, typed or generated, shown once when the API returns it.
  */
-function UserForm({ existing }: UserFormProps): ReactElement {
+function UserForm({ existing, fromRequest }: UserFormProps): ReactElement {
   const { t, language } = useI18n();
   const navigate = useNavigate();
   const formRef = useRef<HTMLFormElement>(null);
   const [values, setValues] = useState<UserFormValues>(
-    existing === undefined ? EMPTY_VALUES : valuesOf(existing.user),
+    existing !== undefined
+      ? valuesOf(existing.user)
+      : fromRequest !== undefined
+        ? valuesFromRequest(fromRequest)
+        : EMPTY_VALUES,
   );
+  // A request's account is created once: a retry after a failed grant only grants what is left, then marks the request added.
+  const createdRef = useRef<Awaited<ReturnType<typeof usersApi.create>> | null>(null);
+  const grantedRef = useRef(new Set<string>());
   const save = useSaveAction();
   const { lookups } = useOrganizationLookups(language);
   useFocusFirstError(formRef, save.fieldErrors);
@@ -120,6 +150,7 @@ function UserForm({ existing }: UserFormProps): ReactElement {
     const valid = save.validate({
       username: checkText(values.username, { required: true, maxLength: 100 }),
       displayName: checkText(values.displayName, { required: true }),
+      displayNameEn: checkText(values.displayNameEn, { script: 'en' }),
       email: checkText(values.email, { required: true, pattern: EMAIL_PATTERN }),
       mobileNumber: checkText(values.mobileNumber, {
         required: creating,
@@ -143,6 +174,7 @@ function UserForm({ existing }: UserFormProps): ReactElement {
     const common = {
       username: values.username.trim(),
       displayName: values.displayName.trim(),
+      displayNameEn: optionalText(values.displayNameEn),
       email: values.email.trim(),
       mobileNumber: optionalText(values.mobileNumber),
       preferredLanguage: values.preferredLanguage,
@@ -152,19 +184,34 @@ function UserForm({ existing }: UserFormProps): ReactElement {
     };
     const result = await save.run(async () => {
       if (existing === undefined) {
-        return usersApi.create({
-          ...common,
-          userType: values.userType,
-          externalEntityId: internal ? null : values.externalEntityId,
-          accountSource: values.accountSource,
-          nationalId: values.nationalId.trim(),
-          ...(local
-            ? {
-                temporaryPassword: typedPassword ? values.temporaryPassword : null,
-                mustChangePassword: values.mustChangePassword,
-              }
-            : {}),
-        });
+        const created =
+          createdRef.current ??
+          (await usersApi.create({
+            ...common,
+            userType: values.userType,
+            externalEntityId: internal ? null : values.externalEntityId,
+            accountSource: values.accountSource,
+            nationalId: values.nationalId.trim(),
+            ...(local
+              ? {
+                  temporaryPassword: typedPassword ? values.temporaryPassword : null,
+                  mustChangePassword: values.mustChangePassword,
+                }
+              : {}),
+          }));
+        createdRef.current = created;
+        if (fromRequest !== undefined) {
+          await fulfilAccountRequest(
+            fromRequest,
+            created.data.id,
+            grantedRef.current,
+            t('identityAccess.users.fromRequest.resolutionNote', {
+              username: created.data.username,
+            }),
+            language,
+          );
+        }
+        return created;
       }
       const nationalId = values.nationalId.trim();
       if (nationalId !== '') {
@@ -203,7 +250,10 @@ function UserForm({ existing }: UserFormProps): ReactElement {
         <p className="notice" role="status">
           {t('identityAccess.users.detail.notice.created')}
         </p>
-        <TemporaryPasswordNotice name={created.displayName} password={created.temporaryPassword} />
+        <TemporaryPasswordNotice
+          name={personNameIn(created, language)}
+          password={created.temporaryPassword}
+        />
         <div className="form__actions">
           <Link className="button button--primary" to={`/admin/users/${created.id}`}>
             {t('identityAccess.users.temporaryPassword.openUser')}
@@ -216,6 +266,25 @@ function UserForm({ existing }: UserFormProps): ReactElement {
   return (
     <form ref={formRef} className="form" noValidate onSubmit={(event) => void submit(event)}>
       <FormAlert message={save.formError} />
+      {fromRequest !== undefined && (
+        <div className="notice" role="note">
+          <p>
+            {t('identityAccess.users.fromRequest.intro', {
+              name: fromRequest.request.sourceText,
+              nameEn: fromRequest.request.person?.nameEn ?? '',
+            })}
+          </p>
+          <p>
+            {fromRequest.request.roleCode === null
+              ? t('identityAccess.users.fromRequest.afterFollowUp')
+              : t('identityAccess.users.fromRequest.afterManager', {
+                  departments: fromRequest.request.departmentIds
+                    .map((id) => lookups?.departmentName(id) ?? '…')
+                    .join('، '),
+                })}
+          </p>
+        </div>
+      )}
 
       {creating ? (
         <RadioGroupField
@@ -295,6 +364,17 @@ function UserForm({ existing }: UserFormProps): ReactElement {
         onChange={set('displayName')}
         autoComplete="off"
         error={save.fieldErrors.displayName}
+      />
+      <TextField
+        label={t('identityAccess.users.fields.displayNameEn')}
+        name="displayNameEn"
+        dir="ltr"
+        lang="en"
+        value={values.displayNameEn}
+        onChange={set('displayNameEn')}
+        autoComplete="off"
+        hint={t('identityAccess.users.form.displayNameEnHint')}
+        error={save.fieldErrors.displayNameEn}
       />
       <TextField
         label={t('identityAccess.users.fields.username')}
@@ -438,10 +518,33 @@ function UserForm({ existing }: UserFormProps): ReactElement {
 /** ADM-004 Create User. */
 export function UserCreatePage(): ReactElement {
   const { t } = useI18n();
+  const [params] = useSearchParams();
+  const requestId = params.get('valueRequest');
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      requestId === null ? Promise.resolve(null) : loadAccountRequest(requestId, signal),
+    [requestId],
+  );
+  const request = useApiResource(load);
   return (
     <>
       <PageHeader title={t('identityAccess.users.create.title')} />
-      <UserForm />
+      {request.loading && <LoadingState />}
+      {request.error !== null && (
+        <ErrorState
+          error={request.error}
+          message={problemMessage(request.error, t)}
+          onRetry={request.reload}
+        />
+      )}
+      {request.data === null && requestId !== null && (
+        <p className="notice" role="status">
+          {t('identityAccess.users.fromRequest.notOpen')}
+        </p>
+      )}
+      {request.data !== undefined && (
+        <UserForm {...(request.data === null ? {} : { fromRequest: request.data })} />
+      )}
     </>
   );
 }

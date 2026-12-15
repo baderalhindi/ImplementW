@@ -27,6 +27,21 @@ public sealed class DepartmentImportTests(IdentityTestHost host)
     }
 
     [Fact]
+    public async Task TheEnglishTemplateAsksForBothNamesWithTheEnglishFirst()
+    {
+        using HttpClient client = host.Api.CreateClient();
+        Session administrator = await client.SignInOrFailAsync(1);
+
+        using HttpResponseMessage template = await client.TemplateAsync(AdministrationApi.Departments, administrator.AccessToken, "en");
+
+        Assert.Equal(HttpStatusCode.OK, template.StatusCode);
+        Assert.Equal("department-import-template-en.xlsx", template.Content.Headers.ContentDisposition!.FileName?.Trim('"'));
+        Assert.Equal(
+            ["legacy_id", "code", "name_en", "name_ar", "parent_code", "directory_reference", "is_active"],
+            ImportApi.HeaderOf(await template.Content.ReadAsByteArrayAsync()));
+    }
+
+    [Fact]
     public async Task AValidationReportsEveryRowAndWritesNothing()
     {
         string run = Run();

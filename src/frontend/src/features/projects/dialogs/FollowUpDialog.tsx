@@ -1,6 +1,6 @@
 import { type ReactElement, type SyntheticEvent, useState } from 'react';
 
-import { useSaveAction } from '@/features/identity-access/forms.ts';
+import { optionalText, useSaveAction } from '@/features/identity-access/forms.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
 import { SelectField, TextAreaField, TextField } from '@/shared/ui/FormFields.tsx';
@@ -17,7 +17,9 @@ import { TEXT_LENGTH } from '../registration.ts';
 
 interface FollowUpValues {
   currentObstacle: string;
+  currentObstacleEn: string;
   nextAction: string;
+  nextActionEn: string;
   nextActionOwner: string;
   nextActionDueDate: string;
   declaredPlannedPercent: string;
@@ -58,7 +60,9 @@ function valuesOf(project: ProjectDetail): FollowUpValues {
   const f = project.followUp;
   return {
     currentObstacle: f?.currentObstacle?.text ?? '',
+    currentObstacleEn: f?.currentObstacleEn ?? '',
     nextAction: f?.nextAction?.text ?? '',
+    nextActionEn: f?.nextActionEn ?? '',
     nextActionOwner: f?.nextActionOwner ?? '',
     nextActionDueDate: f?.nextActionDueDate ?? '',
     declaredPlannedPercent: percentString(f?.declaredPlannedPercent),
@@ -153,6 +157,8 @@ function FollowUpBody({ project, etag, onClose, onSaved }: FollowUpDialogProps):
       entityUpdateCompliant:
         values.entityUpdateCompliant === '' ? null : values.entityUpdateCompliant === 'true',
       note: narrative(values.note, null),
+      currentObstacleEn: optionalText(values.currentObstacleEn),
+      nextActionEn: optionalText(values.nextActionEn),
     };
     const result = await save.run(() => followUpApi.update(project.id, request, etag));
     if (result.ok) {
@@ -172,12 +178,32 @@ function FollowUpBody({ project, etag, onClose, onSaved }: FollowUpDialogProps):
         error={save.fieldErrors['currentObstacle.text']}
       />
       <TextAreaField
+        label={t('projects.followUp.obstacleEn')}
+        name="currentObstacleEn"
+        dir="ltr"
+        lang="en"
+        maxLength={TEXT_LENGTH}
+        value={values.currentObstacleEn}
+        onChange={set('currentObstacleEn')}
+        error={save.fieldErrors.currentObstacleEn}
+      />
+      <TextAreaField
         label={t('projects.followUp.nextAction')}
         name="nextAction"
         maxLength={TEXT_LENGTH}
         value={values.nextAction}
         onChange={set('nextAction')}
         error={save.fieldErrors['nextAction.text']}
+      />
+      <TextAreaField
+        label={t('projects.followUp.nextActionEn')}
+        name="nextActionEn"
+        dir="ltr"
+        lang="en"
+        maxLength={TEXT_LENGTH}
+        value={values.nextActionEn}
+        onChange={set('nextActionEn')}
+        error={save.fieldErrors.nextActionEn}
       />
       <TextField
         label={t('projects.followUp.nextActionOwner')}

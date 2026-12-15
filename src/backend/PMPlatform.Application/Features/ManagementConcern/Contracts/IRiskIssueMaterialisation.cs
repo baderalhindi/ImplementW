@@ -33,7 +33,9 @@ public sealed record RiskIssueCommand(
     Guid CategoryItemId,
     Guid PriorityItemId,
     IReadOnlyList<RiskIssueImpact> Impacts,
-    DateTimeOffset RaisedAt);
+    DateTimeOffset RaisedAt,
+    string? TitleEn = null,
+    string? DescriptionEn = null);
 
 public sealed record RiskIssueImpact(Guid ImpactDimensionItemId, short ImpactLevel);
 

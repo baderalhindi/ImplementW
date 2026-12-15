@@ -83,6 +83,7 @@ internal sealed class ProjectMilestoneService(
             ProjectScheduleId = schedule.Id,
             ScheduleActivityId = draft.ScheduleActivityId,
             Title = draft.Title,
+            TitleEn = draft.TitleEn,
             MilestoneCategoryItemId = draft.MilestoneCategoryItemId,
             ForecastDate = draft.ForecastDate,
             Status = ProjectMilestoneStatus.Planned,
@@ -135,6 +136,7 @@ internal sealed class ProjectMilestoneService(
         MilestoneInputs before = MilestoneInputs.Of(milestone);
         milestone.ScheduleActivityId = changes.ScheduleActivityId;
         milestone.Title = changes.Title;
+        milestone.TitleEn = changes.TitleEn;
         milestone.MilestoneCategoryItemId = changes.MilestoneCategoryItemId;
         milestone.ForecastDate = changes.ForecastDate;
         milestone.SortOrder = changes.SortOrder;

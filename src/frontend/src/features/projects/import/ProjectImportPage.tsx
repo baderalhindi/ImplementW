@@ -5,7 +5,7 @@ import { usePersonNames } from '@/features/identity-access/assignments/useUserNa
 import { useCan } from '@/features/identity-access/permissions/permissions.ts';
 import { saveFile } from '@/shared/api/saveFile.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
-import { useI18n } from '@/shared/i18n/i18n.ts';
+import { type Language, useI18n } from '@/shared/i18n/i18n.ts';
 import { FileField, SelectField, TextAreaField } from '@/shared/ui/FormFields.tsx';
 import { PageHeader, TableContainer } from '@/shared/ui/Layout.tsx';
 import { SelectAllHeader, SelectRowCell } from '@/shared/ui/rowSelection.tsx';
@@ -20,13 +20,17 @@ import {
   type ImportDimension,
   type ImportMapping,
   type ImportPreview,
+  type ImportRequestedPerson,
+  type ImportUnmatchedName,
   type ImportValidation,
   type ImportValueRequest,
+  PERSON_DIMENSIONS,
 } from '../api/importTypes.ts';
 import { projectProblemMessage } from '../problems.ts';
 import { TEXT_LENGTH } from '../registration.ts';
 
 import { ImportPreviewView } from './ImportPreviewView.tsx';
+import { PersonRequestDialog } from './PersonRequestDialog.tsx';
 
 /** Projects → Import (the 2 Nov 2026 review, R3-4): the batches, and a new import for a holder of PROJECT_IMPORT. */
 export function ProjectImportPage(): ReactElement {
@@ -57,6 +61,9 @@ export function ProjectImportPage(): ReactElement {
   );
 }
 
+/** The two templates (4 Dec 2026), each filled in its own language. */
+const TEMPLATE_LANGUAGES: readonly Language[] = ['ar', 'en'];
+
 /** Download the template, upload, validate, map the names, check each row, then submit the batch with a note. */
 function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void }): ReactElement {
   const { t, language } = useI18n();
@@ -70,6 +77,7 @@ function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void 
   const { validationId } = useParams();
   const [background, setBackground] = useState<ImportValidation | null>(null);
   const [requested, setRequested] = useState<ImportValueRequest[]>([]);
+  const [askingFor, setAskingFor] = useState<ImportUnmatchedName | null>(null);
 
   // A background validation, polled until it is done; the notification's link opens it here (/projects/import/validations/:id).
   const backgroundId = background?.id ?? validationId ?? null;
@@ -124,6 +132,16 @@ function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void 
       setRequested((current) => [...current.filter((r) => r.id !== created.id), created]);
     }
   };
+  // A person is asked for with their details, which the dialog collects; its errors stay in the dialog.
+  const askForPerson = async (name: ImportUnmatchedName, person: ImportRequestedPerson) => {
+    const created = await projectImportApi.requestValue(
+      name.dimension,
+      name.sourceText,
+      person,
+      name.departmentIds,
+    );
+    setRequested((current) => [...current.filter((r) => r.id !== created.id), created]);
+  };
 
   const plan = { mappings, skippedRows: skipped };
   const attempt = async <T,>(action: () => Promise<T>): Promise<T | null> => {
@@ -175,18 +193,33 @@ function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void 
     <section className="section section--steps" aria-labelledby="new-import-heading">
       <h2 id="new-import-heading">{t('projects.import.steps.template')}</h2>
       <p>{t('projects.import.templateHint')}</p>
-      <button
-        type="button"
-        className="button"
-        disabled={busy}
-        onClick={() => {
-          void attempt(async () => {
-            saveFile(await projectImportApi.template(), 'project-import-template.xlsx');
-          });
-        }}
-      >
-        {t('projects.import.download')}
-      </button>
+      <p>{t('projects.import.templateLanguageHint')}</p>
+      <div className="section__actions">
+        {TEMPLATE_LANGUAGES.map((templateLanguage) => (
+          <button
+            key={templateLanguage}
+            type="button"
+            className="button"
+            disabled={busy}
+            onClick={() => {
+              void attempt(async () => {
+                saveFile(
+                  await projectImportApi.template(templateLanguage),
+                  templateLanguage === 'en'
+                    ? 'project-import-template-en.xlsx'
+                    : 'project-import-template.xlsx',
+                );
+              });
+            }}
+          >
+            {t(
+              templateLanguage === 'en'
+                ? 'projects.import.downloadEnglish'
+                : 'projects.import.downloadArabic',
+            )}
+          </button>
+        ))}
+      </div>
 
       <h2>{t('projects.import.steps.upload')}</h2>
       <form className="form" noValidate onSubmit={(event) => void validate(event)}>
@@ -279,7 +312,13 @@ function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void 
                       type="button"
                       className="button button--quiet"
                       disabled={busy}
-                      onClick={() => void askToAdd(name.dimension, name.sourceText)}
+                      onClick={() => {
+                        if (PERSON_DIMENSIONS.includes(name.dimension)) {
+                          setAskingFor(name);
+                        } else {
+                          void askToAdd(name.dimension, name.sourceText);
+                        }
+                      }}
                     >
                       {t('projects.import.askToAdd', {
                         list: t(`projects.import.dimensionName.${name.dimension}`),
@@ -292,6 +331,16 @@ function NewImport({ onSubmitted }: { onSubmitted: (batch: ImportBatch) => void 
           <button type="button" className="button" disabled={busy} onClick={() => void validate()}>
             {t('projects.import.revalidate')}
           </button>
+          {askingFor !== null && (
+            <PersonRequestDialog
+              dimension={askingFor.dimension}
+              sourceText={askingFor.sourceText}
+              onSend={(person) => askForPerson(askingFor, person)}
+              onClose={() => {
+                setAskingFor(null);
+              }}
+            />
+          )}
         </>
       )}
 

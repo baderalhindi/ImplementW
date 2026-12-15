@@ -17,7 +17,10 @@ import {
 
 export interface RegistrationValues {
   title: string;
+  /** The English name and description (4 Dec 2026), optional: a screen in English shows them, else the name and description. */
+  titleEn: string;
   description: string;
+  descriptionEn: string;
   classificationItemId: string;
   departmentId: string;
   externalEntityId: string;
@@ -45,7 +48,9 @@ export type RegistrationField = keyof RegistrationValues;
 /** The label of each field, for the lists of what is still needed. */
 export const FIELD_LABELS: Record<RegistrationField, TranslationKey> = {
   title: 'projects.fields.title',
+  titleEn: 'projects.fields.titleEn',
   description: 'projects.fields.description',
+  descriptionEn: 'projects.fields.descriptionEn',
   classificationItemId: 'projects.fields.classification',
   departmentId: 'projects.fields.department',
   externalEntityId: 'projects.fields.externalEntity',
@@ -69,7 +74,9 @@ export const FIELD_LABELS: Record<RegistrationField, TranslationKey> = {
 
 export const EMPTY_REGISTRATION: RegistrationValues = {
   title: '',
+  titleEn: '',
   description: '',
+  descriptionEn: '',
   classificationItemId: '',
   departmentId: '',
   externalEntityId: '',
@@ -148,6 +155,8 @@ export function checkRegistration(
   }
   codes.title ??= checkText(values.title, { maxLength: TEXT_LENGTH });
   codes.description ??= checkText(values.description, { maxLength: TEXT_LENGTH });
+  codes.titleEn ??= checkText(values.titleEn, { maxLength: TEXT_LENGTH, script: 'en' });
+  codes.descriptionEn ??= checkText(values.descriptionEn, { maxLength: TEXT_LENGTH, script: 'en' });
   if (!isBlank(values.registrationBudgetSar)) {
     codes.registrationBudgetSar ??= BUDGET_PATTERN.test(values.registrationBudgetSar.trim())
       ? null
@@ -206,7 +215,9 @@ export function missingFields(
 export function valuesOf(project: ProjectDetail): RegistrationValues {
   return {
     title: project.title.text,
+    titleEn: project.titleEn ?? '',
     description: project.description?.text ?? '',
+    descriptionEn: project.descriptionEn ?? '',
     classificationItemId: project.classificationItemId,
     departmentId: project.departmentId,
     externalEntityId: project.externalEntityId ?? '',
@@ -265,9 +276,11 @@ export function toRequest(
   const budget = optional(values.registrationBudgetSar);
   return {
     title: narrative(values.title, existing?.title ?? null),
+    titleEn: optional(values.titleEn),
     description: isBlank(values.description)
       ? null
       : narrative(values.description, existing?.description ?? null),
+    descriptionEn: optional(values.descriptionEn),
     classificationItemId: values.classificationItemId,
     departmentId: values.departmentId,
     externalEntityId: optional(values.externalEntityId),

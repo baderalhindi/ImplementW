@@ -33,6 +33,8 @@ export interface UserSummary {
   userType: UserType;
   username: string;
   displayName: string;
+  /** The English full name (4 Dec 2026): a screen in English shows it, else the display name. */
+  displayNameEn?: string | null;
   email: string;
   status: UserStatus;
   departmentId: string | null;
@@ -84,6 +86,7 @@ export interface UserCreateRequest {
   userType: UserType;
   username: string;
   displayName: string;
+  displayNameEn: string | null;
   email: string;
   mobileNumber: string | null;
   preferredLanguage: LanguageCode;
@@ -352,6 +355,7 @@ export interface PersonLookupQuery {
 export interface PersonMatch {
   id: string;
   displayName: string;
+  displayNameEn?: string | null;
   username: string;
   userType?: UserType;
   departmentId?: string | null;

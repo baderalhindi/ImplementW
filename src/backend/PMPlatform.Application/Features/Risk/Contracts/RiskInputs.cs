@@ -11,7 +11,9 @@ public sealed record RiskDraft(
     Guid RiskCategoryItemId,
     Guid? OwnerUserId,
     DateOnly IdentifiedDate,
-    DateOnly? NextReviewDate);
+    DateOnly? NextReviewDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null);
 
 /// <summary>A risk's register fields, as a whole (R-5). Its project, status and rating change only through the commands.</summary>
 public sealed record RiskChanges(
@@ -20,7 +22,9 @@ public sealed record RiskChanges(
     Guid RiskCategoryItemId,
     Guid? OwnerUserId,
     DateOnly IdentifiedDate,
-    DateOnly? NextReviewDate);
+    DateOnly? NextReviewDate,
+    string? TitleEn = null,
+    string? DescriptionEn = null);
 
 /// <summary>
 /// An assessment: a probability level and one impact level for each dimension of the RISK_MATRIX version in force (ADR-011).

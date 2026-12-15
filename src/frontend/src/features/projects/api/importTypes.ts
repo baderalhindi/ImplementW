@@ -66,6 +66,18 @@ export interface ImportUnmatchedName {
   sourceText: string;
   rowCount: number;
   options: ImportOption[];
+  /** A PROJECT_MANAGER's departments, from the rows naming them: R04 is needed over each. */
+  departmentIds: string[];
+}
+
+/** The people dimensions: a request for one carries the person's details, and is answered by creating their account (4 Dec 2026). */
+export const PERSON_DIMENSIONS: readonly ImportDimension[] = ['PROJECT_MANAGER', 'FOLLOW_UP_OWNER'];
+
+/** The person a request asks for, as the importer gives them; the email and mobile are kept only while the request is open. */
+export interface ImportRequestedPerson {
+  nameEn: string;
+  email: string | null;
+  mobileNumber: string | null;
 }
 
 export interface ImportPreview {
@@ -132,4 +144,8 @@ export interface ImportValueRequest {
   resolvedByUserId: string | null;
   resolvedAt: string | null;
   resolutionNote: NarrativeText | null;
+  person: ImportRequestedPerson | null;
+  departmentIds: string[];
+  /** R04 for a PROJECT_MANAGER: the role the account is granted over each department. */
+  roleCode: string | null;
 }

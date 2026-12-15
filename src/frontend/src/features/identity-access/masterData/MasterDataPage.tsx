@@ -1,8 +1,9 @@
 import { type ReactElement, type SyntheticEvent, useCallback, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { ImportAction } from '@/features/data-import/ImportAction.tsx';
 import { projectImportApi } from '@/features/projects/api/followUpApi.ts';
+import { PERSON_DIMENSIONS } from '@/features/projects/api/importTypes.ts';
 import { apiRequest } from '@/shared/api/httpClient.ts';
 import { type MasterDataItemSummary } from '@/shared/api/masterData.ts';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
@@ -21,7 +22,9 @@ import { type Confirmation, ConfirmDialog } from '../components/ConfirmDialog.ts
 import { useCan } from '../permissions/permissions.ts';
 import { checkScript } from '../forms.ts';
 import { type DeletionOutcome, usesText } from '../deletion.ts';
+import { useOrganizationLookups } from '../lookups.ts';
 import { fieldMessage, problemMessage } from '../problems.ts';
+import { masterDataProblemMessage } from './masterDataProblems.ts';
 
 /** A catalogue as GET /master-data-catalogues lists it (FG-04). */
 interface Catalogue {
@@ -176,7 +179,7 @@ function CatalogueItems({
   const parents = useApiResource(loadParents);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<MasterDataItemSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const selection = useRowSelection();
@@ -197,6 +200,7 @@ function CatalogueItems({
       body: t('identityAccess.masterData.deleteConfirm', { code: item.code }),
       confirmLabel: t('identityAccess.masterData.delete'),
       destructive: true,
+      describeProblem: masterDataProblemMessage,
       action: async () => {
         const current = await apiRequest<MasterDataItemSummary>(`/master-data-items/${item.id}`);
         const { data } = await apiRequest<DeletionOutcome>(`/master-data-items/${item.id}/remove`, {
@@ -234,7 +238,7 @@ function CatalogueItems({
       await sendCommand(item, command);
       items.reload();
     } catch (caught) {
-      setError(problemMessage(caught, t));
+      setError(caught);
     }
   };
 
@@ -249,6 +253,7 @@ function CatalogueItems({
       body: chosen.map((item) => item.code).join('، '),
       confirmLabel: t(`identityAccess.masterData.${command}`),
       destructive: false,
+      describeProblem: masterDataProblemMessage,
       action: async () => {
         for (const item of chosen) {
           await sendCommand(item, command);
@@ -278,7 +283,7 @@ function CatalogueItems({
           </button>
         )}
       </div>
-      <FormAlert message={error} />
+      <FormAlert message={error === null ? null : masterDataProblemMessage(error, t)} />
       <PageNotice notice={notice} />
       {items.loading && <LoadingState />}
       {items.error !== null && (
@@ -378,7 +383,7 @@ function CatalogueItems({
                       {!item.isSystem && (
                         <button
                           type="button"
-                          className="button button--quiet"
+                          className="button button--destructive"
                           onClick={() => {
                             remove(item);
                           }}
@@ -451,7 +456,7 @@ function CreateItemDialog({
   const [en, setEn] = useState('');
   const [parent, setParent] = useState('');
   const [sortOrder, setSortOrder] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const codeValid = CODE_PATTERN.test(code.trim());
   // Shown as soon as something is typed: each label in its own language (13 Nov 2026 review).
@@ -491,7 +496,7 @@ function CreateItemDialog({
       setSortOrder('');
       onCreated();
     } catch (caught) {
-      setError(problemMessage(caught, t));
+      setError(caught);
     } finally {
       setSaving(false);
     }
@@ -504,7 +509,7 @@ function CreateItemDialog({
       onClose={onClose}
     >
       <form className="form" noValidate onSubmit={(event) => void submit(event)}>
-        <FormAlert message={error} />
+        <FormAlert message={error === null ? null : masterDataProblemMessage(error, t)} />
         <TextField
           label={t('identityAccess.masterData.code')}
           name="code"
@@ -576,10 +581,12 @@ function CreateItemDialog({
 function RequestedValues(): ReactElement | null {
   const { t, language, formatDateTime } = useI18n();
   const mayResolve = useCan('MASTER_DATA_MANAGE', 'ORGANIZATION_MANAGE');
+  const mayCreateUsers = useCan('USER_MANAGE');
+  const { lookups } = useOrganizationLookups(language);
   const requests = useApiResource(readOpenRequests);
   const requester = usePersonNames((requests.data ?? []).map((r) => r.requestedBy));
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const selection = useRowSelection();
   if (!mayResolve || requests.data === undefined || requests.data.length === 0) {
     return null;
@@ -590,14 +597,14 @@ function RequestedValues(): ReactElement | null {
       await projectImportApi.resolveValue(id, status, notes[id] ?? '', language);
       requests.reload();
     } catch (caught) {
-      setError(problemMessage(caught, t));
+      setError(caught);
     }
   };
   return (
     <section className="section" aria-labelledby="requested-values-heading">
       <h2 id="requested-values-heading">{t('identityAccess.masterData.requested.title')}</h2>
       <p>{t('identityAccess.masterData.requested.description')}</p>
-      <FormAlert message={error} />
+      <FormAlert message={error === null ? null : masterDataProblemMessage(error, t)} />
       <TableContainer
         caption={t('identityAccess.masterData.requested.title')}
         selection={{ selection, exportName: 'requested-values' }}
@@ -620,7 +627,35 @@ function RequestedValues(): ReactElement | null {
             <tr key={request.id}>
               <SelectRowCell id={request.id} name={request.sourceText} selection={selection} />
               <td>{t(`projects.import.dimensionName.${request.dimension}`)}</td>
-              <td dir="auto">{request.sourceText}</td>
+              <td>
+                <span dir="auto">{request.sourceText}</span>
+                {request.person !== null && (
+                  <span className="cell__aside">
+                    <span dir="ltr">{request.person.nameEn}</span>
+                    {request.person.email !== null && (
+                      <>
+                        {' · '}
+                        <span dir="ltr">{request.person.email}</span>
+                      </>
+                    )}
+                    {request.person.mobileNumber !== null && (
+                      <>
+                        {' · '}
+                        <span dir="ltr">{request.person.mobileNumber}</span>
+                      </>
+                    )}
+                  </span>
+                )}
+                {request.roleCode !== null && (
+                  <span className="cell__aside">
+                    {t('identityAccess.masterData.requested.grantsProjectManager', {
+                      departments: request.departmentIds
+                        .map((id) => lookups?.departmentName(id) ?? '…')
+                        .join('، '),
+                    })}
+                  </span>
+                )}
+              </td>
               <td>
                 {requester(request.requestedBy)}
                 <span className="cell__aside">{formatDateTime(request.requestedAt)}</span>
@@ -636,13 +671,25 @@ function RequestedValues(): ReactElement | null {
                 />
               </td>
               <td>
-                <button
-                  type="button"
-                  className="button button--quiet"
-                  onClick={() => void resolve(request.id, 'ADDED')}
-                >
-                  {t('identityAccess.masterData.requested.added')}
-                </button>
+                {/* A person is added by creating their account, which marks the request added (4 Dec 2026). */}
+                {PERSON_DIMENSIONS.includes(request.dimension) ? (
+                  mayCreateUsers && (
+                    <Link
+                      className="button button--primary"
+                      to={`/admin/users/new?valueRequest=${request.id}`}
+                    >
+                      {t('identityAccess.masterData.requested.createUser')}
+                    </Link>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    className="button button--quiet"
+                    onClick={() => void resolve(request.id, 'ADDED')}
+                  >
+                    {t('identityAccess.masterData.requested.added')}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="button button--quiet"
@@ -699,7 +746,7 @@ function EditItemForm({
   const [ar, setAr] = useState(item.label.ar);
   const [en, setEn] = useState(item.label.en);
   const [sortOrder, setSortOrder] = useState(String(item.sortOrder));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
   const arIssue = ar.trim() === '' ? 'REQUIRED' : checkScript(ar.trim(), 'ar');
   const enIssue = en.trim() === '' ? 'REQUIRED' : checkScript(en.trim(), 'en');
@@ -729,7 +776,7 @@ function EditItemForm({
       });
       onSaved();
     } catch (caught) {
-      setError(problemMessage(caught, t));
+      setError(caught);
     } finally {
       setSaving(false);
     }
@@ -737,7 +784,7 @@ function EditItemForm({
 
   return (
     <form className="form" noValidate onSubmit={(event) => void submit(event)}>
-      <FormAlert message={error} />
+      <FormAlert message={error === null ? null : masterDataProblemMessage(error, t)} />
       <p className="form__readonly">
         <span className="field__label">{t('identityAccess.masterData.code')}</span>
         <span dir="ltr">{item.code}</span>

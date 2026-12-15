@@ -98,6 +98,8 @@ internal sealed class ProjectTaskService(
             ParentTaskId = draft.ParentTaskId,
             Title = draft.Title,
             Description = draft.Description,
+            TitleEn = draft.TitleEn,
+            DescriptionEn = draft.DescriptionEn,
             AssigneeUserId = draft.AssigneeUserId,
             PriorityItemId = draft.PriorityItemId,
             Status = ProjectTaskStatus.NotStarted,
@@ -168,6 +170,8 @@ internal sealed class ProjectTaskService(
         task.ScheduleActivityId = activityId;
         task.Title = changes.Title;
         task.Description = changes.Description;
+        task.TitleEn = changes.TitleEn;
+        task.DescriptionEn = changes.DescriptionEn;
         task.AssigneeUserId = changes.AssigneeUserId;
         task.PriorityItemId = changes.PriorityItemId;
         task.PlannedStartDate = changes.PlannedStartDate;

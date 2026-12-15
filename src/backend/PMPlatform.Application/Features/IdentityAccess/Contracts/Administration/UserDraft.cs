@@ -21,4 +21,5 @@ public sealed record UserDraft(
     AccountSource AccountSource = AccountSource.Directory,
     string? TemporaryPassword = null,
     bool MustChangePassword = true,
-    string? NationalId = null);
+    string? NationalId = null,
+    string? DisplayNameEn = null);

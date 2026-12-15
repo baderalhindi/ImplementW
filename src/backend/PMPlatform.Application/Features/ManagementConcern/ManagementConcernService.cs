@@ -80,6 +80,8 @@ internal sealed class ManagementConcernService(
         ConcernFields before = ConcernFields.Of(concern);
         concern.Title = changes.Title;
         concern.Description = changes.Description;
+        concern.TitleEn = changes.TitleEn;
+        concern.DescriptionEn = changes.DescriptionEn;
         concern.CategoryItemId = changes.CategoryItemId;
         concern.PriorityItemId = changes.PriorityItemId;
         concern.TargetResolutionDate = changes.TargetResolutionDate;

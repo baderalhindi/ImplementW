@@ -41,6 +41,7 @@ import {
 import { activityName, type ProjectBoard, type TaskLookups } from '../useTaskData.ts';
 
 import { type TaskDialog } from './taskDialog.ts';
+import { projectTitle, textIn, titleIn } from '@/features/projects/projectText.ts';
 
 interface TaskDetailDialogProps {
   taskId: string;
@@ -61,14 +62,14 @@ interface TaskDetailDialogProps {
  * (acceptance criterion 3). The task is read on its own for its ETag, which each command sends (R-21).
  */
 export function TaskDetailDialog(props: TaskDetailDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { taskId } = props;
   const load = useCallback((signal: AbortSignal) => tasksApi.task(taskId, signal), [taskId]);
   const task = useApiResource(load, { keepWhileReloading: true });
   return (
     <Dialog
       open
-      title={task.data?.data.title.text ?? t('tasks.detail.title')}
+      title={task.data ? titleIn(task.data.data, language) : t('tasks.detail.title')}
       onClose={props.onClose}
     >
       {task.data === undefined ? (
@@ -116,14 +117,17 @@ function TaskDetailBody({
   task: ApiResponse<ProjectTaskDetail>;
   reload: () => void;
 }): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const save = useSaveAction(taskProblemMessage);
   const [pending, setPending] = useState<InlineCommand | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const personName = usePersonNames([task.assigneeUserId]);
 
   const byId = new Map(board.tasks.map((candidate) => [candidate.id, candidate]));
-  const nameOf = (id: string) => byId.get(id)?.title.text ?? shortId(id);
+  const nameOf = (id: string) => {
+    const found = byId.get(id);
+    return found ? titleIn(found, language) : shortId(id);
+  };
   const parentId = task.parentTaskId;
   const parent = parentId === null ? null : (byId.get(parentId) ?? null);
   const rights = taskRights(user, project, task);
@@ -197,7 +201,7 @@ function TaskDetailBody({
 
       <dl className="details">
         <Detail term={t('tasks.table.project')}>
-          <span dir="auto">{project.title.text}</span>
+          <span dir="auto">{projectTitle(project, language)}</span>
         </Detail>
         {parentId !== null && (
           <Detail term={t('tasks.detail.parent')}>
@@ -218,7 +222,7 @@ function TaskDetailBody({
         </Detail>
         <Detail term={t('tasks.fields.scheduleActivity')}>
           <span dir="auto">
-            {activityName(task.scheduleActivityId, board.activities) ??
+            {activityName(task.scheduleActivityId, board.activities, language) ??
               t('tasks.detail.noActivity')}
           </span>
         </Detail>
@@ -256,7 +260,7 @@ function TaskDetailBody({
         {task.description !== null && (
           <Detail term={t('tasks.fields.description')}>
             <span className="pre-line" dir="auto">
-              {task.description.text}
+              {textIn(language, task.description, task.descriptionEn)}
             </span>
           </Detail>
         )}
@@ -385,7 +389,7 @@ function TaskDetailBody({
                         onOpen({ kind: 'detail', taskId: subtask.id });
                       }}
                     >
-                      {subtask.title.text}
+                      {titleIn(subtask, language)}
                     </button>
                     <TaskStatusBadge task={subtask} />
                     <PercentFigure task={subtask} />
@@ -491,7 +495,7 @@ function DependencyList({
   removable: boolean;
   onRemove: (link: TaskDependencyDetail) => void;
 }): ReactElement | null {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   if (links.length === 0) {
     return null;
   }
@@ -501,7 +505,7 @@ function DependencyList({
       <ul className="task-detail__list">
         {links.map((link) => {
           const otherTask = byId.get(other(link));
-          const name = otherTask?.title.text ?? shortId(other(link));
+          const name = otherTask ? titleIn(otherTask, language) : shortId(other(link));
           const predecessor = byId.get(link.predecessorTaskId);
           const met = predecessor !== undefined && isMet(link.dependencyType, predecessor);
           return (
@@ -515,7 +519,7 @@ function DependencyList({
               {removable && (
                 <button
                   type="button"
-                  className="button button--link"
+                  className="button button--destructive"
                   aria-label={t('tasks.actions.removeDependencyOn', { task: name })}
                   onClick={() => {
                     onRemove(link);

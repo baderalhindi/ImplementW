@@ -11,7 +11,8 @@ public sealed record UserUpdateRequest(
     string? MobileNumber,
     string? PreferredLanguage,
     string? DirectorySubjectId,
-    string? JobTitle)
+    string? JobTitle,
+    string? DisplayNameEn = null)
 {
     internal List<FieldError> Validate(out UserChanges? changes)
     {
@@ -19,7 +20,8 @@ public sealed record UserUpdateRequest(
         UserRequestValidation.Common(Username, DisplayName, Email, MobileNumber, DirectorySubjectId, JobTitle, errors);
         Domain.Common.Language language = RequestValidation.Language(PreferredLanguage, "preferredLanguage", fallback: null, errors);
 
-        changes = errors.Count > 0 ? null : new UserChanges(Username!, DisplayName!, Email!, MobileNumber, language, DirectorySubjectId, JobTitle);
+        string? displayNameEn = RequestValidation.OptionalEnglish(DisplayNameEn, "displayNameEn", RequestValidation.NameLength, errors);
+        changes = errors.Count > 0 ? null : new UserChanges(Username!, DisplayName!, Email!, MobileNumber, language, DirectorySubjectId, JobTitle, displayNameEn);
         return errors;
     }
 }

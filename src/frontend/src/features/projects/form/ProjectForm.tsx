@@ -309,6 +309,16 @@ export function ProjectForm({
           onChange={setter('title')}
           error={errorOf('title')}
         />
+        <TextField
+          label={t('projects.fields.titleEn')}
+          name="titleEn"
+          dir="ltr"
+          lang="en"
+          value={values.titleEn}
+          onChange={setter('titleEn')}
+          hint={t('projects.form.englishHint')}
+          error={errorOf('titleEn')}
+        />
         <TextAreaField
           label={t('projects.fields.description')}
           name="description"
@@ -317,6 +327,16 @@ export function ProjectForm({
           onChange={setter('description')}
           hint={needed('description')}
           error={errorOf('description')}
+        />
+        <TextAreaField
+          label={t('projects.fields.descriptionEn')}
+          name="descriptionEn"
+          dir="ltr"
+          lang="en"
+          maxLength={TEXT_LENGTH}
+          value={values.descriptionEn}
+          onChange={setter('descriptionEn')}
+          error={errorOf('descriptionEn')}
         />
         <div className="form__pair">
           <SelectField
@@ -648,28 +668,30 @@ function PersonField({
   const [changing, setChanging] = useState(false);
   if (value !== '' && !changing) {
     return (
-      <p className="form__readonly">
+      <div className="form__readonly">
         <span className="field__label">{label}</span>
-        {personName(value)}{' '}
-        <button
-          type="button"
-          className="button button--quiet"
-          onClick={() => {
-            setChanging(true);
-          }}
-        >
-          {t('projects.form.changeOwner')}
-        </button>
-        <button
-          type="button"
-          className="button button--quiet"
-          onClick={() => {
-            onChange('');
-          }}
-        >
-          {t('projects.form.clearOwner')}
-        </button>
-      </p>
+        <span>{personName(value)}</span>
+        <div className="form__actions">
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              setChanging(true);
+            }}
+          >
+            {t('projects.form.changeOwner')}
+          </button>
+          <button
+            type="button"
+            className="button button--destructive"
+            onClick={() => {
+              onChange('');
+            }}
+          >
+            {t('projects.form.clearOwner')}
+          </button>
+        </div>
+      </div>
     );
   }
   return (

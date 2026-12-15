@@ -35,6 +35,9 @@ export interface RiskDetail {
   projectId: string;
   title: NarrativeText;
   description: NarrativeText;
+  /** The English title and description (4 Dec 2026): a screen in English shows them, else the title and description. */
+  titleEn?: string | null;
+  descriptionEn?: string | null;
   riskCategoryItemId: string;
   ownerUserId: string | null;
   status: RiskStatus;
@@ -123,6 +126,9 @@ export interface RiskRequest {
   ownerUserId: string | null;
   identifiedDate: string;
   nextReviewDate: string | null;
+  /** The English title and description (4 Dec 2026), optional; an edit replaces them with the rest. */
+  titleEn: string | null;
+  descriptionEn: string | null;
 }
 
 export interface RiskCreateRequest extends RiskRequest {

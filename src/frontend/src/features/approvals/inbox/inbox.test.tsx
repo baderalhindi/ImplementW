@@ -125,7 +125,13 @@ describe('SCR-100 Approval Inbox', () => {
     expect(
       await within(table).findByText(en('approvals.inbox.onBehalfOf', { name: 'Huda Delegator' })),
     ).toBeTruthy();
-    expect(within(table).queryByText(en('approvals.inbox.ownAuthority'))).toBeNull();
+  });
+
+  test("a task of the approver's own carries no authority badge", async () => {
+    openInbox({ body: page([inboxItem()]) });
+
+    const table = await screen.findByRole('table');
+    expect(within(table).queryByText(/On behalf of/)).toBeNull();
   });
 
   test('without USER_VIEW and ROLE_VIEW, people and roles are shown by a shortened id', async () => {
@@ -145,6 +151,28 @@ describe('SCR-100 Approval Inbox', () => {
         }),
       ),
     ).toBeTruthy();
+  });
+
+  test('the decisions read from expected to final: Approve, Return, Reject', async () => {
+    openInbox({ body: page([inboxItem()]) });
+
+    const table = await screen.findByRole('table');
+    const [, row] = within(table).getAllByRole('row');
+    const buttons = within(present(row)).getAllByRole('button');
+    expect(buttons.map((button) => button.textContent)).toEqual(['Approve', 'Return', 'Reject']);
+    expect(buttons[0]?.className).toContain('button--primary');
+    expect(buttons[2]?.className).toContain('button--danger');
+  });
+
+  test('a task due within a day is marked due soon, with how long is left', async () => {
+    openInbox({
+      body: page([inboxItem({ dueAt: new Date(Date.now() + 3 * 3_600_000).toISOString() })]),
+    });
+
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText(en('approvals.dueSoon'))).toBeTruthy();
+    expect(within(table).getByText('in 3 hours')).toBeTruthy();
+    expect(within(table).queryByText(en('approvals.overdue'))).toBeNull();
   });
 
   test('an overdue task is marked overdue', async () => {

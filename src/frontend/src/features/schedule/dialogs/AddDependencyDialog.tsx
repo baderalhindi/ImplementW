@@ -56,7 +56,7 @@ function AddDependencyBody({
   onDone,
   onStale,
 }: AddDependencyDialogProps): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const formRef = useRef<HTMLFormElement>(null);
   const save = useSaveAction(scheduleProblemMessage);
   const [values, setValues] = useState<DependencyValues>(EMPTY);
@@ -75,7 +75,7 @@ function AddDependencyBody({
 
   const leaves = activities.filter(isLiveLeaf).map((activity) => ({
     value: activity.id,
-    label: activityLabel(activity),
+    label: activityLabel(activity, language),
   }));
   const set = (field: keyof DependencyValues) => (value: string) => {
     setValues((current) => ({ ...current, [field]: value }));

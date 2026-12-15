@@ -19,6 +19,9 @@ public sealed class ProjectMilestone : AuditedEntity, IDeletable
 
     public required NarrativeText Title { get; set; }
 
+    /// <summary>The English title (4 Dec 2026), optional: a screen in English shows it, else the title.</summary>
+    public string? TitleEn { get; set; }
+
     /// <summary>A PUBLISHED MILESTONE_CATEGORY item; it decides the mandatory evidence of an achievement (EVIDENCE_POLICY).</summary>
     public Guid MilestoneCategoryItemId { get; set; }
 

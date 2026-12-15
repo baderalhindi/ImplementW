@@ -20,6 +20,9 @@ public sealed class ScheduleActivity : AuditedEntity
 
     public required NarrativeText Name { get; set; }
 
+    /// <summary>The English name (4 Dec 2026), optional: a screen in English shows it, else the name.</summary>
+    public string? NameEn { get; set; }
+
     /// <summary>Derived: a node with children is a summary.</summary>
     public ScheduleActivityKind ActivityKind { get; set; }
 

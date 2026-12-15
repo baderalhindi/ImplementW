@@ -13,6 +13,7 @@ internal sealed class ProjectMilestoneConfiguration : IEntityTypeConfiguration<P
         builder.ToTable("project_milestone", "schedule");
         builder.HasRowVersion();
         builder.HasNarrative(e => e.Title, "title");
+        builder.Property(e => e.TitleEn).HasMaxLength(2000);
         builder.Property(e => e.SortOrder).HasDatabaseDefault(0);
 
         // TASK-026 (indexing-strategy.md I-35, I-36): SCR-046's milestones of a project; SCR-062's register of upcoming milestones.

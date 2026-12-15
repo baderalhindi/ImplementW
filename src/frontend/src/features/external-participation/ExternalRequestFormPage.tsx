@@ -48,6 +48,7 @@ import {
 } from './requestForm.ts';
 import { schemaNeedsTarget } from './rules.ts';
 import { useRequestRecord } from './useExternalParticipationData.ts';
+import { projectTitle } from '@/features/projects/projectText.ts';
 
 /** SCR-161 for a new request of the project named by `?projectId=`, from its workspace. */
 export function CreateExternalRequestPage(): ReactElement {
@@ -321,7 +322,9 @@ function RequestForm({ project, projectId, existing }: RequestFormProps): ReactE
         description={
           project === null
             ? t('externalParticipation.form.projectUnreadable')
-            : t('externalParticipation.form.forProject', { project: project.title.text })
+            : t('externalParticipation.form.forProject', {
+                project: projectTitle(project, language),
+              })
         }
       />
       <p>

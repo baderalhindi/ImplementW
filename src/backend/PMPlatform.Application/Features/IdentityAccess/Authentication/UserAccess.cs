@@ -21,7 +21,8 @@ public sealed record UserAccess(
     bool IdentityVerified,
     IReadOnlyList<SessionRoleAssignment> RoleAssignments,
     DateTimeOffset? PasswordChangedAt = null,
-    string? Email = null)
+    string? Email = null,
+    string? DisplayNameEn = null)
 {
     /// <summary>
     /// A person may hold a session only while their account is active and, if external, while their entity is (ADR-013).

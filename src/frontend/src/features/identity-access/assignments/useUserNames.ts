@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { useApiResource } from '@/shared/api/useApiResource.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 
-import { MAX_NAMES_PER_CALL, namesApi } from '../names/namesApi.ts';
+import { MAX_NAMES_PER_CALL, namesApi, personNameIn } from '../names/namesApi.ts';
 import { useSession } from '../session/useSession.ts';
 
 /**
@@ -11,6 +11,7 @@ import { useSession } from '../session/useSession.ts';
  * person may ask (the 24 Oct 2026 review, H1). An id the API does not name is left out, and shown by its short form.
  */
 export function useUserNames(ids: (string | null)[]): Map<string, string> {
+  const { language } = useI18n();
   const key = [...new Set(ids.filter((id): id is string => id !== null))].sort().join(',');
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -22,9 +23,9 @@ export function useUserNames(ids: (string | null)[]): Map<string, string> {
       const people = (
         await Promise.all(batches.map((batch) => namesApi.people(batch, signal)))
       ).flat();
-      return new Map(people.map((person) => [person.id, person.displayName]));
+      return new Map(people.map((person) => [person.id, personNameIn(person, language)]));
     },
-    [key],
+    [key, language],
   );
   return useApiResource(load).data ?? new Map<string, string>();
 }

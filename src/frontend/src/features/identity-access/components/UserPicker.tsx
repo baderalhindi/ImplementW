@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useId, useState } from 'react';
 
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { SEARCH_TYPING_PAUSE_MS } from '@/shared/ui/useSearchText.ts';
 
@@ -157,11 +158,11 @@ export function UserPicker({
                         }}
                       >
                         <span className="picker__avatar" aria-hidden="true">
-                          {initials(user.displayName)}
+                          {initials(personNameIn(user, language))}
                         </span>
                         <span className="picker__text">
                           <span className="picker__name">
-                            {user.displayName}{' '}
+                            {personNameIn(user, language)}{' '}
                             <span className="picker__username" dir="ltr">
                               ({user.username})
                             </span>
@@ -179,10 +180,10 @@ export function UserPicker({
         <div className="picker__selected">
           <span className="picker__chosen">
             <span className="picker__avatar" aria-hidden="true">
-              {initials(value.displayName)}
+              {initials(personNameIn(value, language))}
             </span>
             <span className="picker__name">
-              {value.displayName}{' '}
+              {personNameIn(value, language)}{' '}
               <span className="picker__username" dir="ltr">
                 ({value.username})
               </span>

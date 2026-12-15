@@ -17,6 +17,9 @@ public sealed class User : AuditedEntity
 
     public required string DisplayName { get; set; }
 
+    /// <summary>The English full name (4 Dec 2026), optional: a screen in English shows it, else the display name.</summary>
+    public string? DisplayNameEn { get; set; }
+
     public required string Email { get; set; }
 
     /// <summary>E.164; verified before any SMS is sent (ADR-004).</summary>

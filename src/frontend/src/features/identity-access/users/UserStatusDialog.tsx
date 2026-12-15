@@ -1,5 +1,6 @@
 import { type ReactElement } from 'react';
 
+import { personNameIn } from '@/features/identity-access/names/namesApi.ts';
 import { type ApiResponse } from '@/shared/api/httpClient.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
 import { Dialog } from '@/shared/ui/Dialog.tsx';
@@ -51,7 +52,7 @@ function UserStatusConfirmation({
   onClose,
   onChanged,
 }: Omit<UserStatusDialogProps, 'open'>): ReactElement {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const save = useSaveAction();
   const disabling = user.status === 'ACTIVE';
 
@@ -68,8 +69,10 @@ function UserStatusConfirmation({
     <>
       <p>
         {disabling
-          ? t('identityAccess.userStatusDialog.disableBody', { name: user.displayName })
-          : t('identityAccess.userStatusDialog.activateBody', { name: user.displayName })}
+          ? t('identityAccess.userStatusDialog.disableBody', { name: personNameIn(user, language) })
+          : t('identityAccess.userStatusDialog.activateBody', {
+              name: personNameIn(user, language),
+            })}
       </p>
       <p className="form__note">{t('identityAccess.stepUpNote')}</p>
       <FormAlert message={save.formError} />

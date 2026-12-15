@@ -25,12 +25,30 @@ export function RegistrationTab(): ReactElement {
           {project.title.text}
         </span>
       </Detail>
+      <Detail term={t('projects.fields.titleEn')}>
+        {project.titleEn == null ? (
+          none
+        ) : (
+          <span lang="en" dir="ltr">
+            {project.titleEn}
+          </span>
+        )}
+      </Detail>
       <Detail term={t('projects.fields.description')}>
         {project.description === null ? (
           none
         ) : (
           <span className="pre-line" lang={languageTag(project.description.language)} dir="auto">
             {project.description.text}
+          </span>
+        )}
+      </Detail>
+      <Detail term={t('projects.fields.descriptionEn')}>
+        {project.descriptionEn == null ? (
+          none
+        ) : (
+          <span className="pre-line" lang="en" dir="ltr">
+            {project.descriptionEn}
           </span>
         )}
       </Detail>

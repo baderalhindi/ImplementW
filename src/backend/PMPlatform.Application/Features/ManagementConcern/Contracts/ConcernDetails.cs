@@ -36,7 +36,13 @@ public sealed record ConcernDetail(
     DateTimeOffset CreatedAt,
     Guid CreatedBy,
     DateTimeOffset UpdatedAt,
-    Guid UpdatedBy);
+    Guid UpdatedBy)
+{
+    /// <summary>The English title and description (4 Dec 2026); a screen in English shows them, else the title and description.</summary>
+    public string? TitleEn { get; init; }
+
+    public string? DescriptionEn { get; init; }
+}
 
 public sealed record ConcernImpactDetail(Guid ImpactDimensionItemId, short ImpactLevel, NarrativeText? Rationale);
 

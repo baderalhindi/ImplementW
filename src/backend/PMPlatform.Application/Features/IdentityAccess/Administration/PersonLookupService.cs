@@ -63,7 +63,8 @@ internal sealed class PersonLookupService(
                 user.DepartmentId,
                 user.ExternalEntityId,
                 [.. (principal?.RoleCodes ?? []).Where(roleNames.ContainsKey).Select(code => roleNames[code])],
-                departmentUnits.FirstOrDefault(d => d.Id == user.DepartmentId)?.Name ?? entityUnits.FirstOrDefault(e => e.Id == user.ExternalEntityId)?.Name));
+                departmentUnits.FirstOrDefault(d => d.Id == user.DepartmentId)?.Name ?? entityUnits.FirstOrDefault(e => e.Id == user.ExternalEntityId)?.Name,
+                user.DisplayNameEn));
         }
 
         return new PersonMatchPage(matches, query.Page.Page, query.Page.PageSize, found.Count);

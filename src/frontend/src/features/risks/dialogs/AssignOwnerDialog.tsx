@@ -5,6 +5,7 @@ import { type SessionUser } from '@/features/identity-access/session/sessionApi.
 import { type ProjectSummary } from '@/features/projects/api/types.ts';
 import { assigneeOf, assigneeValue } from '@/features/tasks/assignee.ts';
 import { AssigneeField } from '@/features/tasks/components/AssigneeField.tsx';
+import { titleIn } from '@/features/projects/projectText.ts';
 import { type ApiResponse } from '@/shared/api/httpClient.ts';
 import { useFieldErrors } from '@/shared/forms/useFieldErrors.ts';
 import { useI18n } from '@/shared/i18n/i18n.ts';
@@ -77,7 +78,7 @@ function AssignForm({
   return (
     <form ref={formRef} className="form" noValidate onSubmit={(event) => void submit(event)}>
       <p className="form__note" dir="auto">
-        {t('risks.owner.intro', { risk: risk.title.text })}
+        {t('risks.owner.intro', { risk: titleIn(risk, language) })}
       </p>
       <FormAlert message={fields.summary ?? save.formError} />
       <AssigneeField

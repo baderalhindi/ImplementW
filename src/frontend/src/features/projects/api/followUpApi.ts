@@ -13,6 +13,7 @@ import {
   type ImportPreview,
   type ImportValidation,
   type ImportValueRequest,
+  type ImportRequestedPerson,
   type ImportValueRequestStatus,
 } from './importTypes.ts';
 import {
@@ -23,6 +24,7 @@ import {
   type ProjectFollowUpNote,
   type ProjectFollowUpRequest,
 } from './types.ts';
+import { type Language } from '@/shared/i18n/i18n.ts';
 
 // The 2 Nov 2026 review: RPMO's follow-up of a project and its Follow-up list (R3-3, R3-5), and project import batches (R3-4).
 
@@ -85,7 +87,9 @@ function importForm(file: File, plan: ImportPlan, note?: string, noteLanguage?: 
 }
 
 export const projectImportApi = {
-  template: (): Promise<DownloadedFile> => apiDownload(`${BATCHES}/import-template/content`),
+  /** The template in `language` (4 Dec 2026): the Arabic one is filled in Arabic, the English one in English. */
+  template: (language: Language): Promise<DownloadedFile> =>
+    apiDownload(`${BATCHES}/import-template/content?language=${language}`),
   /** A preview at once, or — for more than 200 rows — the queued background validation (202). */
   validate: async (file: File, plan: ImportPlan): Promise<ImportPreview | ImportValidation> =>
     (
@@ -97,11 +101,16 @@ export const projectImportApi = {
   validation: async (validationId: string, signal?: AbortSignal) =>
     (await apiRequest<ImportValidation>(`/project-import-validations/${validationId}`, { signal }))
       .data,
-  requestValue: async (dimension: ImportDimension, sourceText: string) =>
+  requestValue: async (
+    dimension: ImportDimension,
+    sourceText: string,
+    person: ImportRequestedPerson | null = null,
+    departmentIds: readonly string[] = [],
+  ) =>
     (
       await apiRequest<ImportValueRequest>('/project-import-value-requests', {
         method: 'POST',
-        body: { dimension, sourceText },
+        body: { dimension, sourceText, person, departmentIds },
       })
     ).data,
   valueRequests: async (status: ImportValueRequestStatus | undefined, signal?: AbortSignal) =>

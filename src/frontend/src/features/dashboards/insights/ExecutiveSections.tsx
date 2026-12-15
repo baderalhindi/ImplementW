@@ -6,7 +6,6 @@ import { SubjectSummary } from '@/features/approvals/components/SubjectSummary.t
 import { isOverdue } from '@/features/approvals/presentation.ts';
 import { useCan } from '@/features/identity-access/permissions/permissions.ts';
 import { GapValue } from '@/features/projects/components/FollowUpBadges.tsx';
-import { languageTag } from '@/features/projects/presentation.ts';
 import { RatingBadge } from '@/features/risks/components/RiskBadges.tsx';
 import { byExposure, isCritical, isOpen } from '@/features/risks/riskRules.ts';
 import { matrixOf, useRiskMatrix, useRiskPortfolio } from '@/features/risks/useRiskData.ts';
@@ -23,6 +22,12 @@ import { registerPath } from '../drillLinks.ts';
 import { Card } from './Card.tsx';
 import { ON_PLAN_TONES } from './onPlanTones.ts';
 import { Coverage, Percent } from './figures.tsx';
+import {
+  projectTitle,
+  projectTitleLanguage,
+  titleIn,
+  titleLanguage,
+} from '@/features/projects/projectText.ts';
 
 /** Review round 8, point 14: how many top risks and decisions the Executive's dashboard lists before its charts. */
 const ATTENTION_SIZE = 5;
@@ -193,13 +198,17 @@ function ExecutiveAttention({ data }: { data: ExecutiveData }): ReactElement {
               <li key={risk.id}>
                 <Link
                   to={`/projects/${project.id}/risks/${risk.id}`}
-                  lang={languageTag(risk.title.language)}
+                  lang={titleLanguage(risk, language)}
                   dir="auto"
                 >
-                  {risk.title.text}
+                  {titleIn(risk, language)}
                 </Link>
-                <span className="home__aside" lang={languageTag(project.title.language)} dir="auto">
-                  {project.title.text}
+                <span
+                  className="home__aside"
+                  lang={projectTitleLanguage(project, language)}
+                  dir="auto"
+                >
+                  {projectTitle(project, language)}
                 </span>
                 {risk.currentAssessment === null ? (
                   <span className="value--unavailable">

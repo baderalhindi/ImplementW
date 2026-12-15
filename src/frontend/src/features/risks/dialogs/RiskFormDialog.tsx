@@ -137,6 +137,16 @@ function RiskForm({
         onChange={set('title')}
         error={fields.errorOf('title')}
       />
+      <TextField
+        label={t('risks.fields.titleEn')}
+        name="titleEn"
+        dir="ltr"
+        lang="en"
+        value={values.titleEn}
+        onChange={set('titleEn')}
+        hint={t('risks.form.englishHint')}
+        error={fields.errorOf('titleEn')}
+      />
       <TextAreaField
         label={t('risks.fields.description')}
         name="description"
@@ -146,6 +156,16 @@ function RiskForm({
         value={values.description}
         onChange={set('description')}
         error={fields.errorOf('description')}
+      />
+      <TextAreaField
+        label={t('risks.fields.descriptionEn')}
+        name="descriptionEn"
+        dir="ltr"
+        lang="en"
+        maxLength={TEXT_LENGTH}
+        value={values.descriptionEn}
+        onChange={set('descriptionEn')}
+        error={fields.errorOf('descriptionEn')}
       />
       {lookups.readable || before !== null ? (
         <SelectField
