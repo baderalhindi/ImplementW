@@ -1,12 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-  DONUT_MAX_PX,
-  DONUT_MIN_SCALE,
-  DONUT_STACKED_MIN_PX,
-  corrected,
-  donutLayout,
-} from './donutSize.ts';
+import { DONUT_MAX_PX, DONUT_MIN_SCALE, corrected, donutLayout } from './donutSize.ts';
 
 // A donut in a visual: with its legend, the legend at the visual's legend position, or at Auto beside the ring or under it, whichever draws the
 // larger ring (1 Dec 2026; positions and the wrapped line under the ring 9 Dec 2026); with the visual's "Show the legend" off, the ring alone.
@@ -54,24 +48,26 @@ describe('donut layout', () => {
     });
   });
 
-  test('a room too short for a ring over its whole legend draws them smaller together, never cutting the legend', () => {
-    // The balanced ring needs 212 of 100, under the least scale: the smaller least ring is taken. Under the ring it and the line need 64 + 12 + 56 = 132 of 100: drawn at 0.75 (beside, the table needs 218: 0.45).
-    // At 0.75 the room is 440 × 133: the ring takes 133 − 56 − 12 = 65.
+  test('a room that would leave the ring tiny beside or over its legend draws the ring alone, never scrolling (15 Dec 2026)', () => {
+    // Under the ring at 0.75 the ring would show 65 × 0.75 = 49.
     expect(donutLayout({ width: 330, height: 100 }, FOUR)).toEqual({
-      size: 65,
-      place: 'bottom',
-      scale: 0.75,
+      size: 100,
+      place: 'ring',
+      scale: 1,
       overflows: false,
     });
-  });
-
-  test('9 Dec 2026: a widget 6 columns by 3 rows has 80 of height, too little even at the least scale: it scrolls', () => {
+    // Too little height even at the least scale.
     const FIVE = { columnWidth: 200, columnHeight: 210, flowHeight: () => 99 };
     expect(donutLayout({ width: 333, height: 80 }, FIVE)).toEqual({
-      size: DONUT_STACKED_MIN_PX,
-      place: 'bottom',
-      scale: DONUT_MIN_SCALE,
-      overflows: true,
+      size: 80,
+      place: 'ring',
+      scale: 1,
+      overflows: false,
+    });
+    // At a set side too.
+    expect(donutLayout({ width: 142, height: 80 }, FIVE, 'top')).toMatchObject({
+      size: 80,
+      place: 'ring',
     });
   });
 
@@ -87,14 +83,6 @@ describe('donut layout', () => {
       place: 'bottom',
       scale: 0.76,
       overflows: false,
-    });
-  });
-
-  test('9 Dec 2026: a narrow, short widget (3 × 3) that fits no layout puts its legend under the ring, scrolling down, not across', () => {
-    const FIVE = { columnWidth: 200, columnHeight: 210, flowHeight: () => 160 };
-    expect(donutLayout({ width: 142, height: 80 }, FIVE)).toMatchObject({
-      place: 'bottom',
-      overflows: true,
     });
   });
 

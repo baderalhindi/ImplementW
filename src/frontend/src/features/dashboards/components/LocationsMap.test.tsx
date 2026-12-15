@@ -52,6 +52,14 @@ const fake = vi.hoisted(() => {
     on(name: string, listener: (event: unknown) => void): void {
       this.listeners.set(name, listener);
     }
+    off(name: string, listener: (event: unknown) => void): void {
+      if (this.listeners.get(name) === listener) {
+        this.listeners.delete(name);
+      }
+    }
+    getContainer(): HTMLElement {
+      return this.options.container;
+    }
     fire(name: string, event?: unknown): void {
       this.listeners.get(name)?.(event);
     }
@@ -252,6 +260,32 @@ describe('LocationsMap', () => {
       );
     });
     expect(map.fitBounds).not.toHaveBeenCalled();
+  });
+
+  test('a map made smaller still shows every place, until the person moves it (15 Dec 2026)', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(120);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(80);
+    renderMap();
+    const map = await shownMap();
+    await waitFor(() => {
+      expect(map.fitBounds).toHaveBeenCalledTimes(1);
+    });
+
+    map.fire('resize');
+    expect(map.fitBounds).toHaveBeenCalledTimes(2);
+    // A quarter of the shorter side, not the usual 48.
+    expect(map.fitBounds).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ padding: 20, animate: false }),
+    );
+
+    // The map's own move keeps it; the person's ends it.
+    map.fire('movestart', {});
+    map.fire('resize');
+    expect(map.fitBounds).toHaveBeenCalledTimes(3);
+    map.fire('movestart', { originalEvent: new Event('wheel') });
+    map.fire('resize');
+    expect(map.fitBounds).toHaveBeenCalledTimes(3);
   });
 
   test('names a place when the pointer or focus is on its circle', async () => {

@@ -37,6 +37,8 @@ const INITIAL_ZOOM = 6;
 /** Pressing a circle zooms to here at least, so its close neighbours separate. */
 const SELECTED_ZOOM = 9;
 const FIT_MAX_ZOOM = 10;
+/** The room kept between the places and the map's edges, in px. */
+const FIT_PADDING = 48;
 const MAX_ZOOM = 16;
 /** The longest figure a circle holds as it is; a longer one widens it. */
 const SHORT_FIGURE = 3;
@@ -258,7 +260,7 @@ export function LocationsMap({
       points.length === 0 ||
       container.current?.clientWidth === 0
     ) {
-      return;
+      return undefined;
     }
     const chosen = points.find((point) => point.id === selectedId);
     if (chosen !== undefined) {
@@ -267,13 +269,34 @@ export function LocationsMap({
         zoom: Math.max(shown.getZoom(), SELECTED_ZOOM),
         duration: 600,
       });
-      return;
+      return undefined;
     }
     const bounds = new maplibre.LngLatBounds();
     for (const point of points) {
       bounds.extend([point.longitude, point.latitude]);
     }
-    shown.fitBounds(bounds, { padding: 48, maxZoom: FIT_MAX_ZOOM });
+    const fit = (animate: boolean) => {
+      const { clientWidth, clientHeight } = shown.getContainer();
+      // A small map keeps most of its room for its places.
+      const padding = Math.min(FIT_PADDING, Math.min(clientWidth, clientHeight) / 4);
+      shown.fitBounds(bounds, { padding, maxZoom: FIT_MAX_ZOOM, animate });
+    };
+    fit(true);
+    // Made smaller or larger, the map still shows every place (15 Dec 2026), until the person moves it themselves.
+    const refit = () => {
+      fit(false);
+    };
+    const leaveToPerson = (event: { originalEvent?: unknown }) => {
+      if (event.originalEvent !== undefined) {
+        shown.off('resize', refit);
+      }
+    };
+    shown.on('resize', refit);
+    shown.on('movestart', leaveToPerson);
+    return () => {
+      shown.off('resize', refit);
+      shown.off('movestart', leaveToPerson);
+    };
     // `placed` stands for `points`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, placed, selectedId]);

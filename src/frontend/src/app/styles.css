@@ -11328,47 +11328,47 @@ tr[data-flagged='true'] {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+}
 
-  :is(.visual-grid, .visual-container)
-    > .designer__visual[data-visual='CARD']
-    > .designer__visual-bar {
+/*
+ * A narrow visual's title, or a short card's, takes the whole width: in the designer the move handle and pencil sit over its end while the visual is
+ * pointed at, focused or selected (15 Dec 2026: "Projects by lifecycle state" was cut to "Pro…" beside them).
+ */
+@container visual (max-block-size: 4.5rem) or (max-inline-size: 15rem) {
+  .designer__visual:not([data-visual='TEXT']) > .designer__visual-bar {
     position: relative;
     align-items: flex-start;
   }
 
-  :is(.visual-grid, .visual-container)
-    > .designer__visual[data-visual='CARD']
-    > .designer__visual-bar
-    .designer__handle {
+  .designer__visual:not([data-visual='TEXT']) > .designer__visual-bar .designer__handle {
     position: absolute;
     inset-block-start: calc(-1 * var(--space-1));
     inline-size: 1.75rem;
     block-size: 1.75rem;
   }
 
-  :is(.visual-grid, .visual-container)
-    > .designer__visual[data-visual='CARD']
-    > .designer__visual-bar
-    .designer__handle--move {
+  .designer__visual:not([data-visual='TEXT']) > .designer__visual-bar .designer__handle--move {
     inset-inline-end: calc(1.75rem + var(--space-1));
   }
 
-  :is(.visual-grid, .visual-container)
-    > .designer__visual[data-visual='CARD']
-    > .designer__visual-bar
-    .designer__edit {
+  .designer__visual:not([data-visual='TEXT']) > .designer__visual-bar .designer__edit {
     inset-inline-end: 0;
   }
 }
 
 @media (hover: hover) {
-  @container visual (max-block-size: 4.5rem) {
-    :is(.visual-grid, .visual-container)
-      > .designer__visual[data-visual='CARD']:not(:hover, :focus-within, .is-selected)
+  @container visual (max-block-size: 4.5rem) or (max-inline-size: 15rem) {
+    .designer__visual:not([data-visual='TEXT'], :hover, :focus-within, .is-selected)
       > .designer__visual-bar
       .designer__handle {
       opacity: 0;
     }
+  }
+}
+
+@container visual (max-inline-size: 15rem) {
+  .visual:not([data-visual='CARD'], [data-visual='TEXT']) .widget__title {
+    font-size: 0.875rem;
   }
 }
 
@@ -11394,6 +11394,119 @@ tr[data-flagged='true'] {
 
 @container visual (max-inline-size: 15rem) {
   .axis-chart__row .bars__label {
+    display: none;
+  }
+}
+
+/*
+ * A small chart gives up its secondary parts and shrinks what is left before it scrolls or draws one part over another (15 Dec 2026). A bar chart
+ * writes each bar's figure, so its value axis's ticks go first, then its rows close up; a column chart keeps every other tick and thicker
+ * columns closer together. A long list still scrolls.
+ */
+.visual .axis-chart__row .bars__value {
+  white-space: nowrap;
+}
+
+@container visual (max-inline-size: 48rem) {
+  .axis-chart__ticks--inline[data-long] > .axis-chart__tick:nth-child(even) {
+    display: none;
+  }
+}
+
+@container visual (max-block-size: 10rem) or (max-inline-size: 22rem) {
+  .axis-chart__ticks--inline {
+    display: none;
+  }
+}
+
+@container visual (max-inline-size: 15rem) {
+  .axis-chart__frame--bar {
+    padding-inline-end: var(--space-2);
+    font-size: 0.75rem;
+  }
+
+  .axis-chart__row .bars__value {
+    font-size: 0.75rem;
+  }
+
+  .axis-chart__plot {
+    column-gap: 3px;
+  }
+
+  .axis-chart__columns {
+    gap: 1px;
+    padding-inline: 0;
+  }
+}
+
+@container visual (max-block-size: 10rem) {
+  .axis-chart__frame--bar {
+    grid-template-rows: repeat(var(--bar-rows, 1), minmax(0.625rem, 1fr)) auto auto;
+    row-gap: 2px;
+  }
+
+  .axis-chart__bar-track {
+    min-block-size: 0.625rem;
+  }
+
+  .axis-chart__row .bars__label,
+  .axis-chart__row .bars__value {
+    font-size: 0.75rem;
+    line-height: 1;
+  }
+
+  .axis-chart__ticks--block > .axis-chart__tick:nth-child(even) {
+    display: none;
+  }
+}
+
+/* A map in a small visual is as tall as its room, without its explanation; a narrow one gives its list's room to the map, whose places are named. */
+@container visual (max-block-size: 34rem) or (max-inline-size: 40rem) {
+  .visual__body > .locations {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    margin: 0;
+  }
+
+  .visual__body > .locations > .widget__explanation {
+    display: none;
+  }
+
+  .visual__body > .locations > .locations__map-row {
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr);
+    min-block-size: 0;
+    margin: 0;
+  }
+
+  .visual__body > .locations .locations-map {
+    min-block-size: 0;
+  }
+
+  .visual__body > .locations .locations-map__credit {
+    font-size: 0.625rem;
+    line-height: 1.3;
+  }
+
+  .visual__body > .locations .locations__side {
+    block-size: 100%;
+  }
+}
+
+/* Too small for zoom buttons beside its places, the map is zoomed by wheel, pinch or keyboard. */
+@container visual (max-block-size: 13rem) or (max-inline-size: 15rem) {
+  .visual__body > .locations .maplibregl-ctrl-top-left {
+    display: none;
+  }
+}
+
+@container visual (max-inline-size: 40rem) {
+  .visual__body > .locations > .locations__map-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .visual__body > .locations .locations__side {
     display: none;
   }
 }

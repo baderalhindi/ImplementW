@@ -57,6 +57,9 @@ function stacked<T extends { value: number | null }>(
 const tickChars = (props: AxisProps) =>
   Math.max(1, ...props.scale.ticks.map((value) => props.tick(value).length));
 
+/** Ticks longer than this ("20 billion SAR") run into each other along a visual half the dashboard wide: every other one is written there. */
+const LONG_TICK_CHARS = 8;
+
 /** The plot's lines: gridlines at the ticks, zero where the scale crosses it, and each shown axis's line. */
 function Grid({
   props,
@@ -105,10 +108,12 @@ function Ticks({
   if (!axes.value.show) {
     return null;
   }
+  const chars = tickChars(props);
   return (
     <div
       className={`axis-chart__ticks axis-chart__ticks--${direction}`}
-      style={{ ...style, '--tick-chars': String(tickChars(props)) } as CSSProperties}
+      style={{ ...style, '--tick-chars': String(chars) } as CSSProperties}
+      data-long={chars > LONG_TICK_CHARS ? '' : undefined}
       aria-hidden="true"
     >
       {scale.ticks.map((value) => (
@@ -379,15 +384,20 @@ export function AxisBarChart({
               />
               <span className="axis-chart__bar-track">
                 {bucket.segments !== undefined &&
-                  stacked(scale, bucket.segments).map((segment) => (
+                  stacked(scale, bucket.segments).map((segment, at, drawn) => (
                     <span
                       key={segment.key}
                       className="widget__bar axis-chart__bar axis-chart__segment"
                       style={
                         {
                           insetInlineStart: segment.start,
-                          inlineSize: segment.size,
+                          // 1px under the next one, so rounding leaves no hairline between them.
+                          inlineSize:
+                            at === drawn.length - 1 ? segment.size : `calc(${segment.size} + 1px)`,
                           '--chart-color': segment.color,
+                          // One gradient along the whole bar (11 Dec 2026): each segment meets its neighbours at their shared mix, no edge between.
+                          '--segment-from': drawn[at - 1]?.color ?? segment.color,
+                          '--segment-to': drawn[at + 1]?.color ?? segment.color,
                         } as CSSProperties
                       }
                       {...hoverTip({

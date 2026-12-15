@@ -15,6 +15,11 @@ const DONUT_BALANCED_PX = 144;
 export const DONUT_BESIDE_MIN_PX = 96;
 /** The least ring over or under its legend in a room too small for the balanced ring even at the least scale: less, the visual's body scrolls. */
 export const DONUT_STACKED_MIN_PX = 64;
+/**
+ * The least ring drawn with its legend, as it shows (its scale counted): a room that leaves it less draws the ring alone, as large as the room,
+ * its values named on hover (15 Dec 2026: a small donut was a tiny ring over a legend that scrolled).
+ */
+export const DONUT_LEAST_DRAWN_PX = { beside: 56, stacked: 72 } as const;
 /** The space between a ring and the legend over or under it. */
 const STACK_GAP_PX = 12;
 /** The space between a ring and the legend beside it. */
@@ -58,6 +63,16 @@ interface LayoutOption {
   scale: number;
 }
 
+const largest = (...sides: number[]) => Math.max(0, Math.floor(Math.min(...sides, DONUT_MAX_PX)));
+
+/** The ring without its legend, as large as its room. */
+const ringAlone = (width: number, height: number): DonutLayout => ({
+  size: largest(width, height),
+  place: 'ring',
+  scale: 1,
+  overflows: false,
+});
+
 /**
  * The ring's size in a donut's room, where its legend goes, and the scale they are drawn at (9 Dec 2026: "the legend didn't minimize" — a
  * widget made shorter kept its legend under a least ring, past the visual's foot). Two layouts are weighed: the legend beside the ring (a
@@ -76,9 +91,8 @@ export function donutLayout(
   }
   const width = Math.max(0, box.width);
   const height = Math.max(0, box.height);
-  const largest = (...sides: number[]) => Math.max(0, Math.floor(Math.min(...sides, DONUT_MAX_PX)));
   if (legend === null) {
-    return { size: largest(width, height), place: 'ring', scale: 1, overflows: false };
+    return ringAlone(width, height);
   }
   const fitScale = (needWidth: number, needHeight: number) =>
     Math.min(1, needWidth > 0 ? width / needWidth : 1, needHeight > 0 ? height / needHeight : 1);
@@ -160,6 +174,15 @@ export function donutLayout(
     }
   })();
   const scale = Math.max(DONUT_MIN_SCALE, Math.floor(chosen.scale * 100) / 100);
+  const alone = ringAlone(width, height);
+  const leastDrawn =
+    DONUT_LEAST_DRAWN_PX[chosen.place === 'start' || chosen.place === 'end' ? 'beside' : 'stacked'];
+  if (
+    (chosen.scale < DONUT_MIN_SCALE || chosen.size * scale < leastDrawn) &&
+    alone.size > chosen.size * scale
+  ) {
+    return alone;
+  }
   return {
     size: chosen.size,
     place: chosen.place,
